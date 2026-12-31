@@ -5,9 +5,15 @@ import {Kiosk} from '../../src/state/kiosk'
 import {FakeBridge, memoryDb, type MemoryDb} from './devices'
 import {FakeServer} from './server'
 
+/** 서명은 다른 스레드에서 진짜로 계산한다. 느린 기계에서는 몇 바퀴를 돌아도 안 끝날 수 있어 세어 두고 기다린다 */
+let signing = 0
+for (const name of ['sign', 'generateKey', 'exportKey'] as const) {
+  const real = (crypto.subtle[name] as (...a: unknown[]) => Promise<unknown>).bind(crypto.subtle)
+  Object.defineProperty(crypto.subtle, name, {configurable: true, value: (...a: unknown[]) => (signing++, real(...a).finally(() => signing--))})
+}
 /** 서명처럼 시계와 상관없는 일이 끝나게 둔다 */
 export async function settle(): Promise<void> {
-  for (let n = 0; n < 30; n++) await new Promise(r => setImmediate(r))
+  for (let n = 0; n < 30; n = signing ? 0 : n + 1) await new Promise(r => setImmediate(r))
 }
 export async function pass(ms: number): Promise<void> {
   for (let left = ms; left > 0; left -= 500) {
