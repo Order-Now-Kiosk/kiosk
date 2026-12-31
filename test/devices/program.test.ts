@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import contract from '../../contracts/device-bridge.json'
 import coffee from '../../contracts/seed/coffee.json'
 import {BridgeClient, openInside} from '../../src/bridge/client'
+import type {Line} from '../../src/bridge/client'
 import type {BridgeEvents, MockScene} from '../../src/bridge/messages'
 import {mismatch, Program, SCENES} from '../../src/bridge/program'
 import type {Saved} from '../../src/bridge/program'
@@ -11,7 +12,16 @@ const bridges: Array<{client: BridgeClient; program: Program}> = []
 
 function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: null}, mock = true) {
   const program = new Program({mock, memory: {load: () => structuredClone(saved.now), save: s => void (saved.now = structuredClone(s))}})
-  const client = new BridgeClient(openInside(program), null)
+  let line: Line
+  let gate = Promise.resolve()
+  const client = new BridgeClient(to => (line = openInside(program, gate)(to)), null)
+  /** 연결을 끊는다. 돌려받은 것을 부를 때까지 다시 이어지지 않는다 */
+  const cut = () => {
+    let mend = () => {}
+    gate = new Promise(done => (mend = done))
+    line.close()
+    return mend
+  }
   const events: BridgeEvent[] = []
   const hellos: Array<Hello | null> = []
   client.onEvent(e => events.push(e))
@@ -20,7 +30,7 @@ function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: 
   client.start()
   bridges.push({client, program})
   const of = <K extends keyof BridgeEvents>(type: K) => events.filter(e => e.type === type).map(e => e.payload as BridgeEvents[K])
-  return {program, client, events, hellos, of, saved, hello: () => hellos.at(-1)}
+  return {program, client, events, hellos, of, saved, cut, hello: () => hellos.at(-1)}
 }
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 const pay = (attemptId = 'att_1', timeoutSec = 120) => ({attemptId, orderId: 'ord_1', amountWon: 4000, timeoutSec})
@@ -203,6 +213,38 @@ describe('결제 장면', () => {
         void client.send('terminal.request', pay())
         void client.send('terminal.cancel', {attemptId: 'att_1'})
       }],
+      ['결제 화면에서 꽂고 연결이 끊긴 사이에', async ({client, program, cut}) => {
+        void light(client, true)
+        await wait(5)
+        program.insertCard()
+        const mend = cut()
+        await wait(5000)
+        mend()
+      }],
+      ['연결이 끊긴 사이에 꽂고', async ({client, program, cut}) => {
+        void light(client, true)
+        await wait(5)
+        const mend = cut()
+        await wait(100)
+        program.insertCard()
+        await wait(5000)
+        mend()
+      }],
+      ['다시 이어지는 사이에 꽂고', async ({client, program, cut}) => {
+        void light(client, true)
+        await wait(5)
+        const mend = cut()
+        // 선은 붙었지만 아직 인사하기 전이다
+        await wait(1500)
+        program.insertCard()
+        mend()
+      }],
+      ['카드를 빼 달라는 불이 켜진 채', async ({client, program}) => {
+        void light(client, true)
+        await wait(5)
+        program.insertCard()
+        void client.send('app.alive', {screen: 'idle'})
+      }],
     ])('앞 손님이 %s 떠났으면 다음 손님의 결제에 쓰지 않는다. 다시 꽂아야 읽는다', async (_, leave) => {
       const s = setup(), {client, program, of} = s
       await wait(10)
@@ -216,6 +258,46 @@ describe('결제 장면', () => {
       program.insertCard()
       await wait(1700)
       expect(of('terminal.finished').at(-1)).toMatchObject({attemptId: 'att_2', result: 'APPROVED'})
+    })
+
+    it('연결이 끊긴 사이에 꽂은 카드는 걸려 있던 앞 손님의 결제로도 읽지 않는다', async () => {
+      const {client, program, of, cut} = setup()
+      await wait(10)
+      void client.send('terminal.request', pay())
+      await wait(5)
+      const mend = cut()
+      await wait(2000)
+      program.insertCard()
+      await wait(5000)
+      mend()
+      await wait(5000)
+      expect(of('terminal.finished')).toEqual([])
+      const cancel = client.send('terminal.cancel', {attemptId: 'att_1'})
+      await wait(5)
+      expect(await cancel).toEqual({cancelled: true, alreadyRead: false})
+    })
+
+    it('이어져 있을 때 읽기 시작한 카드는 끊겨도 끝까지 읽고, 다시 이어지면 결과를 안다', async () => {
+      const {client, program, cut} = setup()
+      await wait(10)
+      void client.send('terminal.request', pay())
+      await wait(5)
+      program.insertCard()
+      cut()()
+      await wait(5000)
+      const last = client.send('terminal.last', {attemptId: 'att_1'})
+      await wait(5)
+      expect(await last).toMatchObject({found: true, finished: {result: 'APPROVED'}})
+    })
+
+    it('저절로 움직일 때는 두고 간 카드를 뺐다가 다시 꽂는다', async () => {
+      const {client, program, of} = setup()
+      await wait(10)
+      program.setAuto(true)
+      program.insertCard()
+      void client.send('terminal.request', pay())
+      await wait(5000)
+      expect(of('terminal.finished')).toMatchObject([{result: 'APPROVED'}])
     })
 
     it('금액이 오자마자 빼면 읽지 않는다', async () => {

@@ -127,7 +127,7 @@ export class Program {
   private readonly printed = new Set<string>()
   private line: {send(text: string): void; drop(): void; known: boolean} | null = null
   private count = 0
-  /** 꽂혀 있는 카드가 이 결제를 위한 것인가. 카드를 부르는 불이 켜진 동안 꽂은 것만이고, 불이 꺼지거나 결제가 끝나면 아니다 */
+  /** 꽂혀 있는 카드가 지금 손님이 이 결제를 위해 꽂은 것인가. 화면과 이어져 있고 카드를 부르는 불이 켜진 동안 꽂은 것만이다 */
   private offered = false
   private catalog: Record<string, unknown> | null = null
   private script = {qr: 0, voice: 0}
@@ -154,13 +154,18 @@ export class Program {
   connect(send: (text: string) => void, drop: () => void) {
     this.line?.drop()
     const line = {send, drop, known: false}
-    this.line = line
+    this.attach(line)
     return {
       receive: (text: string) => void this.receive(line, text),
       closed: () => {
-        if (this.line === line) this.line = null
+        if (this.line === line) this.attach(null)
       },
     }
+  }
+
+  private attach(line: Program['line']) {
+    this.line = line
+    this.leaveCard()
   }
 
   private async receive(line: NonNullable<Program['line']>, text: string) {
@@ -330,6 +335,12 @@ export class Program {
     }
   }
 
+  /** 꽂혀 있는 카드를 더는 이 결제의 것으로 보지 않는다. 뺐다가 다시 꽂아야 읽는다. 이미 읽는 중이면 끝까지 간다 */
+  private leaveCard() {
+    this.offered = false
+    if (!this.state.payment?.reading) this.stopTimer('read')
+  }
+
   private finish(finished: Finished) {
     for (const name of ['wait', 'read']) this.stopTimer(name)
     this.offered = false
@@ -340,6 +351,8 @@ export class Program {
   insertCard(tapped = false) {
     if (this.state.card === 'IN') return
     if (!tapped) this.set({card: 'IN'})
+    // 끊긴 사이에 누가 꽂았는지, 화면에 어느 손님이 있는지 알 수 없다.
+    if (!this.line?.known) return
     this.offered = this.state.led.target === 'CARD'
     this.emit('terminal.card', {state: tapped ? 'TAPPED' : 'INSERTED', attemptId: this.state.payment?.attemptId ?? null})
     this.read()
@@ -350,7 +363,7 @@ export class Program {
     const {payment} = this.state
     this.set({card: 'OUT'})
     this.emit('terminal.card', {state: 'REMOVED', attemptId: payment?.attemptId ?? null})
-    if (!payment?.reading) return this.stopTimer('read')
+    if (!payment?.reading) return this.leaveCard()
     const finished = this.outcome(payment.attemptId, payment.amountWon, 'DECLINED', 'CARD_REMOVED')
     this.remember(payment.attemptId, payment.amountWon, finished)
     this.finish(finished)
@@ -369,7 +382,7 @@ export class Program {
     this.remember(attemptId, amountWon, truth, !truth)
     this.later('read', READ_MS, () => {
       const cut = scene === 'DISCONNECT_AFTER_APPROVE' ? this.line : null
-      if (cut) this.line = null
+      if (cut) this.attach(null)
       this.finish(silent || !truth ? make('NO_RESULT') : truth)
       cut?.drop()
       if (this.state.auto && scene !== 'CARD_LEFT_IN') this.later('auto', 2000, () => this.removeCard())
@@ -499,7 +512,11 @@ export class Program {
           this.emit('terminal.card', {state: 'INSERTED', attemptId})
           this.read()
         })
-      else if (this.state.auto && card === 'OUT') this.later('auto', 2500, () => this.insertCard())
+      else if (this.state.auto)
+        this.later('auto', 2500, () => {
+          this.removeCard()
+          this.insertCard()
+        })
       return {waiting: true}
     },
 
@@ -542,7 +559,7 @@ export class Program {
 
     'led.set': led => {
       this.set({led})
-      if (led.target !== 'CARD') this.offered = false
+      if (led.target !== 'CARD') this.leaveCard()
       return {ok: true}
     },
     'sound.play': sound => (this.set({sound: sound.repeatMs ? sound : null}), {ok: true}),
@@ -581,7 +598,10 @@ export class Program {
       return {ops: interpret(text, context, this.catalog), ms: Math.round(performance.now() - from)}
     },
 
-    'app.alive': () => ({ok: true}),
+    'app.alive': ({screen}) => {
+      if (screen === 'idle') this.leaveCard()
+      return {ok: true}
+    },
     'app.restart': () => {
       setTimeout(() => this.host.restart?.(), 100)
       return {ok: true}
