@@ -40,12 +40,15 @@ type Envelope = ServerEvent & {seq: number; entityId: string; revision: number |
 const AGAIN_MS = [1000, 2000, 5000, 10_000]
 const PING_MS = 25_000
 const PONG_MS = 10_000
+/** 토큰이 끝나서 서버가 닫았다 */
+const UNAUTHENTICATED = 4401
 
 /** 서버가 먼저 알려 주는 것. 끊기면 다시 붙고, 빠진 것은 마지막 seq 뒤부터 받는다 */
 export class Feed {
   open = false
   private socket: Socket | null = null
   private tries = 0
+  private expired = false
   private running = false
   private seq: number | undefined
   private ping: ReturnType<typeof setInterval> | undefined
@@ -95,7 +98,7 @@ export class Feed {
     void this.connect()
   }
   private async connect(): Promise<void> {
-    const turn = ++this.turn, mine = () => this.running && turn === this.turn
+    const turn = ++this.turn, mine = () => this.running && turn === this.turn, fresh = this.expired
     try {
       const socket = await this.api.openEvents(this.seq, {
         open: () => {
@@ -110,8 +113,12 @@ export class Feed {
           }, PING_MS)
         },
         message: data => mine() && this.receive(data),
-        close: () => mine() && this.lose(),
-      })
+        close: code => {
+          if (!mine()) return
+          this.expired = code === UNAUTHENTICATED
+          this.lose()
+        },
+      }, fresh)
       if (!mine()) return socket.close()
       this.socket = socket
     } catch {

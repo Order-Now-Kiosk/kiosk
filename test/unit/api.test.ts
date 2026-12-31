@@ -123,6 +123,22 @@ describe('이벤트', () => {
   })
 })
 
+describe('이벤트의 토큰', () => {
+  it('토큰이 끝났다고(4401) 닫히면 새로 받아 다시 붙고, 그냥 끊긴 것이면 있던 것으로 붙는다', async () => {
+    const {api, server, db} = await device(), feed = new Feed(api, db, () => {}, () => {})
+    await feed.start()
+    await pass(100)
+    expect(server.count(TOKEN)).toBe(1)
+    server.close(1006)
+    await pass(1500)
+    expect([server.count(TOKEN), feed.open]).toEqual([1, true])
+    server.close(4401)
+    await pass(1500)
+    expect([server.count(TOKEN), feed.open]).toEqual([2, true])
+    feed.stop()
+  })
+})
+
 describe('안내 파일', () => {
   const answer = (status: number, body: string) => vi.stubGlobal('fetch', async () => new Response(body, {status}))
   it('없으면 실제 서버로 본다', async () => {

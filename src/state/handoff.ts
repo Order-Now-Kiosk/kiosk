@@ -15,8 +15,8 @@ const SORRY = {
 } as const
 
 /** 담은 메뉴, 고르던 옵션, 대답을 기다리는 창이 있으면 다른 손님이 쓰고 있는 것이다 */
-const using = (s: State) =>
-  !!holding(s) || (!['done', 'void'].includes(s.screen) && (s.cart.lines.length > 0 || !!s.draft || !!s.order || ['ask', 'alt', 'info'].includes(s.dialog?.k ?? '')))
+const using = ({s, cart}: Kiosk) =>
+  !!holding(s) || cart.waiting > 0 || (!['done', 'void'].includes(s.screen) && (s.cart.lines.length > 0 || !!s.draft || !!s.order || ['ask', 'alt', 'info'].includes(s.dialog?.k ?? '')))
 
 /** 휴대폰에서 고른 메뉴 받기. NFC 는 서버가, QR코드는 키오스크의 읽는 창이 알려 준다 */
 export class Handoffs {
@@ -25,7 +25,7 @@ export class Handoffs {
   private ref: ConnectRef | null = null
   private refAt = 0
   private asking = false
-  private taking = false
+  private taking: object | null = null
   /** 답을 못 들은 받기. 다시 이어지면 같은 열쇠로 한 번 더 묻는다 */
   private unsure: (() => void) | null = null
   private readonly k: Kiosk
@@ -69,7 +69,7 @@ export class Handoffs {
     this.used()
     if (this.current === handoffId) return
     // 까닭은 앱이 말한다. 고르고 있는 손님의 화면은 건드리지 않는다
-    if (using(k.s) || this.taking) return void k.api.declineHandoff(handoffId).catch(() => {})
+    if (using(k) || this.taking) return void k.api.declineHandoff(handoffId).catch(() => {})
     const key = newKey('hof')
     void this.take(sessionId => k.api.claimHandoff(handoffId, sessionId, connectRef, key))
   }
@@ -79,7 +79,7 @@ export class Handoffs {
     if (!k.s.caps.handoff || k.s.offline || this.taking) return
     if (!m) return this.sorry('notOurs')
     if (m[1] !== k.menu.catalog.storeId) return this.sorry('store')
-    if (using(k.s)) return this.sorry('busy')
+    if (using(k)) return this.sorry('busy')
     const key = newKey('hof')
     void this.take(sessionId => k.api.claimCode(sessionId, m[2]!, key))
   }
@@ -92,19 +92,29 @@ export class Handoffs {
     k.say(`${title}. ${text}`)
   }
   private async take(claim: (sessionId: string) => Promise<Handoff>): Promise<void> {
-    const {k} = this
-    this.taking = true
+    const {k} = this, me = (this.taking = {})
+    if (k.s.screen === 'done' || k.s.screen === 'void') k.reset('DONE')
+    this.taking = me
     this.unsure = null
+    const {visit} = k, here = () => visit === k.visit
     try {
-      if (k.s.screen === 'done' || k.s.screen === 'void') k.reset('DONE')
-      const {visit} = k, session = await k.open()
-      if (!session || visit !== k.visit) return
-      const h = await claim(session.sessionId)
-      if (visit === k.visit) await this.received(h)
+      const h = await k.cart.alone(async () => {
+        const session = await k.open()
+        if (!session || !here()) return null
+        const h = await claim(session.sessionId)
+        if (here() && !using(k)) return this.show(h), h
+        // 답을 기다리는 사이에 다른 것을 고르기 시작했거나 손님이 바뀌었다. 휴대폰으로 돌려보낸다
+        await k.api.releaseHandoff(h.handoffId).catch(e => console.warn('돌려보내기', e))
+        if (!here()) return null
+        await k.renew()
+        return this.sorry('busy'), null
+      })
+      if (h) await this.received()
     } catch (e) {
+      if (!here()) return
       if (!(e instanceof ApiError)) {
         // 넘어왔는지 모른다. 됐다고 하지 않고, 이어지면 다시 묻는다
-        this.unsure = () => using(k.s) || void this.take(claim)
+        this.unsure = () => using(k) || void this.take(claim)
         k.sorry(e)
         return
       }
@@ -116,10 +126,10 @@ export class Handoffs {
       else k.sorry(e)
       if (k.s.screen === 'idle') k.dropSession()
     } finally {
-      this.taking = false
+      if (this.taking === me) this.taking = null
     }
   }
-  private async received(h: Handoff): Promise<void> {
+  private show(h: Handoff): void {
     const {k} = this, {level, read} = k.s, big = h.textLevel && h.textLevel > level && !read ? (h.textLevel as State['level']) : level
     this.current = h.handoffId
     k.source = 'TOUCH'
@@ -127,8 +137,11 @@ export class Handoffs {
       cart: h.cart, phone: true, level: big, screen: 'card', draft: null, dialog: null, toast: null, undo: null, point: null, changed: [], order: null, look: null, extras: false,
     })
     k.clock.restart()
+  }
+  private async received(): Promise<void> {
+    const {k} = this
     if (await k.cart.again()) return
-    if (!h.cart.fulfillment) return k.set({screen: 'pay', dialog: {k: 'dine', then: 'card'}})
+    if (!k.s.cart.fulfillment) return k.set({screen: 'pay', dialog: {k: 'dine', then: 'card'}})
     k.say('휴대폰 주문을 받았어요. 아직 결제 전이에요. 카드를 꽂아 주세요.')
     if (!k.s.hardware.card) k.set({screen: 'pay'})
     await k.payments.open()
@@ -137,6 +150,16 @@ export class Handoffs {
     const again = this.unsure
     this.unsure = null
     again?.()
+  }
+  /** 넘어왔는지 모르는 채로 손님이 다른 것을 담는다. 담는 곳을 새로 받아서, 넘어온 것이 있으면 휴대폰으로 돌아가게 한다 */
+  async giveUp(): Promise<void> {
+    if (!this.unsure) return
+    this.unsure = null
+    await this.k.renew()
+  }
+  /** 손님이 바뀌었다 */
+  forget(): void {
+    this.current = this.taking = this.unsure = null
   }
 
   // ── 휴대폰으로 되가져가기 ──

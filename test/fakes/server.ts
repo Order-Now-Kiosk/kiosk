@@ -24,6 +24,7 @@ export class FakeServer implements Transport {
   readonly conflicts: Array<{attemptId: string; kind: 'LATE_APPROVAL' | 'AMOUNT_MISMATCH'}> = []
   private readonly answers = new Map<string, Res>()
   private readonly carts = new Map<string, Cart>()
+  private readonly sessions = new Map<string, {cartId: string; open: boolean}>()
   private socket: SocketEvents | null = null
   private seq = 0
 
@@ -93,19 +94,20 @@ export class FakeServer implements Transport {
       case 'GET /v1/stores/:id/layout': return ok(seed.layout)
       case 'GET /v1/stores/:id/stock': return ok({stock: [...this.soldOut].map(targetKey => ({targetKey, soldOut: true}))})
       case 'POST /v1/sessions': {
-        const cart: Cart = {cartId: id('crt'), storeId: 'coffee', revision: 1, fulfillment: b['fulfillment'] ?? null, lines: [], itemCount: 0, totalWon: 0, lastChange: null, lockedByHandoffId: null}
-        this.carts.set(cart.cartId, cart)
-        return ok({sessionId: id('ses'), storeId: 'coffee', cartId: cart.cartId, cartRevision: 1, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, timers: START.timers})
+        for (const s of this.sessions.values()) s.open = false
+        const cart = this.cart(b['fulfillment'] ?? null), sessionId = id('ses')
+        this.sessions.set(sessionId, {cartId: cart.cartId, open: true})
+        return ok({sessionId, storeId: 'coffee', cartId: cart.cartId, cartRevision: cart.revision, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, timers: START.timers})
       }
-      case 'DELETE /v1/sessions/:id': return ok()
+      case 'DELETE /v1/sessions/:id':
+        this.sessions.get(at[3]!)!.open = false
+        return ok()
       case 'GET /v1/carts/:id': return ok(this.carts.get(at[3]!))
       case 'POST /v1/carts/:id/commands': {
-        const cart = this.carts.get(at[3]!)!
+        const cart = this.carts.get(at[3]!)
+        if (!cart) return {status: 404, body: {code: 'NOT_FOUND', message: '', requestId: 'r'}}
         if (b['expectedRevision'] !== cart.revision) return {status: 409, body: {code: 'CART_CHANGED', message: '', requestId: 'r', currentRevision: cart.revision}}
         for (const step of b['op'] === 'MANY' ? (b['commands'] as unknown as CartStep[]) : [b as never as CartStep]) this.change(cart, step)
-        cart.revision++
-        cart.itemCount = cart.lines.reduce((n, l) => n + l.quantity, 0)
-        cart.totalWon = cart.lines.reduce((n, l) => n + l.lineAmountWon, 0)
         cart.lastChange = {actionId: b['actionId']!, lineId: cart.lines.at(-1)?.lineId ?? null} as unknown as Cart['lastChange']
         return ok(cart)
       }
@@ -144,6 +146,16 @@ export class FakeServer implements Transport {
         a.status = 'CANCELLED'
         return ok(a)
       }
+      case 'POST /v1/handoff-codes/claim': {
+        // 넘어온 장바구니가 세션에 붙고, 세션이 갖고 있던 빈 것은 없어진다
+        const s = this.sessions.get(b['sessionId']!)!
+        if (!s.open) return {status: 400, body: {code: 'INVALID_REQUEST', message: '', requestId: 'r'}}
+        this.carts.delete(s.cartId)
+        const cart = this.cart('TAKEOUT')
+        this.change(cart, {op: 'ADD', lines: [{itemId: 'latte', options: {temp: ['ice'], size: ['m']}, quantity: 1}]})
+        s.cartId = cart.cartId
+        return ok({handoffId: id('hof'), status: 'CLAIMED', cart})
+      }
       case 'POST /v1/refunds/:id/result': return ok({})
       case 'POST /v1/help-requests': return ok({helpId: id('hlp'), kind: b['kind'], status: 'NEW'})
       case 'POST /v1/help-requests/:id/cancel': return ok({})
@@ -175,6 +187,11 @@ export class FakeServer implements Transport {
     const item = menu.item(itemId)!, unitPriceWon = menu.unitPrice(item, options)
     return {lineId, itemId, name: item.name, easyName: item.easyName, options, optionLabels: [], easyOptionLabels: [], quantity, unitPriceWon, lineAmountWon: unitPriceWon * quantity, soldOut: false}
   }
+  private cart(fulfillment: Cart['fulfillment']): Cart {
+    const cart: Cart = {cartId: id('crt'), storeId: 'coffee', revision: 1, fulfillment, lines: [], itemCount: 0, totalWon: 0, lastChange: null, lockedByHandoffId: null}
+    this.carts.set(cart.cartId, cart)
+    return cart
+  }
   private change(cart: Cart, step: CartStep): void {
     if (step.op === 'ADD') cart.lines.push(...step.lines.map(l => this.line(l)))
     if (step.op === 'CLEAR') cart.lines = []
@@ -182,5 +199,8 @@ export class FakeServer implements Transport {
     if (step.op === 'SET_QUANTITY') cart.lines = cart.lines.map(l => (l.lineId === step.lineId ? this.line({...l, quantity: step.quantity}, l.lineId) : l))
     if (step.op === 'SET_OPTIONS') cart.lines = cart.lines.map(l => (l.lineId === step.lineId ? this.line({...l, options: step.options}, l.lineId) : l))
     if (step.op === 'SET_FULFILLMENT') cart.fulfillment = step.fulfillment
+    cart.revision++
+    cart.itemCount = cart.lines.reduce((n, l) => n + l.quantity, 0)
+    cart.totalWon = cart.lines.reduce((n, l) => n + l.lineAmountWon, 0)
   }
 }

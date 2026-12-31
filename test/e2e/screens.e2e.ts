@@ -127,6 +127,42 @@ describe('등록', () => {
   })
 })
 
+describe('더미가 아닌 서버', () => {
+  it.runIf(inject('api').startsWith('http://'))('모의 단말기를 쓰지 않는다. 카드 단추와 조작판이 없고 현금으로 주문이 끝난다', async () => {
+    const browser = await chromium.launch({channel: 'chrome'}), page = await browser.newPage({viewport: {width: 1080, height: 1920}}), api = inject('api'), results: string[] = []
+    await page.route(`${api}/ordernow.json`, r => r.fulfill({status: 404, body: ''}))
+    page.on('request', r => /\/payments\/.*\/result$/.test(r.url()) && results.push(r.url()))
+    await page.goto(`${inject('app')}?api=${encodeURIComponent(api)}`)
+    for (const n of '11111111') await page.locator(`.pad [data-v="${n}"]`).click()
+    await page.locator('.pad [data-a="enter"]').click()
+    await page.locator('#k.idle').waitFor()
+    expect(await page.locator('.mockp').count()).toBe(0)
+    const tap = async (a: string, v = '') => {
+      const b = `#k [data-a="${a}"]${v && `[data-v="${v}"]`}`
+      await page.locator(`${b}:enabled`).first().waitFor()
+      // 화면이 바뀐 직후 0.5초는 누름을 받지 않는다
+      await page.waitForTimeout(550)
+      await page.locator(b).first().click()
+    }
+    await tap('start', 'TAKEOUT')
+    await tap('cat', '0')
+    await tap('item', 'ame')
+    await tap('opt', 'temp:ice')
+    await tap('opt', 'size:m')
+    await tap('add')
+    await tap('review')
+    await tap('pay')
+    await page.locator('#k [data-a="cash"]').waitFor()
+    expect(await page.locator('#k [data-a="card"]').count()).toBe(0)
+    await tap('cash')
+    expect(await page.locator('#k [data-a="tocard"]').count()).toBe(0)
+    await tap('cashcall')
+    await page.getByText('직원이 현금을').waitFor()
+    expect(results).toEqual([])
+    await browser.close()
+  })
+})
+
 describe('켜질 때', () => {
   it('준비하는 동안만 시작 그림이 보이고, 서버에 닿지 않으면 가리지 않고 말한다', async () => {
     const k = await Kiosk.open(), boot = k.page.locator('img.boot'), closed = k.page.getByText('계산대에서 도와드릴게요')

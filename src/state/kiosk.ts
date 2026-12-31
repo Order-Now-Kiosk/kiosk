@@ -137,6 +137,7 @@ export class Kiosk {
     await this.payments.resume()
     this.set({phase: 'ready'})
     if (this.s.screen === 'idle') this.payments.leaveCard()
+    await this.refunds.resume()
     this.stops.push(this.api.link.onChange(lost => this.linked(lost)), this.store.subscribe(() => this.follow()))
     await this.feed.start()
     this.clock.start()
@@ -239,7 +240,7 @@ export class Kiosk {
         const {handoff, helpRequest, refunds, soldOut} = e.data.snapshot
         this.set({sold: new Set(soldOut)})
         this.staff.changed(helpRequest)
-        for (const r of refunds) void this.refunds.give(r)
+        for (const r of refunds) await this.refunds.take(r)
         if (handoff) this.handoffs.pending(handoff)
         return void this.cart.sweep()
       }
@@ -251,7 +252,7 @@ export class Kiosk {
       case 'payment.changed':
         return this.payments.changed(e.data)
       case 'refund.changed':
-        if (e.data.status === 'PENDING' && e.data.terminal) void this.refunds.give({...e.data, terminal: e.data.terminal})
+        if (e.data.status === 'PENDING' && e.data.terminal) await this.refunds.take({...e.data, terminal: e.data.terminal})
         return void (mine && this.payments.look(e.data.orderId))
       case 'handoff.pending':
         return this.handoffs.pending(e.data)
@@ -344,7 +345,8 @@ export class Kiosk {
     this.hear()
     void this.report().catch(e => this.sorryQuietly(e))
   }
-  private parts(): void {
+  /** 되는 부품에 맞춰 화면을 바꾼다 */
+  parts(): void {
     const h = this.hello, {caps, screen, busy} = this.s, {qrByCamera, cameraUse} = this.deps, hadCard = this.s.hardware.card
     const card = !!h && OK.includes(h.terminal.status), qr = h?.qr === 'READY' && (!qrByCamera || caps.camera)
     this.set({
@@ -439,6 +441,11 @@ export class Kiosk {
       return null
     }
   }
+  /** 담는 곳을 새로 받는다. 서버는 앞의 세션을 닫고, 거기 붙은 휴대폰 주문은 휴대폰으로 돌려보낸다 */
+  async renew(): Promise<void> {
+    this.session = null
+    await this.open(this.s.cart.fulfillment ?? undefined)
+  }
   /** 첫 화면에서 연 세션을 쓰지 않게 됐다 */
   dropSession(): void {
     if (this.session || this.opening) this.visit++
@@ -451,7 +458,7 @@ export class Kiosk {
     const {session} = this, released = this.handoffs.current !== null
     this.visit++
     this.session = null
-    this.handoffs.current = null
+    this.handoffs.forget()
     this.staff.forget()
     this.talk.stop()
     clearTimeout(this.toastTimer)

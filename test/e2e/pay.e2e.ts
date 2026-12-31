@@ -115,6 +115,33 @@ describe('카드', () => {
   })
 })
 
+describe('두고 간 카드', () => {
+  it('앞 손님의 카드로는 결제하지 않고, 뺐다가 다시 꽂아야 읽는다', async () => {
+    const k = await atPay()
+    await k.tap('cash')
+    await k.insert()
+    await k.tap('close')
+    await k.sees('카드를 뺐다가 다시 꽂아 주세요')
+    await k.tap('close')
+    await k.tap('home')
+    await k.tap('reset')
+    await k.sees('카드가 아직 꽂혀 있어요', '카드를 빼 주세요')
+    await k.tap('close')
+
+    await k.start(3)
+    await k.add('latte')
+    await k.toPay()
+    await k.sees('카드가 아직 꽂혀 있어요')
+    await new Promise(r => setTimeout(r, 3000))
+    await k.not('카드를 빼지 마세요', '주문 번호')
+    await k.remove()
+    await k.page.locator('#k .dlg').waitFor({state: 'detached'})
+    await k.insert()
+    await k.sees('주문 번호')
+    await k.close()
+  })
+})
+
 describe('종이와 현금', () => {
   it('번호표가 떨어졌으면 번호를 기억해 달라고 한다', async () => {
     const k = await atPay()

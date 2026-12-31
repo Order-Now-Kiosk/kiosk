@@ -125,12 +125,14 @@ export class Api {
   claimHandoff = (id: string, sessionId: string, connectRef: string, key: string) => this.post<Handoff>(`/v1/handoffs/${id}/claim`, {sessionId, connectRef}, key)
   claimCode = (sessionId: string, code: string, key: string) => this.post<Handoff>('/v1/handoff-codes/claim', {sessionId, code}, key)
   declineHandoff = (id: string) => this.post<Handoff>(`/v1/handoffs/${id}/decline`, {reason: 'DEVICE_BUSY'}, newKey('hof'))
+  releaseHandoff = (id: string) => this.post<Handoff>(`/v1/handoffs/${id}/release`, {by: 'KIOSK'}, newKey('hof'))
 
   resolveVoice = (body: VoiceContext) => this.call<VoiceResult>('POST', '/v1/voice/resolve', {body})
   answerVoice = (questionId: string, body: {optionId?: string; accepted?: boolean}) => this.post<VoiceResult>(`/v1/voice/questions/${questionId}/answer`, body, newKey('ans'))
 
-  async openEvents(after: number | undefined, events: SocketEvents): Promise<Socket> {
-    const token = await this.identity.token()
+  /** fresh 면 갖고 있던 토큰을 버리고 새로 받아 붙는다 */
+  async openEvents(after: number | undefined, events: SocketEvents, fresh = false): Promise<Socket> {
+    const token = await this.identity.token(fresh)
     return this.transport.open(`/v1/stores/${this.device.storeId}/events${after === undefined ? '' : `?after=${after}`}`, ['ordernow.v1', `bearer.${token}`], events)
   }
 }

@@ -193,8 +193,9 @@ export class Payments {
     this.stopTimer('hold')
     const {k} = this, d = k.s.dialog
     if (d?.k === 'msg' && d.about === 'terminal') k.set({dialog: null})
-    if (this.live === e && !e.read) this.live = null
-    return !e.read
+    if (this.live === e && (!e.read || e.left)) this.live = null
+    if (e.left && e.read) void this.chase(e)
+    return !e.read && !this.stopped
   }
   /** 한 번 거둬 본다. 거뒀거나 읽은 것을 알게 됐으면 true */
   private async recall(e: Entry, reason: CancelReason): Promise<boolean> {
@@ -269,7 +270,7 @@ export class Payments {
     const {k} = this, e = attemptId ? this.ledger.get(attemptId) : undefined
     if (state === 'REMOVED') return this.removed()
     if (state === 'INSERTED') this.cardIn = true
-    if (e) return void (e.done || this.reading(e))
+    if (e && !e.done) return void this.reading(e)
     if (!this.cardIn || k.s.phase !== 'ready') return
     if (k.s.screen === 'idle') return this.leaveCard()
     if (this.live) this.reinsert()
@@ -285,6 +286,7 @@ export class Payments {
     e.read = true
     const {k} = this
     if (this.mine(e)) {
+      this.wanted = false
       k.set({screen: 'card', busy: true, dialog: null, toast: null, point: null, cash: false, take: null})
       this.after('result', k.s.timers.resultWaitSec * 1000, () => void this.unsure(e))
     }
@@ -303,6 +305,8 @@ export class Payments {
       if (f.result === 'APPROVED' && e.approvedTx !== (f.terminalTxId ?? '')) await this.ledger.report(e, report)
       return
     }
+    // 읽었다는 알림이 빠지고 결과가 먼저 왔다
+    if (!e.read && f.result !== 'CANCELLED' && f.result !== 'TIMEOUT') void this.reading(e)
     switch (f.result) {
       case 'NO_RESULT':
         return this.unsure(e)
@@ -316,7 +320,7 @@ export class Payments {
         return void (!this.live && this.wanted && this.open())
       case 'DECLINED':
         await this.ledger.report(e, report)
-        if (!this.mine(e)) return
+        if (!this.mine(e)) return this.freed()
         this.live = null
         return this.declined()
       case 'APPROVED':
@@ -326,8 +330,15 @@ export class Payments {
           if (f.amountWon === e.amountWon) this.after('accept', ACCEPT_MS, () => this.approved(e.orderId, 0))
           else this.doubt()
         }
-        return this.ledger.report(e, report)
+        await this.ledger.report(e, report)
+        if (!this.mine(e)) this.freed()
     }
+  }
+  /** 앞 손님의 결제가 끝나 단말기가 비었다. 기다리던 손님의 카드를 받는다 */
+  private freed(): void {
+    if (!this.wanted || this.live) return
+    this.k.parts()
+    void this.open()
   }
   private reported(e: Entry, {result}: PaymentReport, {status}: PaymentAttempt): void {
     if (result !== 'APPROVED' || !this.mine(e)) return
@@ -359,8 +370,8 @@ export class Payments {
   /** 단말기는 승인이라는데 서버는 그렇게 치지 않는다. 결제됐다고도, 다시 결제하라고도 하지 않고 직원을 부른다 */
   private doubt(): void {
     const {k} = this
-    if (k.s.unknown && k.s.waitedLong) return
     this.stopTimer('result', 'accept', 'poll', 'long')
+    if (k.s.unknown && k.s.waitedLong) return
     void k.db.remove(k.api.keyOf('paid'))
     k.set({screen: 'late', busy: false, unknown: true, waitedLong: true, dialog: null, toast: null, take: this.pull})
     k.say('결제를 확인하고 있어요. 직원이 확인해 드릴게요. 다시 결제하지 마세요.')
@@ -388,7 +399,7 @@ export class Payments {
     // 단말기 회사가 거래가 없다고 확정했을 때만 돈이 나가지 않았다고 말한다
     if (!r?.confirmedNone) return
     await this.ledger.report(e, this.body(e, 'NOT_FOUND'))
-    if (!this.mine(e)) return
+    if (!this.mine(e)) return this.freed()
     this.live = null
     this.declined()
   }
@@ -450,7 +461,7 @@ export class Payments {
     if (e && !e.done) void this.ledger.end(e)
     if (k.s.order?.orderId !== orderId) return
     if (status === 'SUCCEEDED' && attemptId === this.cashAttempt?.attemptId) return this.approved(orderId)
-    if (live?.attemptId !== attemptId || !k.s.unknown) return
+    if (!k.s.unknown || (live && live.attemptId !== attemptId)) return
     this.live = null
     if (status === 'SUCCEEDED') this.approved(orderId)
     else this.declined()

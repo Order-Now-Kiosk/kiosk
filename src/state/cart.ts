@@ -17,6 +17,8 @@ const EXPIRED = new Set(['SESSION_EXPIRED', 'NOT_FOUND'])
 /** 담은 메뉴를 바꾸는 일. 값과 합계는 서버가 정하고, 바꾸는 것은 누른 차례대로 하나씩 보낸다 */
 export class CartDesk {
   private line: Promise<unknown> = Promise.resolve()
+  /** 보냈거나 차례를 기다리는 것이 몇 개인지 */
+  waiting = 0
   private readonly k: Kiosk
   constructor(k: Kiosk) {
     this.k = k
@@ -25,7 +27,9 @@ export class CartDesk {
   /** 앞의 것이 끝난 뒤, 그때의 담은 메뉴를 보고 보낸다. 못 바꿨으면 null */
   send(make: (cart: Cart) => Step | null, actionId = newKey('act')): Promise<Changed | null> {
     const {k} = this, {visit, source} = k
-    const next = this.line.then(async () => {
+    this.waiting++
+    return this.alone(async () => {
+      await k.handoffs.giveUp()
       const session = await k.open()
       if (!session || visit !== k.visit) return null
       // 카드를 기다리는 중이면 먼저 거둔다. 이미 읽었으면 바꾸지 않는다
@@ -41,7 +45,11 @@ export class CartDesk {
         if (visit === k.visit) await this.failed(e)
         return null
       }
-    })
+    }).finally(() => this.waiting--)
+  }
+  /** 앞의 것이 끝난 뒤에 하고, 하는 동안 담은 메뉴를 바꾸지 못하게 한다 */
+  alone<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.line.then(job)
     this.line = next.catch(e => console.error('담은 메뉴', e))
     return next
   }

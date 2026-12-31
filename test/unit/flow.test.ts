@@ -253,15 +253,17 @@ describe('휴대폰 주문 받기', () => {
     expect(k.s.dialog).toMatchObject({title: '지금 고르던 주문이 있어요'})
     expect([server.count(CLAIM), k.s.cart.itemCount]).toEqual([0, 1])
   })
-  it('답을 못 들었으면 됐다고 하지 않고, 이어지면 같은 열쇠로 다시 묻는다', async () => {
+  it('답이 사라지면 같은 열쇠로 다시 묻고 받는다', async () => {
     const {k, server, bridge} = await openShop()
     server.loseAnswer(CLAIM)
     bridge.emit('qr.scanned', {text: qr()})
+    await settle()
+    expect(k.s.phone).toBe(false)
     await pass(5000)
     const keys = server.sent(CLAIM).map(c => c.headers['idempotency-key'])
     expect(keys.length).toBeGreaterThan(1)
     expect(new Set(keys).size).toBe(1)
-    expect(k.s.phone).toBe(false)
+    expect(k.s.phone).toBe(true)
   })
   it('NFC 태그 주소는 50초마다 바꾸고, 쓸 수 없을 때는 비운다', async () => {
     const s = await openShop()
