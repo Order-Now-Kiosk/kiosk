@@ -24,6 +24,13 @@ let server: ViteDevServer
 let folder: string
 let browser: Browser | undefined
 
+/** 사이트의 저장을 막아 둔 브라우저처럼, 부르기만 해도 던진다 */
+const block = () => void Object.defineProperty(window, 'localStorage', {
+  get() {
+    throw new DOMException('막힘', 'SecurityError')
+  },
+})
+
 async function open(...args: string[]): Promise<{page: Page; outside: string[]}> {
   return visit('', args)
 }
@@ -34,6 +41,7 @@ async function visit(query: string, args: string[]) {
   const home = `http://127.0.0.1:${server.config.server.port}`
   const outside: string[] = []
   page.on('request', r => /^(https?|wss?):/.test(r.url()) && !r.url().startsWith(home) && outside.push(r.url()))
+  if (query === '?blocked') await page.addInitScript(block)
   await page.addInitScript(() => {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     const streams: MediaStream[] = []
@@ -96,6 +104,31 @@ describe.skipIf(!chrome)('카메라', () => {
     expect(await page.evaluate(() => device.bridge.send('terminal.request', {attemptId: 'att_1', orderId: 'ord_1', amountWon: 4000, timeoutSec: 120}).catch(e => e.code))).toBe('NOT_READY')
     await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
     await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
+  }, 40_000)
+
+  it('localStorage 가 막힌 브라우저에서도 QR코드를 읽고, 고른 카메라는 껐다 켤 때까지만 기억한다', async () => {
+    const {page} = await visit('?blocked', [`${FAKE}=device-count=2`, ALLOW])
+    expect(await page.evaluate(() => device.bridge.send('qr.set', {on: true}))).toEqual({ok: true})
+    const using = () => page.evaluate(() => (window as unknown as {streams: MediaStream[]}).streams.filter(s => s.active).map(s => s.getVideoTracks()[0]!.getSettings().deviceId))
+    await expect.poll(using).toHaveLength(1)
+    const before = await using(), choice = page.getByLabel('쓸 카메라')
+    const other = await choice.locator('option').evaluateAll((all, now) => all.map(o => (o as HTMLOptionElement).value).find(v => v && !now.includes(v))!, before)
+    await choice.selectOption(other)
+    await expect.poll(using).toEqual([other])
+    expect(await choice.inputValue()).toBe(other)
+  }, 40_000)
+
+  it('localStorage 가 막힌 브라우저에서도 화면이 켜진다', async () => {
+    await browser?.close()
+    browser = await chromium.launch({channel: 'chrome'})
+    const page = await browser.newPage(), home = `http://127.0.0.1:${server.config.server.port}`, errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.addInitScript(block)
+    // 안내 파일이 없는 서버. 처음 켠 기기는 등록부터 한다.
+    await page.route(`${home}/none/**`, route => route.fulfill({status: 404}))
+    await page.goto(`${home}/?api=${home}/none`)
+    await page.getByText('매장에 등록해 주세요').waitFor({timeout: 15_000})
+    expect(errors).toEqual([])
   }, 40_000)
 
   it('카메라를 함께 쓰고, ‘카메라 안 쓰기’를 누르면 바로 꺼진다', async () => {

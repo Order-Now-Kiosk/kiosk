@@ -2,6 +2,7 @@ import {StrictMode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {version} from '../package.json'
 import {App} from './App'
+import {keepSetting, setting} from './devices/setting'
 import {Boot} from './state/boot'
 import './styles/kiosk.css'
 import './styles/app.css'
@@ -13,10 +14,9 @@ const env = import.meta.env, asked = new URLSearchParams(location.search)
 /** 서버 주소. 주소창(?api=)에 적으면 이 기기에 남고, 비워 적으면(?api=) 지운다 */
 function address(): string {
   const typed = asked.get('api')
-  if (typed) localStorage.setItem(SAVED, typed)
-  else if (typed === '') localStorage.removeItem(SAVED)
+  if (typed !== null) keepSetting(SAVED, typed || null)
   const given = (window as {ORDERNOW_API_BASE?: string}).ORDERNOW_API_BASE
-  return (typed || given || localStorage.getItem(SAVED) || env.VITE_API_BASE || DUMMY).replace(/\/+$/, '')
+  return (typed || given || setting(SAVED) || env.VITE_API_BASE || DUMMY).replace(/\/+$/, '')
 }
 
 const boot = new Boot({

@@ -1,3 +1,5 @@
+import {keepSetting, setting} from './setting'
+
 export interface CameraState {
   part: 'READY' | 'ERROR' | 'NONE'
   /** 안 되는 까닭. 직원과 조작판이 본다 */
@@ -92,15 +94,14 @@ class Camera {
 
   /** 손님 쪽 카메라가 기본이다. 여러 개면 조작판에서 고른 것을 기억한다. */
   choose(deviceId: string | null) {
-    if (deviceId) localStorage.setItem(CHOICE, deviceId)
-    else localStorage.removeItem(CHOICE)
+    keepSetting(CHOICE, deviceId)
     this.off()
     void this.again()
     this.watchers.forEach(fn => fn(this.state))
   }
 
   get chosen() {
-    return localStorage.getItem(CHOICE)
+    return setting(CHOICE)
   }
 
   /** 카메라를 쓴다. 다 쓰면 돌려받은 release 를 부른다. */
