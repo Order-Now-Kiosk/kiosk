@@ -211,7 +211,7 @@ export class Kiosk {
   scan = (text: string) => this.tell('읽기', text)
   hear = (text: string) => this.tell('말하기', text)
   async printed(): Promise<string> {
-    return (await this.panel.locator('.paper').innerText()).replace(/\s+/g, ' ')
+    return (await this.panel.locator('.mockp-paper').innerText()).replace(/\s+/g, ' ')
   }
   async lights(): Promise<string> {
     return this.panel.innerText()

@@ -392,7 +392,7 @@ export class Kiosk {
     const {s} = this, idle = s.screen === 'idle'
     this.start.watch(idle && s.camera.level && s.cameraOn && !s.read && !s.offline)
     if (s.busy || ['card', 'late', 'void'].includes(s.screen)) this.talk.stop()
-    const waits = (s.screen === 'pay' || s.screen === 'card') && s.hardware.card && !!s.order
+    const waits = (s.screen === 'pay' || s.screen === 'card') && s.hardware.card && !!s.order && s.dialog?.k !== 'cash'
     const led = s.take === 'paper' ? ['PAPER', 'PULSE'] : s.take === 'card' || (waits && !s.busy) ? ['CARD', 'PULSE'] : s.busy ? ['CARD', 'SOLID'] : idle && canPhone(s) && !s.offline ? [s.hardware.nfc ? 'NFC' : 'QR', 'SOLID'] : ['NONE', 'OFF']
     const sound = !s.read || s.busy ? null : s.take === 'paper' ? 'PAPER' : s.take === 'card' || s.screen === 'card' ? 'CARD' : null
     const qr = this.hello?.qr === 'READY' ? s.hardware.qr && s.caps.handoff && this.reading && !s.offline : null
@@ -660,8 +660,12 @@ export class Kiosk {
         this.set({dialog: {k: 'cash'}})
         this.say(`현금은 직원이 받아요. ${won(this.s.order?.totalWon ?? this.s.cart.totalWon)}을 준비하고 여기서 기다려 주세요.`)
       }
-      if (this.s.screen === 'pay') return show()
-      void this.pay('pay').then(ok => ok && show())
+      if (this.s.screen === 'pay') {
+        // 현금을 고른 뒤에는 카드를 받지 않는다. 그 사이에 카드를 읽었으면 그 결제로 간다
+        void this.payments.close('BACK')
+        return show()
+      }
+      void this.pay('pay').then(ok => ok && (void this.payments.close('BACK'), show()))
     },
     cashcall: () => void this.payments.cash().then(ok => {
       if (!ok) return this.s.busy ? undefined : void (this.s.screen === 'pay' && this.payments.open())
@@ -726,6 +730,7 @@ export class Kiosk {
       const d = this.s.dialog
       if (d?.k === 'mic') return this.talk.stop()
       this.set({dialog: (d && 'back' in d && d.back) || null, heard: ''})
+      if (d?.k === 'cash') void this.payments.open()
       if (d?.k === 'info' && !d.back) this.talk.next()
     },
   }

@@ -83,12 +83,12 @@ export class Handoffs {
     const key = newKey('hof')
     void this.take(sessionId => k.api.claimCode(sessionId, m[2]!, key))
   }
-  /** 고르던 창은 닫지 않는다. 창이 떠 있으면 알림으로 말한다 */
+  /** 고르던 창은 닫지 않고 알림으로 말한다. 휴대폰을 대라는 창이나 앞의 까닭은 새 까닭으로 바꾼다 */
   private sorry(why: keyof typeof SORRY): void {
     const {k} = this, [title, text] = SORRY[why]
     if (k.s.busy || k.s.screen === 'card') return
-    if (k.s.dialog && !(k.s.dialog.k === 'msg' && (k.s.dialog.tap || k.s.dialog.title === title))) k.flash({title, text})
-    else k.set({dialog: {k: 'msg', title, text, no: '확인'}, toast: null})
+    if (k.s.dialog && !(k.s.dialog.k === 'msg' && k.s.dialog.tap)) k.flash({title, text})
+    else k.set({dialog: {k: 'msg', title, text, no: '확인', tap: true}, toast: null})
     k.say(`${title}. ${text}`)
   }
   private async take(claim: (sessionId: string) => Promise<Handoff>): Promise<void> {

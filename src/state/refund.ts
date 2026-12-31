@@ -1,4 +1,4 @@
-import {newKey, type RefundRequest} from '../api'
+import {ApiError, newKey, type RefundRequest} from '../api'
 import {BridgeError} from '../bridge/types'
 import type {Kiosk} from './kiosk'
 
@@ -23,13 +23,21 @@ export class Refunds {
     try {
       let done = await db.get<Done>(at)
       if (!done) await db.set(at, (done = {...(await this.ask(refundId, {...terminal, amountWon})), key: newKey('rfd')}))
-      await api.reportRefund(refundId, {result: done.result, terminalTxId: done.terminalTxId}, done.key)
+      await this.report(() => api.reportRefund(refundId, {result: done.result, terminalTxId: done.terminalTxId}, done.key))
       await db.remove(at)
-    } catch (e) {
-      // 못 알린 것은 이벤트가 다시 붙을 때 snapshot 으로 또 온다
-      console.warn('환불', e)
     } finally {
       this.doing.delete(refundId)
+    }
+  }
+  /** 서버가 받을 때까지 같은 열쇠로 다시 보낸다 */
+  private async report(send: () => Promise<unknown>): Promise<void> {
+    for (;;) {
+      try {
+        return void (await send())
+      } catch (e) {
+        if (e instanceof ApiError && e.code !== 'INTERNAL') return console.error('환불 결과를 서버가 받지 않음', e)
+        await new Promise(r => setTimeout(r, AGAIN_MS))
+      }
     }
   }
   /** 단말기가 다른 결제를 받는 중이면 끝날 때까지 기다린다 */
