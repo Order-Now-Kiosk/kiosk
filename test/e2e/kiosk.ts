@@ -1,0 +1,202 @@
+import {chromium, type Browser, type BrowserContext, type Page} from 'playwright-core'
+import {expect, inject, onTestFailed} from 'vitest'
+import tokens from '../../contracts/order-now.tokens.json'
+import catalogs from './catalogs'
+
+export type StoreId = 'coffee' | 'burger' | 'korean'
+export type Level = 1 | 2 | 3 | 4
+const GUARD = tokens.motion.tapGuardMs.afterScreenChange
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+
+let browser: Browser | undefined
+export const launch = async () => void (browser = await chromium.launch({channel: 'chrome'}))
+export const quit = async () => void (await browser?.close())
+
+interface Answer {
+  status: number
+  body: never
+}
+
+/** 화면을 손님처럼 누르고, 모의 기기는 옆의 조작판으로 움직인다 */
+export class Kiosk {
+  readonly page: Page
+  readonly context: BrowserContext
+  readonly storeId: StoreId
+  /** 페이지가 남긴 오류. 시험이 끝날 때 비어 있어야 한다 */
+  readonly errors: string[] = []
+  private constructor(context: BrowserContext, page: Page, storeId: StoreId) {
+    this.context = context
+    this.page = page
+    this.storeId = storeId
+    page.on('pageerror', e => this.errors.push(e.stack ?? e.message))
+    page.on('console', m => m.type() === 'error' && !/Failed to load resource|WebSocket connection/.test(m.text()) && this.errors.push(m.text()))
+  }
+  static async open(storeId: StoreId = 'coffee', {clock = false, parts = {}}: {clock?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
+    const context = await browser!.newContext({viewport: {width: 1700, height: 1920}})
+    if (clock) await context.clock.install()
+    const k = new Kiosk(context, await context.newPage(), storeId)
+    onTestFailed(async () => {
+      await k.page.screenshot({path: `/tmp/ordernow-e2e-${Date.now()}.png`}).catch(() => {})
+      console.log(await k.text().catch(() => ''), k.errors)
+    })
+    await k.load()
+    for (const [part, state] of Object.entries(parts)) await k.part(part, state)
+    return k
+  }
+  async load(): Promise<void> {
+    await this.page.goto(`${inject('app')}?store=${this.storeId}&api=${encodeURIComponent(inject('api'))}`)
+    await this.page.locator('#k .main .util, #k.idle').first().waitFor({timeout: 30_000})
+  }
+  async close(): Promise<void> {
+    await this.context.close()
+    expect(this.errors).toEqual([])
+  }
+
+  // ── 화면 ──
+
+  get k() {
+    return this.page.locator('#k')
+  }
+  async text(): Promise<string> {
+    return (await this.k.innerText()).replace(/\s+/g, ' ')
+  }
+  async sees(...texts: Array<string | RegExp>): Promise<void> {
+    for (const t of texts) await expect.poll(() => this.text(), {timeout: 15_000, interval: 100}).toMatch(t instanceof RegExp ? t : new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  }
+  async not(...texts: string[]): Promise<void> {
+    const now = await this.text()
+    for (const t of texts) expect(now).not.toContain(t)
+  }
+  button(a: string, v?: string | number) {
+    return this.k.locator(`[data-a="${a}"]${v === undefined ? '' : `[data-v="${v}"]`}`).first()
+  }
+  async has(a: string, v?: string | number): Promise<boolean> {
+    return (await this.button(a, v).count()) > 0
+  }
+  async level(): Promise<Level> {
+    return Number(/\bl(\d)\b/.exec((await this.k.getAttribute('class')) ?? '')![1]) as Level
+  }
+  /** 화면이 바뀐 직후에는 누름을 받지 않으므로 그만큼 기다렸다 누른다 */
+  async tap(a: string, v?: string | number): Promise<void> {
+    await this.button(a, v).waitFor({timeout: 15_000})
+    await wait(GUARD[(await this.level()) - 1]! + 50)
+    await this.button(a, v).click({timeout: 15_000})
+  }
+  /** 막혀 있는 단추도 누른다. 아무 일도 없어야 할 때 쓴다 */
+  async force(a: string, v?: string | number): Promise<void> {
+    await this.button(a, v).dispatchEvent('click')
+  }
+
+  // ── 손님이 하는 일 ──
+
+  async start(level: Level, fulfillment: 'DINE_IN' | 'TAKEOUT' = 'TAKEOUT'): Promise<void> {
+    if (level < 3) await this.tap('start', fulfillment)
+    else {
+      await this.tap('startbig')
+      await this.tap('dine', fulfillment)
+    }
+    if ((await this.level()) !== level) {
+      await this.tap('levels')
+      await this.tap('level', level)
+    }
+    await this.sees(level > 2 ? '무엇을 드실래요?' : '결제')
+  }
+  /** 메뉴 하나를 필수 선택까지 골라 담는다. 돌려주는 것은 그 값 */
+  async add(itemId: string, choices: Record<string, string> = {}): Promise<number> {
+    const catalog = catalogs[this.storeId], item = catalog.items.find(i => i.itemId === itemId)!, at = catalog.categories.findIndex(c => c.itemIds.includes(itemId)), level = await this.level()
+    if (level > 2) {
+      while (!(await this.has('cat', at))) await this.tap('kp', 1)
+    }
+    await this.tap('cat', at)
+    await this.find(itemId)
+    await this.tap('item', itemId)
+    const chosen: Record<string, string> = {}
+    for (const groupId of item.groupIds) {
+      const g = catalog.groups.find(x => x.groupId === groupId)!
+      if (g.visibleWhen?.some(v => !v.optionIds.includes(chosen[v.groupId]!))) continue
+      if (!g.min && !choices[groupId]) continue
+      chosen[groupId] = choices[groupId] ?? g.options[0]!.optionId
+      if (level === 4 && g.min) await this.tap('ans', `${groupId}:${chosen[groupId]}`)
+      else if (level < 4) {
+        const b = this.button('opt', `${groupId}:${chosen[groupId]}`)
+        await b.waitFor()
+        if ((await b.getAttribute('aria-pressed')) !== 'true') await this.tap('opt', `${groupId}:${chosen[groupId]}`)
+      }
+    }
+    if (item.groupIds.length || level === 4) await this.tap('add')
+    return item.priceWon + Object.entries(chosen).reduce((n, [g, o]) => n + catalog.groups.find(x => x.groupId === g)!.options.find(x => x.optionId === o)!.priceDeltaWon, 0)
+  }
+  private async find(itemId: string): Promise<void> {
+    for (let n = 0; n < 12 && !(await this.has('item', itemId)); n++) {
+      const next = this.k.locator('.pager [data-a="page"]').last()
+      await next.waitFor({timeout: 5000})
+      if (await next.isDisabled()) break
+      await wait(GUARD[(await this.level()) - 1]! + 50)
+      await next.click()
+    }
+  }
+  /** 주문 확인을 지나 결제 방법 화면까지 */
+  async toPay(): Promise<void> {
+    if ((await this.level()) < 4) await this.tap('review')
+    await this.tap('pay')
+    await this.sees(/내시겠어요|결제하시겠어요/)
+  }
+
+  // ── 모의 기기 ──
+
+  private get panel() {
+    return this.page.locator('.mockp')
+  }
+  async press(name: string): Promise<void> {
+    await this.panel.getByRole('button', {name, exact: true}).click()
+  }
+  insert = () => this.press('카드 넣기')
+  remove = () => this.press('카드 빼기')
+  paper = () => this.press('번호표 가져가기')
+  async next(scene: string): Promise<void> {
+    await this.panel.getByLabel('다음 결제').selectOption(scene)
+  }
+  async part(title: string, state: string): Promise<void> {
+    await this.panel.getByLabel(title, {exact: true}).selectOption(state)
+  }
+  private async tell(label: string, text: string): Promise<void> {
+    await this.panel.getByRole('textbox', {name: label}).fill(text)
+    await this.press(label)
+  }
+  scan = (text: string) => this.tell('읽기', text)
+  hear = (text: string) => this.tell('말하기', text)
+  async printed(): Promise<string> {
+    return (await this.panel.locator('.paper').innerText()).replace(/\s+/g, ' ')
+  }
+  async lights(): Promise<string> {
+    return this.panel.innerText()
+  }
+
+  // ── 서버 ──
+
+  /** 키오스크가 붙은 바로 그 서버에 묻는다. 휴대폰 앱이나 직원이 하는 일을 대신할 때 쓴다 */
+  async ask(method: string, path: string, body: unknown = null, headers: Record<string, string> = {}): Promise<Answer> {
+    return this.page.evaluate(async ({method, path, body, headers, api}) => {
+      const all = {'x-client': 'android/1.0.0', 'idempotency-key': crypto.randomUUID(), ...headers}, frame = document.querySelector('iframe')
+      if (!frame) {
+        const res = await fetch(api + path, {method, headers: {...all, ...(body === null ? {} : {'content-type': 'application/json'})}, body: body === null ? null : JSON.stringify(body)}), text = await res.text()
+        return {status: res.status, body: text ? JSON.parse(text) : null}
+      }
+      return new Promise<{status: number; body: unknown}>(done => {
+        const id = crypto.randomUUID(), hear = (e: MessageEvent) => {
+          if (e.data?.id !== id) return
+          removeEventListener('message', hear)
+          done({status: e.data.status, body: e.data.body})
+        }
+        addEventListener('message', hear)
+        frame.contentWindow!.postMessage({ordernow: 1, id, kind: 'request', method, path, headers: all, body}, '*')
+      })
+    }, {method, path, body, headers, api: inject('api')}) as Promise<Answer>
+  }
+  /** 더미만 받는 부탁. 매장에서 사람이 할 일이나 일부러 내는 오류 */
+  async dummy(method: string, path: string, body: unknown = null): Promise<void> {
+    const r = await this.ask(method, `/__dummy/${path}`, body)
+    expect(r.status).toBeLessThan(300)
+  }
+}
