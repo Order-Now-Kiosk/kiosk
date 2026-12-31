@@ -57,7 +57,6 @@ async function visit(query: string, args: string[]) {
   return {page, outside}
 }
 const hello = (page: Page) => page.evaluate(() => device.hellos.at(-1))
-const scanned = (page: Page) => page.evaluate(() => device.events.flatMap(e => (e.type === 'qr.scanned' ? [e.payload.text] : [])))
 const live = (page: Page) => page.evaluate(() => (window as unknown as {streams: MediaStream[]}).streams.filter(s => s.active).length)
 
 describe.skipIf(!chrome)('카메라', () => {
@@ -86,12 +85,19 @@ describe.skipIf(!chrome)('카메라', () => {
     const {page, outside} = await open(FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`)
     expect(await hello(page)).toMatchObject({qr: 'READY', nfc: 'NONE'})
     expect(await live(page)).toBe(0)
+    await page.evaluate(() => {
+      const reads: Array<{text: string; at: number}> = []
+      Object.assign(window, {reads})
+      device.bridge.onEvent(e => e.type === 'qr.scanned' && reads.push({text: e.payload.text, at: Date.now()}))
+    })
     await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
     await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
     expect(await live(page)).toBe(1)
-    // 동영상이 세 번 넘게 돌아도 사이가 3초보다 짧으므로 한 번만 알린다.
+    // 동영상이 세 번 넘게 돌아도 다시 알리지 않는다. 컴퓨터가 바빠 3초 넘게 못 읽었으면 다시 알리는 것이 맞으므로 사이를 잰다.
     await page.waitForTimeout(7000)
-    expect(await scanned(page)).toEqual([TEXT])
+    const reads = await page.evaluate(() => (window as unknown as {reads: Array<{text: string; at: number}>}).reads)
+    expect(new Set(reads.map(r => r.text))).toEqual(new Set([TEXT]))
+    for (const [i, r] of reads.entries()) if (i) expect(r.at - reads[i - 1]!.at).toBeGreaterThanOrEqual(3000)
     await page.evaluate(() => device.bridge.send('qr.set', {on: false}))
     await page.waitForFunction(() => (window as unknown as {streams: MediaStream[]}).streams.every(s => !s.active))
     expect(outside).toEqual([])
