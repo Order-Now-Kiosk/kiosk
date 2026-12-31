@@ -59,6 +59,8 @@ const TERMINAL = 't3'
 const READ_MS = 1600
 const SAME_QR_MS = 3000
 const SLOW_STT_MS = 2600
+/** 흉내만 내는 부품. 모의 기기를 쓰지 않으면 없는 부품이다 */
+const PRETENDED: Record<string, BridgeErrorCode> = {terminal: 'NOT_READY', printer: 'NOT_READY', voice: 'VOICE_NOT_READY'}
 const SPOKEN = ['아이스 아메리카노 큰 거 하나 줘', '방금 거 취소해 줘', '직원 불러 주세요']
 const SCANNED = ['https://example.com/', 'ON1/other/AAAAAAAAAAAAAAAAAAAAAA', 'ON1/coffee/q3Vd7mXn0aKf2TzPLr8YwA']
 
@@ -131,9 +133,12 @@ export class Program {
   private readonly secret: string | null
   private readonly memory: Memory
   private readonly host: Host
+  private readonly mock: boolean
 
-  constructor({secret = null, memory, host = {}}: {secret?: string | null; memory: Memory; host?: Host}) {
+  /** mock 이 false 면 진짜 부품(카메라, NFC)만 잇는다. 가짜 승인이 진짜 서버로 가지 않게 카드와 종이는 받지 않는다. */
+  constructor({secret = null, memory, host = {}, mock = true}: {secret?: string | null; memory: Memory; host?: Host; mock?: boolean}) {
     this.secret = secret
+    this.mock = mock
     this.memory = memory
     this.host = host
     this.saved = memory.load() ?? {attempts: {}, refunds: {}}
@@ -187,6 +192,8 @@ export class Program {
       if (!schema) throw new DeviceError('UNSUPPORTED', message.type)
       const wrong = mismatch(schema, message.payload)
       if (wrong) throw new DeviceError('BAD_MESSAGE', wrong)
+      const part = message.type.split('.')[0]!
+      if (!this.mock && PRETENDED[part]) throw new DeviceError(PRETENDED[part], part)
       const run = this.commands[message.type as CommandType] as (p: unknown) => object | Promise<object>
       return this.wrap('result', await run(message.payload), message.id)
     } catch (error) {
@@ -251,17 +258,18 @@ export class Program {
   }
 
   private hello(): Hello {
+    const {mock} = this
     const {scene, payment, printer, headset, card} = this.state
     return {
       bridgeVersion: VERSION,
-      mock: true,
-      terminal: {terminalId: TERMINAL, status: payment ? 'BUSY' : 'READY', supportsInquiry: true, supportsCancelByReference: true},
-      printer,
+      mock,
+      terminal: {terminalId: mock ? TERMINAL : null, status: !mock ? 'NONE' : payment ? 'BUSY' : 'READY', supportsInquiry: mock, supportsCancelByReference: mock},
+      printer: mock ? printer : 'NONE',
       nfc: this.part('NFC'),
       qr: this.part('QR'),
       headset,
       cardInserted: card === 'IN',
-      voice: scene === 'VOICE_TOO_SLOW' ? 'TOO_SLOW' : 'READY',
+      voice: !mock ? 'NONE' : scene === 'VOICE_TOO_SLOW' ? 'TOO_SLOW' : 'READY',
     }
   }
 

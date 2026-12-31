@@ -33,13 +33,16 @@ export interface Bridge {
 
 export interface BridgeSetup {
   bridge: Bridge
-  /** 모의 기기일 때만 있다. 디자인 밖(화면 틀 바깥)에 떠 있는 조작판. */
+  /** mock 일 때만 있다. 디자인 밖(화면 틀 바깥)에 떠 있는 조작판. */
   Panel: ComponentType | null
 }
 
 export interface BridgeOptions {
+  /** 실제 기기 프로그램의 주소. 있으면 mock 은 보지 않는다. */
   url: string | null
   secret: string | null
+  /** 단말기·종이·말을 흉내 낸다. 가짜 승인이 나가므로 더미 서버이거나 직접 켰을 때만 true. false 면 카메라와 NFC 만 있다. */
+  mock: boolean
   /** 지금 지점. 모의 QR코드 입력을 도와줄 때만 쓴다. */
   storeId(): string | null
   /** 서버가 기기끼리 상태를 나누지 않는 더미일 때 true. NFC 덧붙임(DUMMY.md 6절)을 켠다. */

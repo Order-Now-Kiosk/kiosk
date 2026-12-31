@@ -9,8 +9,8 @@ import type {BridgeEvent, Hello} from '../../src/bridge/types'
 
 const bridges: Array<{client: BridgeClient; program: Program}> = []
 
-function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: null}) {
-  const program = new Program({memory: {load: () => structuredClone(saved.now), save: s => void (saved.now = structuredClone(s))}})
+function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: null}, mock = true) {
+  const program = new Program({mock, memory: {load: () => structuredClone(saved.now), save: s => void (saved.now = structuredClone(s))}})
   const client = new BridgeClient(openInside(program), null)
   const events: BridgeEvent[] = []
   const hellos: Array<Hello | null> = []
@@ -345,5 +345,45 @@ describe('말', () => {
     expect((await ready).selfTestMs).toBeGreaterThan(1500)
     expect(await start).toBe('VOICE_NOT_READY')
     expect(hello()?.voice).toBe('TOO_SLOW')
+  })
+})
+
+describe('모의 기기를 쓰지 않을 때', () => {
+  const setupReal = () => setup('APPROVE', {now: null}, false)
+
+  it('단말기와 프린터와 말은 없고, 카메라와 NFC 는 찾은 대로다', async () => {
+    const {hello, program} = setupReal()
+    program.found('NFC', 'NONE')
+    await wait(10)
+    expect(hello()).toMatchObject({
+      mock: false, terminal: {terminalId: null, status: 'NONE', supportsInquiry: false, supportsCancelByReference: false},
+      printer: 'NONE', voice: 'NONE', qr: 'READY', nfc: 'NONE', cardInserted: false,
+    })
+    const schema = contract.commands.find(c => c.type === 'hello')!.result!.schema
+    expect(mismatch(schema as never, hello())).toBeNull()
+  })
+
+  it('카드와 종이의 명령은 모두 NOT_READY 이고 아무것도 승인하거나 적지 않는다', async () => {
+    const {client, of, saved, program} = setupReal()
+    await wait(10)
+    for (const command of contract.commands.filter(c => /^(terminal|printer|voice)\./.test(c.type))) {
+      const answer = client.send(command.type as 'app.alive', command.example as never).then(() => 'OK', e => e.code)
+      await wait(5)
+      expect([command.type, await answer]).toEqual([command.type, command.type.startsWith('voice') ? 'VOICE_NOT_READY' : 'NOT_READY'])
+    }
+    program.insertCard()
+    await wait(130_000)
+    expect(of('terminal.finished')).toEqual([])
+    expect(saved.now).toBeNull()
+  })
+
+  it('휴대폰의 QR코드는 그대로 읽는다', async () => {
+    const {client, of, program} = setupReal()
+    await wait(10)
+    void client.send('qr.set', {on: true})
+    await wait(5)
+    program.scan('ON1/coffee/q3Vd7mXn0aKf2TzPLr8YwA')
+    await wait(5)
+    expect(of('qr.scanned')).toHaveLength(1)
   })
 })

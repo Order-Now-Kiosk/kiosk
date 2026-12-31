@@ -8,5 +8,5 @@ import {openWs} from './ws'
 export function createBridge(options: BridgeOptions): BridgeSetup {
   if (options.url) return {bridge: new BridgeClient(openWs(options.url), options.secret), Panel: null}
   const {open, program} = openLocal(options)
-  return {bridge: new BridgeClient(open, options.secret), Panel: createPanel(program, options.storeId)}
+  return {bridge: new BridgeClient(open, options.secret), Panel: options.mock ? createPanel(program, options.storeId) : null}
 }

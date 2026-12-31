@@ -5,7 +5,7 @@ import {cameraUse, levelAdvisor} from '../../../src/devices/index'
 import type {BridgeEvent, Hello} from '../../../src/bridge/types'
 
 const query = new URLSearchParams(location.search)
-const {bridge, Panel} = createBridge({url: query.get('url'), secret: query.get('secret'), storeId: () => 'coffee', handoffPush: true})
+const {bridge, Panel} = createBridge({url: query.get('url'), secret: query.get('secret'), storeId: () => 'coffee', handoffPush: true, mock: !query.has('real')})
 const events: BridgeEvent[] = []
 const hellos: Array<Hello | null> = []
 bridge.onEvent(event => events.push(event))

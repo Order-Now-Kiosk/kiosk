@@ -20,8 +20,8 @@ const memory: Memory = {
   save: saved => localStorage.setItem(KEY, JSON.stringify(saved)),
 }
 
-/** 화면 안의 모의 기기. 단말기·종이·불빛은 모의이고, 카메라 QR코드와 NFC 는 있으면 진짜를 쓴다. */
-export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; program: Program} {
+/** 화면 안의 기기 프로그램. 카메라 QR코드와 NFC 는 있으면 진짜를 쓰고, 단말기·종이·말은 mock 일 때만 흉내 낸다. */
+export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; program: Program} {
   const scan = qrReader(text => program.scan(text))
   const ear = listener({
     hearing: state => program.hearing(state),
@@ -29,6 +29,7 @@ export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; progra
     failed: detail => program.micFailed(detail),
   })
   const program = new Program({
+    mock,
     memory,
     host: {
       qr: scan,

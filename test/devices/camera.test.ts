@@ -25,6 +25,9 @@ let folder: string
 let browser: Browser | undefined
 
 async function open(...args: string[]): Promise<{page: Page; outside: string[]}> {
+  return visit('', args)
+}
+async function visit(query: string, args: string[]) {
   await browser?.close()
   browser = await chromium.launch({channel: 'chrome', args})
   const page = await browser.newPage({viewport: {width: 1400, height: 900}})
@@ -41,7 +44,7 @@ async function open(...args: string[]): Promise<{page: Page; outside: string[]}>
     }
     Object.defineProperty(window, 'streams', {value: streams})
   })
-  await page.goto(`${home}/test/devices/page/index.html`)
+  await page.goto(`${home}/test/devices/page/index.html${query}`)
   await page.waitForFunction(() => device.hellos.at(-1))
   return {page, outside}
 }
@@ -84,6 +87,15 @@ describe.skipIf(!chrome)('카메라', () => {
     await page.evaluate(() => device.bridge.send('qr.set', {on: false}))
     await page.waitForFunction(() => (window as unknown as {streams: MediaStream[]}).streams.every(s => !s.active))
     expect(outside).toEqual([])
+  }, 40_000)
+
+  it('모의 기기를 쓰지 않아도 QR코드는 읽고, 카드는 받지 않고, 조작판이 없다', async () => {
+    const {page} = await visit('?real', [FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`])
+    expect(await hello(page)).toMatchObject({mock: false, terminal: {status: 'NONE'}, printer: 'NONE', qr: 'READY', nfc: 'NONE'})
+    expect(await page.locator('#root').innerHTML()).toBe('')
+    expect(await page.evaluate(() => device.bridge.send('terminal.request', {attemptId: 'att_1', orderId: 'ord_1', amountWon: 4000, timeoutSec: 120}).catch(e => e.code))).toBe('NOT_READY')
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
+    await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
   }, 40_000)
 
   it('카메라를 함께 쓰고, ‘카메라 안 쓰기’를 누르면 바로 꺼진다', async () => {
