@@ -20,6 +20,8 @@ export class FakeServer implements Transport {
   readonly attempts = new Map<string, PaymentAttempt>()
   /** 다음에 올 요청 하나를 가로챈다. 이름은 `POST /v1/orders`처럼 */
   readonly next = new Map<string, Handler>()
+  /** 서버가 저절로 고치지 않고 매니저에게 넘긴 승인 */
+  readonly conflicts: Array<{attemptId: string; kind: 'LATE_APPROVAL' | 'AMOUNT_MISMATCH'}> = []
   private readonly answers = new Map<string, Res>()
   private readonly carts = new Map<string, Cart>()
   private socket: SocketEvents | null = null
@@ -49,7 +51,10 @@ export class FakeServer implements Transport {
   }
   cut(): void {
     this.down = true
-    this.socket?.close(1006)
+    this.close(1006)
+  }
+  close(code: number): void {
+    this.socket?.close(code)
   }
   open(_path: string, _protocols: string[], events: SocketEvents): Socket {
     setTimeout(() => {
@@ -117,16 +122,25 @@ export class FakeServer implements Transport {
       case 'POST /v1/orders/:id/payments': {
         const a = {attemptId: id('pay'), orderId: at[3]!, method: b['method'], status: b['method'] === 'CASH' ? 'AWAITING_CASH' : 'AWAITING_CARD', amountWon: b['expectedAmountWon'], terminalId: b['terminalId'] ?? null} as unknown as PaymentAttempt
         this.attempts.set(a.attemptId, a)
+        this.orders.get(at[3]!)!.payment = a
         return ok(a)
       }
       case 'POST /v1/orders/:id/payments/:id/result': {
-        const a = this.attempts.get(at[5]!)!
-        a.status = ({CARD_READ: 'PROCESSING', APPROVED: 'SUCCEEDED', NO_RESULT: 'UNKNOWN'} as Record<string, PaymentAttempt['status']>)[b['result']!] ?? 'FAILED'
-        if (b['result'] === 'APPROVED') this.paid(at[3]!)
+        const a = this.attempts.get(at[5]!)!, live = ['AWAITING_CARD', 'PROCESSING', 'UNKNOWN'].includes(a.status), result = b['result'] as unknown as string
+        if (result === 'APPROVED') {
+          if (a.status === 'SUCCEEDED') return ok(a)
+          if (!live || b['amountWon'] !== a.amountWon) {
+            this.conflicts.push({attemptId: a.attemptId, kind: live ? 'AMOUNT_MISMATCH' : 'LATE_APPROVAL'})
+            return ok(a)
+          }
+          a.status = 'SUCCEEDED'
+          this.paid(at[3]!)
+        } else if (live) a.status = result === 'CARD_READ' ? 'PROCESSING' : result === 'NO_RESULT' ? 'UNKNOWN' : result !== 'TIMEOUT' ? 'FAILED' : a.status === 'AWAITING_CARD' ? 'CANCELLED' : 'UNKNOWN'
         return ok(a)
       }
       case 'POST /v1/orders/:id/payments/:id/cancel': {
         const a = this.attempts.get(at[5]!)!
+        if (!a.status.startsWith('AWAITING') && a.status !== 'CANCELLED') return {status: 409, body: {code: 'CARD_ALREADY_READ', message: '', requestId: 'r'}}
         a.status = 'CANCELLED'
         return ok(a)
       }
@@ -134,7 +148,8 @@ export class FakeServer implements Transport {
       case 'POST /v1/help-requests': return ok({helpId: id('hlp'), kind: b['kind'], status: 'NEW'})
       case 'POST /v1/help-requests/:id/cancel': return ok({})
       case 'POST /v1/devices/:id/connect-refs': return ok({connectRef: ulid(), url: 'https://app.example/k/1?c=1', expiresAt: ''})
-      case 'POST /v1/handoffs/:id/decline': return ok({})
+      case 'POST /v1/handoffs/:id/decline':
+      case 'POST /v1/handoffs/:id/release': return ok({})
     }
     return {status: 404, body: {code: 'NOT_FOUND', message: '', requestId: 'r'}}
   }
@@ -145,12 +160,14 @@ export class FakeServer implements Transport {
     if (o.paidAt) return
     o.paidAt = new Date().toISOString()
     o.status = 'ACCEPTANCE_PENDING'
+    o.revision++
     if (this.acceptMs !== null) setTimeout(() => this.accept(orderId), this.acceptMs)
   }
   accept(orderId: string): void {
     const o = this.orders.get(orderId)!
     if (o.status !== 'ACCEPTANCE_PENDING') return
     o.status = 'ACCEPTED'
+    o.revision++
     o.ticket = {number: ++this.number, counter: null} as Order['ticket']
     this.tell('order.accepted', {orderId, number: this.number})
   }

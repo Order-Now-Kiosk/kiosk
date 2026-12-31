@@ -28,6 +28,14 @@ export class Staff {
       return false
     }
   }
+  /** 손님이 도와 달라고 불렀고 아직 끝나지 않았다. 현금을 받으러 오는 것은 치지 않는다 */
+  get called(): boolean {
+    return this.helpId !== null
+  }
+  /** 지난 주문의 결제를 봐 달라고 한다. 지금 손님의 화면은 그대로 둔다 */
+  async report(orderId: string): Promise<void> {
+    await this.k.api.callStaff({kind: 'HELP', step: 'LATE', orderId}).catch(e => console.error('직원 부르기', e))
+  }
   async cancel(): Promise<void> {
     const {k} = this, id = this.helpId
     this.helpId = null

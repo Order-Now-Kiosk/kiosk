@@ -127,9 +127,9 @@ describe('안내 파일', () => {
   const answer = (status: number, body: string) => vi.stubGlobal('fetch', async () => new Response(body, {status}))
   it('없으면 실제 서버로 본다', async () => {
     answer(404, 'not found')
-    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: null, apart: false})
+    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: null, apart: false, dummy: false})
     answer(200, '<html>')
-    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: null, apart: false})
+    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: null, apart: false, dummy: false})
   })
   it('못 읽었으면 실제 서버라고 넘겨짚지 않는다', async () => {
     answer(503, '')
@@ -137,8 +137,12 @@ describe('안내 파일', () => {
     vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('끊김')))
     await expect(createApi(BASE, memoryDb(), '1')).rejects.toBeInstanceOf(NoAnswer)
   })
+  it('더미라고 적혀 있지 않으면 더미로 치지 않는다. 모의 단말기의 가짜 승인이 진짜 서버로 가면 안 된다', async () => {
+    answer(200, JSON.stringify({api: 'ordernow', transport: 'http', demo: {registrationCodes: {coffee: '11111111'}}}))
+    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({dummy: false})
+  })
   it('더미면 등록 번호와 나뉜 더미인지를 알려 준다', async () => {
     answer(200, JSON.stringify({api: 'ordernow', dummy: true, transport: 'http', crossDevice: true, demo: {registrationCodes: {coffee: '11111111'}}}))
-    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: {coffee: '11111111'}, apart: false})
+    expect(await createApi(BASE, memoryDb(), '1')).toMatchObject({codes: {coffee: '11111111'}, apart: false, dummy: true})
   })
 })

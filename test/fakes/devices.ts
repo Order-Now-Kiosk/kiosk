@@ -48,12 +48,25 @@ export class FakeBridge implements Bridge {
   get attempt(): {attemptId: string; amountWon: number} {
     return this.of('terminal.request').at(-1) as never
   }
+  /** 이 명령의 답이 돌아오지 않는다. 기기가 했는지는 모른다 */
+  lose(type: keyof BridgeCommands): void {
+    this.on[type] = () => {
+      throw new BridgeError('DISCONNECTED')
+    }
+  }
   read(): void {
     this.emit('terminal.card', {state: 'INSERTED', attemptId: this.attempt.attemptId} as BridgeEvents['terminal.card'])
   }
-  finish(result: Finished['result']): void {
+  finish(result: Finished['result'], more: Partial<Finished> = {}): void {
+    this.emit('terminal.finished', this.outcome(result, more))
+  }
+  outcome(result: Finished['result'], more: Partial<Finished> = {}): Finished {
     const {attemptId, amountWon} = this.attempt
-    this.emit('terminal.finished', {attemptId, result, amountWon, terminalId: 't3', terminalTxId: 'T1', approvalNo: '30012345'} as unknown as Finished)
+    return {attemptId, result, amountWon, terminalId: 't3', terminalTxId: 'T1', approvalNo: '30012345', ...more} as unknown as Finished
+  }
+  /** 금액을 보내기 전에 꽂았다 */
+  insert(): void {
+    this.emit('terminal.card', {state: 'INSERTED', attemptId: null})
   }
   takeCard(): void {
     this.emit('terminal.card', {state: 'REMOVED', attemptId: null} as BridgeEvents['terminal.card'])

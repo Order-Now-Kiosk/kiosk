@@ -13,6 +13,8 @@ export interface Connected {
   api: Api
   /** 더미 서버만 준다. 이 번호로 스스로 등록한다 */
   codes: Record<string, string> | null
+  /** 안내 파일에 더미라고 적혀 있다. 이때만 가짜 승인을 내는 모의 단말기를 쓴다 */
+  dummy: boolean
   /** 더미이고 휴대폰과 상태를 나누지 않는다 */
   apart: boolean
 }
@@ -37,6 +39,7 @@ export async function createApi(base: string, db: Db, version: string): Promise<
   return {
     api: new Api(guide?.transport === 'browser' ? throughFrame(base, guide) : http(base), base, db, version),
     codes: guide?.demo?.registrationCodes ?? null,
-    apart: !!guide?.dummy && guide.crossDevice === false,
+    dummy: guide?.dummy === true,
+    apart: guide?.dummy === true && guide.crossDevice === false,
   }
 }

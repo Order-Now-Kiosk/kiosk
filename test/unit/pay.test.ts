@@ -213,6 +213,7 @@ describe('끝난 뒤', () => {
     await pass(2500)
     const o = s.server.orders.get(s.k.s.order!.orderId)!
     o.status = 'CANCELLED'
+    o.revision++
     const refund = {refundId: `rfd_${ulid()}`, orderId: o.orderId, status: 'PENDING', amountWon: 3500, terminal: {terminalTxId: 'T1', approvalNo: '30012345', approvedOn: '2026-12-31'}}
     s.server.tell('order.cancelled', {orderId: o.orderId, number: null, reason: 'STAFF'})
     s.server.tell('refund.changed', refund)
@@ -251,7 +252,7 @@ describe('다시 켜졌을 때', () => {
     const b = await openShop(a)
     expect(b.k.s.screen).toBe('idle')
     expect(b.server.count(CANCEL)).toBe(1)
-    expect(b.k.payments.ledger.all()).toEqual([])
+    expect(b.k.payments.ledger.open).toEqual([])
   })
   it('결과를 모르는 채로 손님이 떠나면 화면은 비우고, 확인은 뒤에서 이어 간다', async () => {
     const s = await openShop()

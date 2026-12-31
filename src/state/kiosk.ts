@@ -129,12 +129,14 @@ export class Kiosk {
     this.published = layout
     this.set({menu: new Menu(catalog), layout, sold: new Set(stock.filter(t => t.soldOut).map(t => t.targetKey))})
     this.stops.push(this.bridge.onHello(h => this.greeted(h)), this.bridge.onEvent(e => this.device(e)))
-    const left = await this.payments.ledger.load()
-    await this.met(left.length ? 10_000 : 3000)
+    await this.payments.ledger.load()
+    const {open} = this.payments.ledger
+    await this.met(open.some(e => !e.left) ? 30_000 : open.length ? 10_000 : 3000)
     await this.report()
     this.set({level: this.s.read ? 4 : this.s.base})
-    await this.payments.resume(left)
+    await this.payments.resume()
     this.set({phase: 'ready'})
+    if (this.s.screen === 'idle') this.payments.leaveCard()
     this.stops.push(this.api.link.onChange(lost => this.linked(lost)), this.store.subscribe(() => this.follow()))
     await this.feed.start()
     this.clock.start()
@@ -162,6 +164,7 @@ export class Kiosk {
   stop(): void {
     this.feed.stop()
     this.clock.stop()
+    this.payments.stop()
     this.start.watch(false)
     for (const f of this.stops.splice(0)) f()
   }
@@ -328,7 +331,7 @@ export class Kiosk {
   private greeted(h: Hello | null): void {
     const before = this.hello
     this.hello = h
-    if (h) this.payments.cardIn = h.cardInserted
+    if (h) this.payments.slot(h.cardInserted)
     this.parts()
     if (h?.headset !== undefined) this.listen(h.headset)
     if (this.s.phase !== 'ready' || !h) return
@@ -336,8 +339,7 @@ export class Kiosk {
       this.sent = ''
       this.sentParts = ''
       this.follow()
-      void this.payments.settleOld()
-      if (this.s.screen === 'pay') void this.payments.open()
+      void this.payments.again()
     }
     this.hear()
     void this.report().catch(e => this.sorryQuietly(e))
@@ -392,9 +394,10 @@ export class Kiosk {
     const {s} = this, idle = s.screen === 'idle'
     this.start.watch(idle && s.camera.level && s.cameraOn && !s.read && !s.offline)
     if (s.busy || ['card', 'late', 'void'].includes(s.screen)) this.talk.stop()
-    const waits = (s.screen === 'pay' || s.screen === 'card') && s.hardware.card && !!s.order && s.dialog?.k !== 'cash'
-    const led = s.take === 'paper' ? ['PAPER', 'PULSE'] : s.take === 'card' || (waits && !s.busy) ? ['CARD', 'PULSE'] : s.busy ? ['CARD', 'SOLID'] : idle && canPhone(s) && !s.offline ? [s.hardware.nfc ? 'NFC' : 'QR', 'SOLID'] : ['NONE', 'OFF']
-    const sound = !s.read || s.busy ? null : s.take === 'paper' ? 'PAPER' : s.take === 'card' || s.screen === 'card' ? 'CARD' : null
+    // 이 불이 켜진 동안 꽂은 카드만 이 결제의 것으로 친다. 거절된 뒤에 다른 카드를 먼저 꽂는 손님도 받는다
+    const waits = (s.screen === 'pay' || s.screen === 'card' || (s.screen === 'fail' && !s.take)) && s.hardware.card && !s.offline && s.dialog?.k !== 'cash'
+    const led = s.take === 'paper' ? ['PAPER', 'PULSE'] : s.take === 'card' || s.leftCard || (waits && !s.busy) ? ['CARD', 'PULSE'] : s.busy ? ['CARD', 'SOLID'] : idle && canPhone(s) && !s.offline ? [s.hardware.nfc ? 'NFC' : 'QR', 'SOLID'] : ['NONE', 'OFF']
+    const sound = !s.read || s.busy ? null : s.take === 'paper' ? 'PAPER' : s.take === 'card' || s.leftCard || s.screen === 'card' ? 'CARD' : null
     const qr = this.hello?.qr === 'READY' ? s.hardware.qr && s.caps.handoff && this.reading && !s.offline : null
     const now = JSON.stringify([led, sound, qr])
     if (now === this.sentParts || !this.hello) return
@@ -457,6 +460,7 @@ export class Kiosk {
     this.source = 'TOUCH'
     this.clock.restart()
     this.deps.cameraUse.allow(this.s.caps.camera)
+    this.payments.leaveCard()
     void left.then(() => session && this.api.endSession(session.sessionId, reason)).catch(e => console.warn('끝내기', e)).then(() => this.refresh()).catch(() => {})
     if (released) void this.handoffs.tick()
   }
@@ -676,7 +680,7 @@ export class Kiosk {
       if (this.s.screen !== 'cash') return
       void this.payments.dropCash().then(ok => {
         if (!ok) return
-        this.set({help: null, cash: false, screen: 'pay'})
+        this.set({cash: false, screen: 'pay', ...(this.staff.called ? {} : {help: null})})
         void this.pay(this.s.hardware.card ? 'card' : 'pay')
       })
     },
@@ -732,6 +736,7 @@ export class Kiosk {
       this.set({dialog: (d && 'back' in d && d.back) || null, heard: ''})
       if (d?.k === 'cash') void this.payments.open()
       if (d?.k === 'info' && !d.back) this.talk.next()
+      if (d?.k === 'msg' && d.about !== 'card' && this.s.leftCard && this.s.screen === 'idle') this.payments.askPull()
     },
   }
   private adding = false

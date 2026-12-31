@@ -35,7 +35,7 @@ export type Dialog =
   | {k: 'dine'; then: 'pay' | 'card' | null}
   | {k: 'cash'}
   | {k: 'howmany'; lineId: string}
-  | {k: 'msg'; title: string; text: string; no: string; onNo?: Act; yes?: string; onYes?: Act; soft?: boolean; time?: boolean; help?: boolean; tap?: boolean; asked?: string; back?: Dialog | null}
+  | {k: 'msg'; title: string; text: string; no: string; onNo?: Act; yes?: string; onYes?: Act; soft?: boolean; time?: boolean; help?: boolean; tap?: boolean; about?: 'card' | 'terminal'; back?: Dialog | null}
 
 export interface Toast {
   item?: {itemId: string; options: Options}
@@ -125,6 +125,8 @@ export interface State {
   /** 확인이 5분을 넘어 직원을 불렀다 */
   waitedLong: boolean
   take: 'card' | 'paper' | null
+  /** 앞 손님의 카드가 꽂혀 있다. 뺄 때까지 카드로 결제하지 않는다 */
+  leftCard: boolean
   nag: boolean
   noPaper: boolean
   cash: boolean
@@ -144,7 +146,7 @@ export const START: State = {
   screen: 'idle', level: 1, base: 1, low: false, contrast: false, read: false, offline: false, blocked: false,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
   dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
-  order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
+  order: null, busy: false, unknown: false, waitedLong: false, take: null, leftCard: false, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 }
 
 /** 다음 손님을 위해 지우는 것. 직원을 부른 것은 직원 화면에만 남는다 */

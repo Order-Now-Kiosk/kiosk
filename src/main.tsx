@@ -21,7 +21,7 @@ function address(): string {
 
 const boot = new Boot({
   base: address(), version, store: asked.get('store'),
-  bridgeUrl: env.VITE_BRIDGE_URL || null, bridgeSecret: env.VITE_BRIDGE_SECRET || null,
+  bridgeUrl: env.VITE_BRIDGE_URL || null, bridgeSecret: env.VITE_BRIDGE_SECRET || null, mock: (asked.get('device') || env.VITE_DEVICE) === 'mock',
 })
 void boot.start()
 createRoot(document.getElementById('app')!).render(<StrictMode><App boot={boot} /></StrictMode>)

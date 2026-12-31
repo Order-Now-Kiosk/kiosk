@@ -49,7 +49,7 @@ export class Countdown extends Store<{left: number}> {
   private tick(): void {
     const {k} = this, {s} = k
     if (s.screen === 'idle') {
-      this.shown = s.dialog && !k.talk.on ? this.shown + 1 : 0
+      this.shown = s.dialog && !(s.dialog.k === 'msg' && s.dialog.about) && !k.talk.on ? this.shown + 1 : 0
       if (this.shown >= TAP_SEC) k.reset('HOME')
       return
     }

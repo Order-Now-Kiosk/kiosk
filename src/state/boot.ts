@@ -13,6 +13,8 @@ export interface Settings {
   store: string | null
   bridgeUrl: string | null
   bridgeSecret: string | null
+  /** 더미가 아닌 서버에서도 모의 단말기를 쓰겠다고 직접 켰다 */
+  mock: boolean
 }
 export interface Booting {
   step: 'connect' | 'register' | 'run'
@@ -39,9 +41,9 @@ export class Boot {
     this.settings = settings
   }
   async start(): Promise<void> {
-    const {base, version, bridgeUrl, bridgeSecret} = this.settings
+    const {base, version, bridgeUrl, bridgeSecret, mock} = this.settings
     const db = await openDb(), server = await this.insist(() => createApi(base, db, version)), {identity} = server.api
-    const {bridge, Panel} = createBridge({url: bridgeUrl, secret: bridgeSecret, storeId: () => identity.current?.storeId ?? null, handoffPush: server.apart})
+    const {bridge, Panel} = createBridge({url: bridgeUrl, secret: bridgeSecret, storeId: () => identity.current?.storeId ?? null, handoffPush: server.apart, mock: mock || server.dummy})
     bridge.start()
     this.store.set({Panel})
     for (;;) await this.run(server, db, bridge)
