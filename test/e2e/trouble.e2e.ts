@@ -1,4 +1,8 @@
-import {afterAll, beforeAll, describe, expect, it} from 'vitest'
+import {afterAll, beforeAll, describe, expect, inject, it} from 'vitest'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {chromium} from 'playwright-core'
 import {Kiosk, launch, quit, won} from './kiosk'
 
 beforeAll(launch)
@@ -144,5 +148,25 @@ describe('매장', () => {
     await k.sees('직원 부르기를 취소했어요')
     expect(await k.text()).toContain('직원 부르기')
     await k.close()
+  })
+})
+
+describe('기기에 적을 수 없을 때', () => {
+  it('사이트 저장을 막은 크롬이면 결제 결과를 지킬 수 없으니, 시작 그림에 멈추지 않고 주문할 수 없다고 말한다', async () => {
+    const profile = mkdtempSync(join(tmpdir(), 'ordernow-blocked-')), told: string[] = []
+    mkdirSync(join(profile, 'Default'))
+    writeFileSync(join(profile, 'Default/Preferences'), JSON.stringify({profile: {default_content_setting_values: {cookies: 2}}}))
+    const context = await chromium.launchPersistentContext(profile, {channel: 'chrome', viewport: {width: 1080, height: 1920}})
+    try {
+      const page = await context.newPage()
+      page.on('console', m => told.push(m.text()))
+      await page.goto(`${inject('app')}?api=${encodeURIComponent(inject('api'))}`)
+      await page.getByText('계산대에서 도와드릴게요').waitFor({timeout: 20_000})
+      expect((await page.locator('#k').innerText()).replace(/\s+/g, ' ')).toContain('지금은 여기서 주문할 수 없어요')
+      expect(told.join()).toContain('켜는 중')
+    } finally {
+      await context.close()
+      rmSync(profile, {recursive: true, force: true})
+    }
   })
 })

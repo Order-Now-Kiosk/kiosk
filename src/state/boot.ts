@@ -18,7 +18,7 @@ export interface Settings {
 }
 export interface Booting {
   step: 'connect' | 'register' | 'run'
-  /** 몇 번 해 봐도 서버에 닿지 않는다 */
+  /** 몇 번 해 봐도 켜지지 않는다 */
   stuck: boolean
   /** 등록 번호를 받지 않은 까닭 */
   refused: string
@@ -42,13 +42,14 @@ export class Boot {
   }
   async start(): Promise<void> {
     const {base, version, bridgeUrl, bridgeSecret, mock} = this.settings
-    const db = await openDb(), server = await this.insist(() => createApi(base, db, version)), {identity} = server.api
+    // 적을 곳이 없으면 결제 결과를 지킬 수 없다. 서버에 닿지 않을 때처럼 주문을 받지 않는다
+    const db = await this.insist(() => openDb()), server = await this.insist(() => createApi(base, db, version)), {identity} = server.api
     const {bridge, Panel} = createBridge({url: bridgeUrl, secret: bridgeSecret, storeId: () => identity.current?.storeId ?? null, handoffPush: server.apart, mock: mock || server.dummy})
     bridge.start()
     this.store.set({Panel})
     for (;;) await this.run(server, db, bridge)
   }
-  /** 닿을 때까지 한다. 서버가 거절한 것은 되풀이하지 않는다 */
+  /** 될 때까지 한다. 서버가 거절한 것은 되풀이하지 않는다 */
   private async insist<T>(job: () => Promise<T>): Promise<T> {
     const late = setTimeout(() => this.store.set({stuck: true}), LATE_MS)
     for (let n = 0; ; n++) {
