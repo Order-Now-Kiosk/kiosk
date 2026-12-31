@@ -158,3 +158,24 @@ describe('종이와 현금', () => {
     await k.close()
   })
 })
+
+describe('취소와 환불', () => {
+  it('매니저가 취소하면 단말기로 돌려주고 손님 화면에 돌려받은 금액이 나온다', async () => {
+    const k = await atPay()
+    await k.insert()
+    await k.sees('이제 카드를 빼 주세요')
+    const ask = async <T = Record<string, string>>(method: string, path: string, body: unknown = null, headers = {}) => {
+      const r = await k.ask(method, path, body, headers)
+      expect(r.status, `${path} ${JSON.stringify(r.body)}`).toBeLessThan(300)
+      return r.body as T
+    }
+    // 더미가 정한 점주 번호와 비밀번호(안내 파일의 demo)
+    const {challengeId} = await ask('POST', '/v1/auth/phone', {phone: '01000000000'}), {tokens} = await ask<{tokens: {accessToken: string}}>('POST', '/v1/auth/phone/verify', {challengeId, code: '123456'}), manager = {authorization: `Bearer ${tokens.accessToken}`}
+    const number = Number(/주문 번호 (\d+)/.exec(await k.text())![1])
+    const {orders} = await ask<{orders: Array<{orderId: string; ticket: {number: number} | null; payment: {attemptId: string}}>}>('GET', '/v1/stores/coffee/orders', null, manager), order = orders.find(o => o.ticket?.number === number)!
+    await ask('POST', `/v1/orders/${order.orderId}/refunds`, {attemptId: order.payment.attemptId, amountWon: 3500, reason: 'CUSTOMER_REQUEST', pin: '000000'}, manager)
+    await k.sees('주문이 취소됐어요', '낸 돈 3,500원은 돌려 드렸어요')
+    await k.not('주문 번호')
+    await k.close()
+  })
+})

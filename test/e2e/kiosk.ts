@@ -106,6 +106,10 @@ export class Kiosk {
   async sees(...texts: Array<string | RegExp>): Promise<void> {
     for (const t of texts) await expect.poll(() => this.text(), {timeout: 15_000, interval: 100}).toMatch(t instanceof RegExp ? t : new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
   }
+  /** ‘기본’ 화면 아래에 적힌 담은 개수와 합계. 메뉴에 적힌 값과 헷갈리지 않는다 */
+  async holds(count: number, sum: number): Promise<void> {
+    await this.sees(new RegExp(`(^| )${count}개 ${won(sum)}`))
+  }
   async not(...texts: string[]): Promise<void> {
     const now = await this.text()
     for (const t of texts) expect(now).not.toContain(t)

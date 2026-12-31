@@ -1,8 +1,16 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest'
-import {Kiosk, launch, quit, won} from './kiosk'
+import {Kiosk, launch, quit, won, type StoreId} from './kiosk'
 
 beforeAll(launch)
 afterAll(quit)
+
+/** 메뉴 화면에서 말로 주문을 켠다 */
+async function talking(storeId?: StoreId): Promise<Kiosk> {
+  const k = await Kiosk.open(storeId)
+  await k.start(1)
+  await k.tap('mic')
+  return k
+}
 
 describe('말로 주문', () => {
   it('한마디로 담고, 되물으면 눌러서 답하고, 방금 것을 취소한다', async () => {
@@ -11,15 +19,15 @@ describe('말로 주문', () => {
     await k.tap('mic')
     await k.sees('듣고 있어요')
     await k.hear('아이스 아메리카노 큰 거 하나 줘')
-    await k.sees('담았어요', won(4000))
+    await k.holds(1, 4000)
     await k.hear('카페라떼 하나 주세요')
     await k.sees('이 메뉴는 안 담을래요')
     await k.tap('askans', 'hot')
     await k.sees('이 메뉴는 안 담을래요')
     await k.tap('askans', 'm')
-    await k.sees(won(8500))
+    await k.holds(2, 8500)
     await k.hear('방금 거 취소해 줘')
-    await k.sees('뺐어요', won(4000))
+    await k.holds(1, 4000)
     await k.close()
   })
   it('첫 화면에서 바로 말해도 된다', async () => {
@@ -60,6 +68,71 @@ describe('말로 주문', () => {
     await k.not('2개')
     await k.close()
   })
+  it('방금 담은 것을 고쳐 말하면 그 줄만 바뀐다', async () => {
+    const k = await talking()
+    await k.hear('따뜻한 카페라떼 중간 걸로 하나 줘')
+    await k.holds(1, 4500)
+    await k.hear('아이스 아메리카노 큰 거 하나 줘')
+    await k.holds(2, 8500)
+    await k.hear('아니 중간 걸로')
+    await k.holds(2, 8000)
+    await k.close()
+  })
+  it('없는 선택을 빼 달라고 하면 고를 수 없다고 하고, 답하기 전에는 담지 않는다', async () => {
+    const k = await talking('burger')
+    await k.hear('불고기버거 단품에 양상추 빼고 하나')
+    await k.sees('양상추', '아니요')
+    await k.holds(0, 0)
+    await k.close()
+  })
+  it('두 가지를 한 번에 말하면 각각 한 줄로 담고, 취소하면 함께 빠진다', async () => {
+    const k = await talking('burger')
+    await k.hear('감자튀김 하나랑 콜라 두 잔')
+    await k.holds(3, 6500)
+    await k.hear('취소')
+    await k.holds(0, 0)
+    await k.close()
+  })
+  it('취소는 방금 것만 빼고, 한 번 더 말하면 무엇을 뺄지 묻는다', async () => {
+    const k = await talking('burger')
+    for (const n of [1, 2, 3]) {
+      await k.hear('콜라 한 잔')
+      await k.holds(n, n * 2000)
+    }
+    await k.hear('취소')
+    await k.holds(2, 4000)
+    await k.hear('취소')
+    await k.sees(/무엇을|어떤|뺄/)
+    await k.holds(2, 4000)
+    await k.close()
+  })
+  it('두 잔 중 하나만 다르게 말하면 두 줄로 담는다', async () => {
+    const k = await talking()
+    await k.hear('아이스 아메리카노 큰 거 두 잔인데 하나는 얼음 빼고')
+    await k.holds(2, 8000)
+    await k.tap('review')
+    await k.sees('얼음 없이')
+    expect(await k.k.locator('[data-a="fix"]').count()).toBe(2)
+    await k.close()
+  })
+  it('권한 것을 담겠다고 하면 말한 크기 그대로 담는다', async () => {
+    const k = await talking()
+    await k.hear('카페모카 큰 거 하나 줘')
+    await k.sees('초코', '5,000원')
+    await k.tap('altyes')
+    await k.tap('askans', 'ice')
+    await k.holds(1, 5000)
+    await k.close()
+  })
+  it('없는 우유를 말하면 있는 것을 권하고, 담겠다고 한 것만 그 값으로 담는다', async () => {
+    const k = await talking()
+    await k.hear('큰 아이스 라떼에 오트 우유 넣어 줘')
+    await k.sees('두유', '5,500원')
+    await k.holds(0, 0)
+    await k.tap('altyes')
+    await k.holds(1, 5500)
+    await k.close()
+  })
   it('팔지 않는 것을 말하면 비슷한 것을 권하고, 아니라고 하면 아무것도 담지 않는다', async () => {
     const k = await Kiosk.open()
     await k.start(1)
@@ -67,7 +140,7 @@ describe('말로 주문', () => {
     await k.hear('카페모카 큰 거 하나 줘')
     await k.sees('네, 담아 주세요', '아니요')
     await k.tap('altno')
-    await k.sees('0원')
+    await k.holds(0, 0)
     await k.close()
   })
   it('값을 물으면 값만 답하고, 담겠다고 눌러야 담는 순서로 간다', async () => {

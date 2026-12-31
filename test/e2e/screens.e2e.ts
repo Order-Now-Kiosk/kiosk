@@ -126,3 +126,19 @@ describe('등록', () => {
     await browser.close()
   })
 })
+
+describe('켜질 때', () => {
+  it('준비하는 동안만 시작 그림이 보이고, 서버에 닿지 않으면 가리지 않고 말한다', async () => {
+    const k = await Kiosk.open(), boot = k.page.locator('img.boot'), closed = k.page.getByText('계산대에서 도와드릴게요')
+    expect(await boot.count()).toBe(0)
+    await k.context.route('**/ordernow.json', r => r.abort())
+    await k.page.reload()
+    await boot.waitFor()
+    await closed.waitFor()
+    expect(await boot.count()).toBe(0)
+    await k.context.unroute('**/ordernow.json')
+    await k.page.locator('#k.idle').waitFor()
+    expect(await closed.count()).toBe(0)
+    await k.close()
+  })
+})
