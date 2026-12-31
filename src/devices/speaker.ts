@@ -6,30 +6,37 @@ export interface Speaker {
   /** 읽던 것을 멈추고 새로 읽는다. 다 읽으면 true, 중간에 멈추면 false */
   say(text: string): Promise<boolean>
   hush(): void
+  speaking(): boolean
 }
 
 /** 안드로이드 웹뷰에는 speechSynthesis 가 없어서 껍데기가 대신 읽는다. */
 function throughNative(): Speaker {
   let last = 0
+  let busy = false
   let finish: (whole: boolean) => void = () => {}
   let answer: (able: boolean) => void = () => {}
   const able = new Promise<boolean>(done => (answer = done))
   fromNative(message => {
     if (message.type === 'speech.state') answer(message.ready)
-    if (message.type === 'speech.done' && message.id === last) finish(message.whole)
+    if (message.type !== 'speech.done' || message.id !== last) return
+    busy = false
+    finish(message.whole)
   })
   tellNative({type: 'speech.hello'})
   return {
     ready: () => able,
     say(text) {
       finish(false)
+      busy = true
       tellNative({type: 'speech.say', id: ++last, text})
       return new Promise(done => (finish = done))
     },
     hush() {
       finish(false)
+      busy = false
       tellNative({type: 'speech.hush'})
     },
+    speaking: () => busy,
   }
 }
 
@@ -58,6 +65,7 @@ function throughBrowser(): Speaker {
       finish(false)
       if ('speechSynthesis' in window) speechSynthesis.cancel()
     },
+    speaking: () => 'speechSynthesis' in window && speechSynthesis.speaking,
   }
 }
 

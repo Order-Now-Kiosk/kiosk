@@ -26,7 +26,8 @@ export interface Host {
   qr?(on: boolean): void
   nfc?(url: string | null): void
   restart?(): void
-  voiceStart?(options: Payload<'voice.start'>): void
+  voicePrepare?(): void
+  voiceStart?(): void
   voiceStop?(): void
 }
 
@@ -435,6 +436,11 @@ export class Program {
     this.hearing('LISTENING')
   }
 
+  /** 마이크가 안 된다. 모의 기기에서는 조작판에 적은 글로 이어 갈 수 있으므로 듣는 상태는 그대로 둔다. */
+  micFailed(detail: string) {
+    this.emit('device.problem', {part: 'MIC', ok: false, detail})
+  }
+
   private listenOff() {
     this.stopTimer('voice')
     this.host.voiceStop?.()
@@ -540,15 +546,16 @@ export class Program {
 
     'voice.prepare': ({catalog}) => {
       this.catalog = catalog
+      this.host.voicePrepare?.()
       const slow = this.state.scene === 'VOICE_TOO_SLOW'
       return {state: slow ? 'TOO_SLOW' : 'READY', selfTestMs: slow ? SLOW_STT_MS : 420, stt: 'mock-stt', nlu: 'mock-nlu'}
     },
-    'voice.start': options => {
+    'voice.start': () => {
       if (this.state.scene === 'VOICE_TOO_SLOW') throw new DeviceError('VOICE_NOT_READY')
       this.set({voice: 'LISTENING'})
       soon(() => this.emit('voice.state', {state: 'LISTENING'}))
       if (this.state.scene === 'VOICE_SCRIPT') this.speakNext()
-      else this.host.voiceStart?.(options)
+      else this.host.voiceStart?.()
       return {ok: true}
     },
     'voice.stop': () => (this.listenOff(), {ok: true}),

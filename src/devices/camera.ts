@@ -32,6 +32,8 @@ class Camera {
 
   private async begin() {
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.again())
+    // 시스템 설정에서 권한을 켜고 돌아왔을 때
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.again())
     const permission = await this.permission()
     permission?.addEventListener('change', () => this.again())
     await this.check()

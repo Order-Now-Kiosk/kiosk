@@ -1,4 +1,5 @@
 import {camera} from '../devices/camera'
+import {listener, prepareListening} from '../devices/listen'
 import {qrReader} from '../devices/qr'
 import {openInside} from './client'
 import type {OpenLine} from './client'
@@ -22,12 +23,20 @@ const memory: Memory = {
 /** 화면 안의 모의 기기. 단말기·종이·불빛은 모의이고, 카메라 QR코드와 NFC 는 있으면 진짜를 쓴다. */
 export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; program: Program} {
   const scan = qrReader(text => program.scan(text))
+  const ear = listener({
+    hearing: state => program.hearing(state),
+    heard: (text, ms) => program.hear(text, ms),
+    failed: detail => program.micFailed(detail),
+  })
   const program = new Program({
     memory,
     host: {
       qr: scan,
       nfc: url => tellNative({type: 'nfc.set', url, push: handoffPush}),
       restart: () => location.reload(),
+      voicePrepare: () => void prepareListening(),
+      voiceStart: ear.start,
+      voiceStop: ear.stop,
     },
   })
 
