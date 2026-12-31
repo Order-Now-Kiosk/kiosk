@@ -69,14 +69,14 @@ export class Handoffs {
     this.used()
     if (this.current === handoffId) return
     // 까닭은 앱이 말한다. 고르고 있는 손님의 화면은 건드리지 않는다
-    if (using(k) || this.taking) return void k.api.declineHandoff(handoffId).catch(() => {})
+    if (using(k) || this.taking || k.s.closed) return void k.api.declineHandoff(handoffId).catch(() => {})
     const key = newKey('hof')
     void this.take(sessionId => k.api.claimHandoff(handoffId, sessionId, connectRef, key))
   }
   /** 읽은 QR코드. 우리 것이 아니면 내용을 열지도 기록하지도 않는다 */
   scanned(text: string): void {
     const {k} = this, m = QR.exec(text)
-    if (!k.s.caps.handoff || k.s.offline || this.taking) return
+    if (!k.s.caps.handoff || k.s.offline || k.s.closed || this.taking) return
     if (!m) return this.sorry('notOurs')
     if (m[1] !== k.menu.catalog.storeId) return this.sorry('store')
     if (using(k)) return this.sorry('busy')

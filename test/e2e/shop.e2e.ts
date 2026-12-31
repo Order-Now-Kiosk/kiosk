@@ -1,23 +1,18 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest'
 import {Kiosk, launch, quit, won, type Level} from './kiosk'
+import {owner} from './owner'
 import {phone} from './phone'
 
 beforeAll(launch)
 afterAll(quit)
 
-/** 점주로 들어가 메뉴 하나를 몇 개까지 담을지 바꾸고 메뉴판을 공개한다 */
+/** 메뉴 하나를 몇 개까지 담을지 바꾸고 메뉴판을 공개한다 */
 async function limit(k: Kiosk, itemId: string, maxQuantity: number): Promise<void> {
-  const ok = async (method: string, path: string, body: unknown = null, headers: Record<string, string> = {}) => {
-    const r = await k.ask(method, path, body, headers)
-    if (r.status > 299) throw new Error(`${path} ${r.status} ${JSON.stringify(r.body)}`)
-    return r.body as Record<string, never>
-  }
-  const {challengeId} = await ok('POST', '/v1/auth/phone', {phone: '01000000000'}), {tokens} = await ok('POST', '/v1/auth/phone/verify', {challengeId, code: '123456'}) as never as {tokens: {accessToken: string}}
-  const token = {authorization: `Bearer ${tokens.accessToken}`, 'x-client': 'manager/1.0.0'}, store = '/v1/stores/coffee'
-  const draft = await ok('GET', `${store}/catalog-draft`, null, token) as never as {publishedVersion: number; items: Array<{revision: number; value: {itemId: string}}>}
+  const ok = await owner(k), store = '/v1/stores/coffee'
+  const draft = await ok('GET', `${store}/catalog-draft`) as {publishedVersion: number; items: Array<{revision: number; value: {itemId: string}}>}
   const {revision, value} = draft.items.find(i => i.value.itemId === itemId)!
-  await ok('PUT', `${store}/items/${itemId}`, {...value, maxQuantity}, {...token, 'if-match': `"${revision}"`})
-  await ok('POST', `${store}/catalog/publish`, {expectedCatalogVersion: draft.publishedVersion}, token)
+  await ok('PUT', `${store}/items/${itemId}`, {...value, maxQuantity}, revision)
+  await ok('POST', `${store}/catalog/publish`, {expectedCatalogVersion: draft.publishedVersion})
 }
 const resting = async (k: Kiosk) => expect(await k.lights()).toContain('카드 단말기 · 쉬는 중')
 
@@ -102,21 +97,109 @@ describe('휴대폰 주문 받기를 끈 매장', () => {
   })
 })
 
-describe('결제하기 직전에 멈춘 매장', () => {
-  it('주문을 받지 않는다고 말하고 단말기에 금액이 가지 않는다', async () => {
-    const k = await Kiosk.open()
-    await k.start(1)
-    await k.add('ame')
-    await k.tap('review')
+/** 매장의 오늘에서 며칠 뒤 */
+const seoul = (days: number) => new Date(Date.now() + 9 * 3600_000 + days * 86_400_000)
+const HOURS = [['08:00', '22:00']], WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], EVERY = Object.fromEntries(WEEK.map(d => [d, HOURS]))
+const CLOSED = '지금은 여기서 주문할 수 없어요', HOME = '어디서 드세요?'
+
+describe('AC-14e: 주문을 받지 않을 때', () => {
+  it('누르지 않아도 첫 화면이 바뀌고, 새로고침해도 같고, 다시 열면 저절로 돌아온다', async () => {
+    const k = await Kiosk.open('coffee', {parts: {NFC: 'READY', QR코드: 'READY'}})
+    await expect.poll(() => k.lights()).toContain('QR코드 읽는 창: 켜짐 · NFC 태그: 주소 있음')
     try {
       await k.dummy('PUT', 'stores/coffee', {open: false})
-      await k.tap('pay')
-      await k.sees('지금은 주문을 받지 않아요')
-      await resting(k)
-      await k.not('카드를 꽂아 주세요')
+      await k.sees(CLOSED, '계산대에서 도와드릴게요.')
+      expect(await k.has('start')).toBe(false)
+      await expect.poll(() => k.lights()).toContain('QR코드 읽는 창: 꺼짐 · NFC 태그: 비어 있음')
+      await k.load()
+      await k.sees(CLOSED)
     } finally {
       await k.dummy('PUT', 'stores/coffee', {open: true})
     }
+    await k.sees(HOME)
+    await k.part('NFC', 'READY')
+    await k.part('QR코드', 'READY')
+    await expect.poll(() => k.lights(), {timeout: 10_000}).toContain('QR코드 읽는 창: 켜짐 · NFC 태그: 주소 있음')
+    await k.start(1)
+    await k.close()
+  })
+  it('영업시간이 아니면 다음에 여는 때를 말한다', async () => {
+    const k = await Kiosk.open()
+    try {
+      await k.dummy('PUT', 'stores/coffee', {hours: {[WEEK[seoul(1).getUTCDay()]!]: HOURS}})
+      await k.sees(CLOSED, '내일 오전 8시에 열어요.')
+    } finally {
+      await k.dummy('PUT', 'stores/coffee', {hours: null})
+    }
+    await k.sees(HOME)
+    await k.close()
+  })
+  it('고르던 손님은 가리지 않는다. ‘결제하기’를 누르면 같은 화면이 나오고 단말기에 금액이 가지 않는다', async () => {
+    const k = await Kiosk.open()
+    await k.start(1)
+    await k.add('ame')
+    try {
+      await k.dummy('PUT', 'stores/coffee', {open: false})
+      await k.tap('review')
+      await k.sees('아메리카노', won(3500))
+      await k.tap('pay')
+      await k.sees(CLOSED)
+      await resting(k)
+    } finally {
+      await k.dummy('PUT', 'stores/coffee', {open: true})
+    }
+    await k.sees(HOME)
+    await k.close()
+  })
+})
+
+describe('AC-14f: 키오스크 한 대만 멈췄을 때', () => {
+  it('고르던 손님은 번호까지 받고, 끝나면 그 키오스크만 화면이 바뀐다', async () => {
+    const other = await Kiosk.open(), k = await Kiosk.open(), ok = await owner(k)
+    await k.start(1)
+    await k.add('ame')
+    const {deviceId} = (await ok('GET', '/v1/stores/coffee/devices') as {devices: Array<{deviceId: string; kind: string}>}).devices.filter(d => d.kind === 'KIOSK').at(-1)!
+    try {
+      await ok('PATCH', `/v1/devices/${deviceId}`, {paused: true})
+      await k.toPay()
+      await k.insert()
+      await k.sees('이제 카드를 빼 주세요')
+      await k.remove()
+      await k.paper()
+      await k.tap('reset')
+      await k.sees(CLOSED, '계산대에서 도와드릴게요.')
+      await other.sees(HOME)
+      await other.start(1)
+      await other.add('ame')
+      await other.sees(won(3500))
+    } finally {
+      await ok('PATCH', `/v1/devices/${deviceId}`, {paused: false})
+    }
+    await k.sees(HOME)
+    await k.close()
+    await other.close()
+  })
+})
+
+describe('AC-15d: 따로 쉬는 날', () => {
+  it('점주가 쉬는 날을 넣으면 주문을 받지 않고 다음에 여는 때를 말한다', async () => {
+    const k = await Kiosk.open(), ok = await owner(k), at = '/v1/stores/coffee/settings'
+    const save = async (closedDates: string[]) => {
+      const now = await ok('GET', at) as {revision: number}
+      await ok('PUT', at, {...now, closedDates}, now.revision)
+    }
+    const date = (days: number) => seoul(days).toISOString().slice(0, 10), later = seoul(2)
+    try {
+      await k.dummy('PUT', 'stores/coffee', {hours: EVERY})
+      await save([date(0)])
+      await k.sees(CLOSED, '내일 오전 8시에 열어요.')
+      await save([date(0), date(1)])
+      await k.sees(`${later.getUTCMonth() + 1}월 ${later.getUTCDate()}일 오전 8시에 열어요.`)
+    } finally {
+      await save([])
+      await k.dummy('PUT', 'stores/coffee', {hours: null})
+    }
+    await k.sees(HOME)
     await k.close()
   })
 })

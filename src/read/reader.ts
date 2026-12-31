@@ -2,7 +2,7 @@ import type {BridgeEvents} from '../bridge/messages'
 import {kindOrder, kindsPerPage} from '../screens/Kinds'
 import {priceText} from '../screens/Grid'
 import type {Kiosk} from '../state/kiosk'
-import {amount, holding, isCut, type State} from '../state/state'
+import {amount, cutWords, holding, isCut, type State} from '../state/state'
 import {howMany, toward, won} from '../state/words'
 
 export interface Voice {
@@ -108,7 +108,7 @@ export class Reader {
   private title(): string {
     const {k} = this, {s} = k, d = s.dialog, money = won(amount(s)), card = s.take === 'card' ? ' 카드를 빼 주세요.' : '', no = s.order?.ticket?.number
     if (s.busy) return '결제하고 있어요. 카드를 빼지 마세요.'
-    if (isCut(s)) return `지금은 여기서 주문할 수 없어요. 계산대에서 도와드릴게요.${s.cart.lines.length ? ' 담은 메뉴는 그대로 있어요.' : ''}`
+    if (isCut(s)) return `지금은 여기서 주문할 수 없어요. ${cutWords(s)}${s.cart.lines.length ? ' 담은 메뉴는 그대로 있어요.' : ''}`
     if (d) switch (d.k) {
       case 'ask': return `${dot(d.q.question)} ${dot(d.q.easyName)}`
       case 'alt': return `${dot(d.q.title)} ${dot(d.q.difference)} ${dot(`${d.q.line.label} ${won(d.q.line.lineAmountWon)}`)}`
@@ -120,6 +120,7 @@ export class Reader {
       default: return join(dot(d.title), dot(d.k === 'msg' && d.time ? `${k.clock.get().left}초 뒤에 처음 화면으로 돌아가요` : d.text))
     }
     switch (s.screen) {
+      case 'closed': return '' // 위의 isCut 이 먼저 답한다
       case 'idle': return `${k.menu.catalog.name} ${k.menu.catalog.branch}이에요. 어디서 드세요?`
       case 'kinds': return '무엇을 드실래요?'
       case 'menu': return `${dot(k.menu.categories[s.category]?.easyName)} 어떤 걸로 드릴까요?`
@@ -168,7 +169,7 @@ export class Reader {
   }
   private place(): string {
     const {s} = this.k, d = s.dialog
-    return [s.screen, isCut(s), d?.k, d && 'title' in d ? d.title : d && 'q' in d ? d.q.questionId : '', s.screen === 'option' && `${s.question}${s.extras}`, s.screen === 'menu' && s.category, s.take, s.busy].join('|')
+    return [s.screen, isCut(s) && cutWords(s), d?.k, d && 'title' in d ? d.title : d && 'q' in d ? d.q.questionId : '', s.screen === 'option' && `${s.question}${s.extras}`, s.screen === 'menu' && s.category, s.take, s.busy].join('|')
   }
   /** 화면이 바뀌면 제목과 첫 단추를, 그대로면 바뀐 말만 읽는다. 제목과 겹치는 말은 한 번만 한다 */
   tell(): void {

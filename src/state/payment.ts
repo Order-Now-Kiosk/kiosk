@@ -6,6 +6,7 @@ import type {Kiosk} from './kiosk'
 import {Ledger, type Entry} from './ledger'
 import {masked} from './pan'
 import {Printer} from './printer'
+import {atHome} from './state'
 import {won} from './words'
 
 type Finished = BridgeEvents['terminal.finished']
@@ -221,7 +222,7 @@ export class Payments {
     if (!this.asking) return
     this.after('hold', HOLD_MS, () => {
       const {k} = this, title = '카드 받는 기계를 확인하고 있어요', text = '확인되면 이어서 할게요. 조금만 기다려 주세요.'
-      if (!this.asking || k.s.busy || k.s.screen === 'idle') return
+      if (!this.asking || k.s.busy || atHome(k.s)) return
       k.set({dialog: {k: 'msg', title, text, no: '알겠어요', yes: '직원 부르기', onYes: {a: 'staff'}, about: 'terminal'}, toast: null})
       k.say(`${title}. ${text}`)
     })
@@ -272,7 +273,7 @@ export class Payments {
     if (state === 'INSERTED') this.cardIn = true
     if (e && !e.done) return void this.reading(e)
     if (!this.cardIn || k.s.phase !== 'ready') return
-    if (k.s.screen === 'idle') return this.leaveCard()
+    if (atHome(k.s)) return this.leaveCard()
     if (this.live) this.reinsert()
     else if (this.wanted) void this.open()
   }

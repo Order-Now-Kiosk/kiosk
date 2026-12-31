@@ -1,5 +1,5 @@
 import type {Kiosk} from './kiosk'
-import {isCut, type State} from './state'
+import {atHome, isCut, type State} from './state'
 import {Store} from './store'
 
 const TAP_SEC = 60
@@ -48,8 +48,9 @@ export class Countdown extends Store<{left: number}> {
   }
   private tick(): void {
     const {k} = this, {s} = k
-    if (s.screen === 'idle') {
-      this.shown = s.dialog && !(s.dialog.k === 'msg' && s.dialog.about) && !k.talk.on ? this.shown + 1 : 0
+    if (atHome(s)) {
+      const left = s.dialog ? !(s.dialog.k === 'msg' && s.dialog.about) && !k.talk.on : s.screen === 'closed' && s.low && !s.help
+      this.shown = left ? this.shown + 1 : 0
       if (this.shown >= TAP_SEC) k.reset('HOME')
       return
     }

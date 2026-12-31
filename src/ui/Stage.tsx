@@ -29,6 +29,7 @@ function Body({s}: {s: State}): ReactNode {
     case 'late': return <Late />
     case 'void': return <Voided />
     case 'done': return <Done />
+    case 'closed': return <Offline />
   }
 }
 

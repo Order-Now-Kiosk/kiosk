@@ -228,10 +228,18 @@ export type Layout = {
   }>
 }
 
+/** 이 기기에서 지금 새 주문을 받는지. 서버가 한 곳에서 정하고 StoreSummary.open, startSession, createOrder 도 같은 답을 쓴다. 위에서부터 먼저 맞는 것이 까닭이다. STORE_PAUSED 매장을 멈췄다(settings.paused), CLOSED_DATE 따로 정한 쉬는 날(closedDates), OUT_OF_HOURS 영업시간 밖(hours), DEVICE_PAUSED 이 키오스크만 멈췄다. 날짜와 시간은 지점 시각대로 본다. DEVICE_PAUSED 는 그 키오스크의 startSession 만 막는다 */
+export type Accepting = {
+  open: boolean
+  reason: "STORE_PAUSED" | "CLOSED_DATE" | "OUT_OF_HOURS" | "DEVICE_PAUSED" | null
+  /** CLOSED_DATE 와 OUT_OF_HOURS 일 때 다음에 여는 시각. 사람이 멈춘 것이면 null */
+  nextOpenAt: string | null
+}
+
 export type Capabilities = {
   voice: boolean
   handoff: boolean
-  /** 이 지점의 키오스크가 휴대폰 주문을 받는 방법. 앱은 휴대폰이 못 하는 것을 빼고 맨 앞의 것부터 보인다. 둘이 남으면 다른 방법으로 바꾸는 단추를 둔다. 하나도 없으면 ‘매장에서 카드로 낼게요’를 감춘다. 서버가 reportHealth 의 nfc, qr 로 정한다. 모든 키오스크에서 되는 방법이 앞이고, 둘 다 그러면 NFC 가 앞이다. 어느 것도 모두에서 되지는 않으면 QR 이 앞이다. handoff 가 false 면 비어 있다 */
+  /** 이 지점의 키오스크가 휴대폰 주문을 받는 방법. 앱은 휴대폰이 못 하는 것을 빼고 맨 앞의 것부터 보인다. 둘이 남으면 다른 방법으로 바꾸는 단추를 둔다. 하나도 없으면 ‘매장에서 카드로 낼게요’를 감춘다. 서버가 reportHealth 의 nfc, qr 로 정한다. 모든 키오스크에서 되는 방법이 앞이고, 둘 다 그러면 NFC 가 앞이다. 어느 것도 모두에서 되지는 않으면 QR 이 앞이다. 멈춘 키오스크는 세지 않는다. handoff 가 false 면 비어 있다 */
   handoffWays: Array<"NFC" | "QR">
   camera: boolean
   newLayout: boolean
@@ -856,10 +864,15 @@ export type Device = {
   storeId: StoreId
   kind: "KIOSK" | "STAFF_TABLET" | "DISPLAY"
   label: string
+  /** 놓은 자리. ‘입구 왼쪽’ */
+  place: string | null
   terminalId: string | null
   appVersion: string | null
   lastSeenAt: string | null
+  /** 멈춘 기기도 그대로 알린다 */
   problem: "NONE" | "OFFLINE" | "TERMINAL" | "PRINTER" | "PAPER_OUT" | "PAPER_LOW" | "NFC" | "QR"
+  /** 이 키오스크만 새 주문을 받지 않는다. 키오스크가 아니면 늘 false */
+  paused: boolean
 }
 
 export type HealthReport = {
@@ -882,6 +895,7 @@ export type HealthReport = {
 export type HealthAnswer = {
   serverTime: string
   capabilities: Capabilities
+  accepting: Accepting
   /** 매장이 정한 처음 단계 */
   baseLevel: number
   /** 지금 공개된 메뉴판. 가진 것과 다르면 받아 둔다 */

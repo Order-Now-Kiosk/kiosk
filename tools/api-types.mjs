@@ -26,7 +26,7 @@ const beat = Object.values(paths).flatMap(p => Object.values(p)).find(o => o.ope
 const uses = new Set()
 const walk = s => JSON.stringify(s).replace(/"\$ref":"#\/components\/schemas\/(\w+)"/g, (_, n) => (uses.has(n) || (uses.add(n), walk(schemas[n])), ''))
 // 키오스크가 쓰는 것만
-for (const n of ['Error', 'Session', 'Catalog', 'Layout', 'Cart', 'CartCommand', 'VoiceContext', 'VoiceResult', 'ConnectRef', 'Handoff', 'Order', 'Receipt', 'Refund', 'HelpRequest', 'Tokens', 'Device']) uses.add(n), walk(schemas[n])
+for (const n of ['Error', 'Session', 'Catalog', 'Layout', 'Cart', 'CartCommand', 'VoiceContext', 'VoiceResult', 'ConnectRef', 'Handoff', 'Order', 'Receipt', 'Refund', 'HelpRequest', 'Tokens', 'Device', 'Accepting']) uses.add(n), walk(schemas[n])
 const out = ['// contracts/openapi.yaml 에서 만든 파일입니다. 손으로 고치지 않습니다. `node tools/api-types.mjs`', '']
 for (const [n, s] of Object.entries(schemas)) if (uses.has(n)) out.push(`${s.description ? `/** ${s.description} */\n` : ''}export type ${n === 'Error' ? 'ErrorBody' : n} = ${ts(s)}`, '')
 out.push(`export type HealthReport = ${ts(beat.requestBody.content['application/json'].schema)}`, '', `export type HealthAnswer = ${ts(beat.responses['200'].content['application/json'].schema)}`, '')

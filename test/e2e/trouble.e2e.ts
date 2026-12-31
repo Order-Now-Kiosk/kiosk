@@ -118,17 +118,6 @@ describe('품절', () => {
 })
 
 describe('매장', () => {
-  it('문을 닫았으면 주문을 받지 않는다', async () => {
-    const k = await Kiosk.open('korean')
-    try {
-      await k.dummy('PUT', 'stores/korean', {open: false})
-      await k.tap('start', 'TAKEOUT')
-      await k.sees('지금은 주문을 받지 않아요', '어디서 드세요?')
-    } finally {
-      await k.dummy('PUT', 'stores/korean', {open: true})
-    }
-    await k.close()
-  })
   it('서버가 이 기기를 잊으면 다시 등록하고 이어서 쓴다', async () => {
     const k = await Kiosk.open()
     await k.dummy('POST', 'reset')

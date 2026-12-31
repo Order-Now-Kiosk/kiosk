@@ -3,7 +3,7 @@ import seed from '../../contracts/seed/coffee.json'
 import errors from '../../contracts/errors.json'
 import {optionsKey} from '../../contracts/price.mjs'
 import {NoAnswer, type Req, type Res, type Socket, type SocketEvents, type Transport} from '../../src/api/transport'
-import type {Cart, CartStep, Catalog, Order, PaymentAttempt, Selection} from '../../src/api/schema'
+import type {Accepting, Cart, CartStep, Catalog, Order, PaymentAttempt, Selection} from '../../src/api/schema'
 import {Menu} from '../../src/state/menu'
 import {START} from '../../src/state/state'
 
@@ -17,9 +17,10 @@ export class FakeServer implements Transport {
   readonly catalog = structuredClone(seed) as unknown as Catalog
   readonly calls: Req[] = []
   down = false
-  closed = false
+  accepting: Accepting = {open: true, reason: null, nextOpenAt: null}
   acceptMs: number | null = 100
   number = 100
+  helpId = ''
   readonly soldOut = new Set<string>()
   readonly orders = new Map<string, Order>()
   readonly attempts = new Map<string, PaymentAttempt>()
@@ -94,12 +95,12 @@ export class FakeServer implements Transport {
     switch (this.name(req)) {
       case 'POST /v1/devices': return ok({deviceId: id('dev'), storeId: 'coffee', kind: 'KIOSK', label: '3번 키오스크', terminalId: 't3'})
       case 'POST /v1/devices/:id/token': return ok({accessToken: ulid(), expiresAt: new Date(Date.now() + 900_000).toISOString()})
-      case 'POST /v1/devices/:id/heartbeat': return ok({serverTime: new Date().toISOString(), baseLevel: 1, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, voice: null})
+      case 'POST /v1/devices/:id/heartbeat': return ok({serverTime: new Date().toISOString(), baseLevel: 1, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, accepting: this.accepting, voice: null})
       case 'GET /v1/stores/:id/catalog': return ok({...this.catalog, photos: []})
       case 'GET /v1/stores/:id/layout': return ok(seed.layout)
       case 'GET /v1/stores/:id/stock': return ok({stock: [...this.soldOut].map(targetKey => ({targetKey, soldOut: true}))})
       case 'POST /v1/sessions': {
-        if (this.closed) return refused('STORE_CLOSED')
+        if (!this.accepting.open) return refused('STORE_CLOSED')
         for (const s of this.sessions.values()) s.open = false
         const cart = this.cart(b['fulfillment'] ?? null), sessionId = id('ses')
         this.sessions.set(sessionId, {cartId: cart.cartId, open: true})
@@ -122,7 +123,7 @@ export class FakeServer implements Transport {
       }
       case 'POST /v1/orders': {
         const cart = this.carts.get(b['cartId']!)!
-        if (this.closed) return refused('STORE_CLOSED')
+        if (this.shut) return refused('STORE_CLOSED')
         if (this.soldIn(cart.lines)) return refused('SOLD_OUT', {diffs: []})
         const order = {
           orderId: id('ord'), storeId: 'coffee', storeLabel: '모은커피 시청점', channel: 'KIOSK', fulfillment: b['fulfillment'], status: 'PAYMENT_PENDING', revision: 1, lines: cart.lines, totalWon: cart.totalWon,
@@ -134,7 +135,7 @@ export class FakeServer implements Transport {
       case 'GET /v1/orders/:id': return ok(this.orders.get(at[3]!))
       case 'GET /v1/orders/:id/receipt': return ok({orderId: at[3]})
       case 'POST /v1/orders/:id/payments': {
-        if (this.closed) return refused('STORE_CLOSED')
+        if (this.shut) return refused('STORE_CLOSED')
         if (this.soldIn(this.orders.get(at[3]!)!.lines)) return refused('SOLD_OUT', {diffs: []})
         const a = {attemptId: id('pay'), orderId: at[3]!, method: b['method'], status: b['method'] === 'CASH' ? 'AWAITING_CASH' : 'AWAITING_CARD', amountWon: b['expectedAmountWon'], terminalId: b['terminalId'] ?? null} as unknown as PaymentAttempt
         this.attempts.set(a.attemptId, a)
@@ -171,7 +172,7 @@ export class FakeServer implements Transport {
         return ok({handoffId: id('hof'), status: 'CLAIMED', cart})
       }
       case 'POST /v1/refunds/:id/result': return ok({})
-      case 'POST /v1/help-requests': return ok({helpId: id('hlp'), kind: b['kind'], status: 'NEW'})
+      case 'POST /v1/help-requests': return ok({helpId: (this.helpId = id('hlp')), kind: b['kind'], status: 'NEW'})
       case 'POST /v1/help-requests/:id/cancel': return ok({})
       case 'POST /v1/devices/:id/connect-refs': return ok({connectRef: ulid(), url: 'https://app.example/k/1?c=1', expiresAt: ''})
       case 'POST /v1/handoffs/:id/decline':
@@ -196,6 +197,15 @@ export class FakeServer implements Transport {
     o.revision++
     o.ticket = {number: ++this.number, counter: null} as Order['ticket']
     this.tell('order.accepted', {orderId, number: this.number})
+  }
+  /** 매장이 닫혔다. 이 키오스크만 멈춘 것이면 하던 주문은 받는다 */
+  private get shut(): boolean {
+    return !this.accepting.open && this.accepting.reason !== 'DEVICE_PAUSED'
+  }
+  /** 주문을 받는지 바꾸고 알린다 */
+  accepts(reason: Accepting['reason'], nextOpenAt: string | null = null): void {
+    this.accepting = {open: !reason, reason, nextOpenAt}
+    this.tell('accepting.changed', this.accepting)
   }
   private get menu(): Menu {
     return new Menu(this.catalog)

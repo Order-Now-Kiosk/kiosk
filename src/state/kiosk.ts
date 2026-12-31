@@ -1,5 +1,5 @@
 import {ApiError, codeOf, Feed, type Api, type Db, type EndReason, type ServerEvent} from '../api'
-import type {Capabilities, HealthAnswer, Layout, LineDiff, Selection, Session} from '../api/schema'
+import type {Accepting, Capabilities, HealthAnswer, Layout, LineDiff, Selection, Session} from '../api/schema'
 import type {Bridge, BridgeEvent, Hello, LevelAdvisor} from '../bridge/types'
 import {StartLevel} from '../levels/start'
 import {Reader, type Voice} from '../read/reader'
@@ -11,9 +11,9 @@ import {Menu} from './menu'
 import {Payments} from './payment'
 import {Refunds} from './refund'
 import {Staff} from './staff'
-import {canPhone, cleared, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, type Draft, type Level, type Screen, type State, type Toast} from './state'
+import {ASK_STAFF, atHome, canPhone, cleared, cutWords, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, type Draft, type Level, type Screen, type State, type Toast} from './state'
 import {Store} from './store'
-import {josa, won} from './words'
+import {josa, opensAt, won} from './words'
 
 export interface Deps {
   api: Api
@@ -87,10 +87,10 @@ export class Kiosk {
   get terminalId(): string | null {
     return this.hello?.terminal.terminalId ?? this.api.identity.current?.terminalId ?? null
   }
-  /** 휴대폰을 받는 창과 태그를 켜 두는 화면. 카드 화면과 결제 중에는 끈다 */
+  /** 휴대폰을 받는 창과 태그를 켜 두는 화면. 카드 화면과 결제 중, 새 주문을 받지 않을 때는 끈다 */
   get reading(): boolean {
-    const {busy, screen} = this.s
-    return !busy && !['card', 'cash', 'late'].includes(screen)
+    const {busy, closed, screen} = this.s
+    return !busy && !closed && !['card', 'cash', 'late'].includes(screen)
   }
   set = (patch: Partial<State>): void => this.store.set(patch)
   say(text: string): void {
@@ -136,7 +136,7 @@ export class Kiosk {
     this.set({level: this.s.read ? 4 : this.s.base})
     await this.payments.resume()
     this.set({phase: 'ready'})
-    if (this.s.screen === 'idle') this.payments.leaveCard()
+    if (atHome(this.s)) this.payments.leaveCard()
     await this.refunds.resume()
     this.stops.push(this.api.link.onChange(lost => this.linked(lost)), this.store.subscribe(() => this.follow()))
     await this.feed.start()
@@ -177,7 +177,7 @@ export class Kiosk {
   // ── 서버가 정한 것 ──
 
   private async report(): Promise<void> {
-    const h = this.hello, m = this.talk.models
+    const h = this.hello, m = this.talk.models, {told} = this
     const answer = await this.api.health({
       appVersion: this.api.version, pendingResults: this.payments.ledger.pending,
       terminal: h?.terminal.status ?? 'ERROR', printer: h?.printer ?? 'ERROR', nfc: h?.nfc ?? 'NONE', qr: h?.qr ?? 'NONE',
@@ -186,10 +186,28 @@ export class Kiosk {
     this.api.identity.skew = Date.parse(answer.serverTime) - Date.now()
     const base = Math.min(4, Math.max(1, answer.baseLevel)) as Level
     this.newest = {catalog: answer.catalogVersion, layout: answer.layoutVersion}
-    this.set({base, ...(this.s.screen === 'idle' && !this.s.read ? {level: base} : {})})
+    this.set({base, ...(atHome(this.s) && !this.s.read ? {level: base} : {})})
     this.allow(this.s.phase === 'ready' ? {...answer.capabilities, newLayout: this.s.caps.newLayout} : answer.capabilities)
     this.hear(answer.voice)
+    // 묻는 사이에 알림이 왔으면 그것이 새것이다. 이 값을 모르는 옛 서버면 가진 값을 그대로 둔다
+    if (answer.accepting && told === this.told) this.accept(answer.accepting)
     await this.refresh()
+  }
+  /** 주문을 받는지가 바뀌었다는 알림을 몇 번 받았는지 */
+  private told = 0
+  /** 주문을 받는지. 주문하는 손님이 없을 때만 화면을 바꾼다 */
+  private accept({open, reason, nextOpenAt}: Accepting): void {
+    const shut = reason === 'CLOSED_DATE' || reason === 'OUT_OF_HOURS'
+    this.set({closed: open ? null : shut && nextOpenAt ? opensAt(Date.parse(nextOpenAt), Date.now() + this.api.identity.skew) : ASK_STAFF})
+    if (this.s.screen !== (open ? 'closed' : 'idle')) return
+    if (this.s.phase === 'ready') this.reset('HOME')
+    else this.set({screen: open ? 'idle' : 'closed'})
+  }
+  /** 알림이 닿기 전에 서버가 먼저 거절했다. 까닭은 다시 물어서 적는다 */
+  private refused(): void {
+    this.set({closed: ASK_STAFF})
+    this.reset('HOME')
+    void this.report().catch(e => this.sorryQuietly(e))
   }
   /** 기능 스위치. 끄면 바로 사라지고 주문은 계속된다. 배치만 다음 손님부터 */
   private allow(caps: Capabilities): void {
@@ -210,7 +228,7 @@ export class Kiosk {
   }
   /** 새 메뉴판과 배치는 손님이 없을 때 갈아 끼운다 */
   private async refresh(): Promise<void> {
-    if (this.s.screen !== 'idle' || this.session || this.opening) return
+    if (!atHome(this.s) || this.session || this.opening) return
     await this.use(this.newest.catalog, this.newest.layout)
   }
   private async use(catalog: number, layout: number): Promise<void> {
@@ -277,6 +295,9 @@ export class Kiosk {
         return void this.refresh().catch(x => console.warn('메뉴판', x))
       case 'flags.changed':
         return this.allow({...this.s.caps, voice: e.data.voice, handoff: e.data.handoff, camera: e.data.camera})
+      case 'accepting.changed':
+        this.told++
+        return this.accept(e.data)
       case 'device.command':
         return void this.command(e.data)
     }
@@ -307,7 +328,7 @@ export class Kiosk {
       this.set({offline: true})
       if (!isCut(this.s)) return
       this.set({dialog: null, toast: null})
-      return this.say('지금은 여기서 주문할 수 없어요. 계산대에서 도와드릴게요.')
+      return this.say(`지금은 여기서 주문할 수 없어요. ${cutWords(this.s)}`)
     }
     this.payments.ledger.hurry()
     this.feed.hurry()
@@ -323,6 +344,7 @@ export class Kiosk {
   }
   /** 이벤트가 다시 붙었다. 빠뜨린 것이 있는지 지금 상태를 읽어 맞춘다 */
   private caughtUp(): void {
+    void this.report().catch(e => this.sorryQuietly(e))
     if (this.s.order) void this.payments.look(this.s.order.orderId)
     else void this.cart.reload()
   }
@@ -377,7 +399,7 @@ export class Kiosk {
       return this.reader.on()
     }
     this.reader.off()
-    if (this.s.screen === 'idle') this.set({level: this.s.base})
+    if (atHome(this.s)) this.set({level: this.s.base})
   }
   private device(e: BridgeEvent): void {
     switch (e.type) {
@@ -433,11 +455,8 @@ export class Kiosk {
       return session
     } catch (e) {
       if (visit !== this.visit) return null
-      if (codeOf(e) === 'STORE_CLOSED') {
-        this.reset('HOME')
-        this.set({dialog: {k: 'msg', title: '지금은 주문을 받지 않아요', text: '영업시간에 다시 와 주세요.', no: '확인'}})
-        this.say('지금은 주문을 받지 않아요.')
-      } else this.sorry(e)
+      if (codeOf(e) === 'STORE_CLOSED') this.refused()
+      else this.sorry(e)
       return null
     }
   }
@@ -500,10 +519,7 @@ export class Kiosk {
       return
     }
     if (code === 'SESSION_EXPIRED' || code === 'NOT_FOUND') return this.expired()
-    if (code === 'STORE_CLOSED') {
-      this.reset('HOME')
-      return this.set({dialog: {k: 'msg', title: '지금은 주문을 받지 않아요', text: '계산대에서 도와드릴게요.', no: '확인'}})
-    }
+    if (code === 'STORE_CLOSED') return this.refused()
     if (this.s.screen === 'card') this.set({screen: 'pay'})
     this.sorry(e)
   }
@@ -743,7 +759,7 @@ export class Kiosk {
       this.set({dialog: (d && 'back' in d && d.back) || null, heard: ''})
       if (d?.k === 'cash') void this.payments.open()
       if (d?.k === 'info' && !d.back) this.talk.next()
-      if (d?.k === 'msg' && d.about !== 'card' && this.s.leftCard && this.s.screen === 'idle') this.payments.askPull()
+      if (d?.k === 'msg' && d.about !== 'card' && this.s.leftCard && atHome(this.s)) this.payments.askPull()
     },
   }
   private adding = false

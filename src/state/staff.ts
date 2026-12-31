@@ -65,11 +65,11 @@ export class Staff {
     // 결제를 확인하던 손님을 직원이 도왔다. 화면만 비우고 확인은 뒤에서 이어 간다
     if (!now && s.screen === 'late') return k.reset('DONE')
     const d = s.dialog, open = d?.k === 'msg' && d.help ? d : null
-    const [title, text] = now === 'coming' ? ['직원이 가고 있어요', '잠시만 기다려 주세요'] : ['도움이 끝났어요', s.screen === 'done' ? '번호를 꼭 챙겨 주세요' : '이어서 주문하시면 돼요']
+    const [title, text] = now === 'coming' ? ['직원이 가고 있어요', '잠시만 기다려 주세요'] : ['도움이 끝났어요', s.screen === 'done' ? '번호를 꼭 챙겨 주세요' : s.screen === 'closed' ? '' : '이어서 주문하시면 돼요']
     if (!now) this.helpId = null
     k.set({help: now, ...(open ? {dialog: now ? {...open, title, text: text + '.'} : open.back ?? null} : {})})
     if (!open || !now) k.flash({title, text})
     k.clock.restart()
-    k.say(`${title}. ${text}.`)
+    k.say(text ? `${title}. ${text}.` : `${title}.`)
   }
 }

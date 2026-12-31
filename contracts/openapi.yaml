@@ -2555,8 +2555,9 @@ paths:
               properties:
                 kind: {"type": "string", "enum": ["KIOSK", "STAFF_TABLET", "DISPLAY"]}
                 label: {"type": "string", "description": "‘3번 키오스크’", "maxLength": 20}
+                place: {"type": "string", "description": "놓은 자리. ‘입구 왼쪽’", "maxLength": 20}
                 terminalId: {"type": "string"}
-            example: {"kind": "KIOSK", "label": "3번 키오스크", "terminalId": "t3"}
+            example: {"kind": "KIOSK", "label": "3번 키오스크", "place": "입구 왼쪽", "terminalId": "t3"}
       responses:
         "201":
           description: "8자리, 10분, 한 번"
@@ -2576,7 +2577,7 @@ paths:
       tags: ["기기와 직원"]
       operationId: registerDevice
       summary: 기기 등록
-      description: 기기가 P-256 키를 만들어 공개키만 보낸다. 개인키는 기기 밖으로 나가지 않는다. 등록 번호를 만들 때 적은 이름과 terminalId 를 기기로 옮기고 번호를 닫는 일을 한 묶음으로 한다.
+      description: 기기가 P-256 키를 만들어 공개키만 보낸다. 개인키는 기기 밖으로 나가지 않는다. 등록 번호를 만들 때 적은 이름, 자리, terminalId 를 기기로 옮기고 번호를 닫는 일을 한 묶음으로 한다.
       x-roles: ["PUBLIC"]
       x-req: ["PR-12"]
       x-errors: ["CODE_REJECTED", "RATE_LIMITED", "KEY_REUSED", "INVALID_REQUEST"]
@@ -2602,7 +2603,7 @@ paths:
           content:
             application/json:
               schema: {"$ref": "#/components/schemas/Device"}
-              example: {"deviceId": "dev_01KDT4QZ8M0000000000000003", "storeId": "coffee", "kind": "KIOSK", "label": "3번 키오스크", "terminalId": "t3", "appVersion": "1.0.0", "lastSeenAt": "2026-12-31T03:00:00.000Z", "problem": "NONE"}
+              example: {"deviceId": "dev_01KDT4QZ8M0000000000000003", "storeId": "coffee", "kind": "KIOSK", "label": "3번 키오스크", "place": "입구 왼쪽", "terminalId": "t3", "appVersion": "1.0.0", "lastSeenAt": "2026-12-31T03:00:00.000Z", "problem": "NONE", "paused": false}
         default: {"$ref": "#/components/responses/Error"}
   "/v1/devices/{deviceId}/token":
     post:
@@ -2677,9 +2678,9 @@ paths:
       tags: ["기기와 직원"]
       operationId: reportHealth
       summary: 기기 상태 보고
-      description: "켜졌을 때 한 번, 그다음 60초마다. 부품 상태가 바뀌면 바로. 3번 빠지면 직원 화면에 알린다. 키오스크 첫 화면은 답으로 받은 baseLevel 로 연다. 손님이 주문하는 중에 값이 바뀌면 다음 손님부터 쓴다."
+      description: "켜졌을 때 한 번, 그다음 60초마다. 부품 상태가 바뀌면 바로. 3번 빠지면 직원 화면에 알린다. 키오스크 첫 화면은 답으로 받은 baseLevel 로 연다. 손님이 주문하는 중에 값이 바뀌면 다음 손님부터 쓴다. accepting.open 이 false 면 첫 화면을 ‘지금은 여기서 주문할 수 없어요’로 바꾼다."
       x-roles: ["DEVICE_KIOSK", "DEVICE_STAFF", "DEVICE_DISPLAY"]
-      x-req: ["PR-12", "PR-14", "AC-14d"]
+      x-req: ["PR-12", "PR-14", "AC-14d", "AC-14e"]
       x-errors: ["UPGRADE_REQUIRED", "DEVICE_REVOKED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
       parameters:
         - name: deviceId
@@ -2712,10 +2713,11 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: ["serverTime", "capabilities", "baseLevel", "catalogVersion", "layoutVersion", "minAppVersion", "updateWindow", "voice"]
+                required: ["serverTime", "capabilities", "accepting", "baseLevel", "catalogVersion", "layoutVersion", "minAppVersion", "updateWindow", "voice"]
                 properties:
                   serverTime: {"type": "string", "format": "date-time"}
                   capabilities: {"$ref": "#/components/schemas/Capabilities"}
+                  accepting: {"$ref": "#/components/schemas/Accepting"}
                   baseLevel: {"type": "integer", "description": "매장이 정한 처음 단계", "minimum": 1, "maximum": 4}
                   catalogVersion: {"type": "integer", "description": "지금 공개된 메뉴판. 가진 것과 다르면 받아 둔다"}
                   layoutVersion: {"type": "integer", "description": "지금 공개된 배치. 첫 화면 광고를 이것으로 그린다"}
@@ -2732,7 +2734,7 @@ paths:
                       modelVersion: {"type": ["string", "null"], "description": "A.X 모델과 힌트를 묶은 판. ax-voice-3"}
                       modelUrl: {"type": ["string", "null"]}
                       modelSha256: {"type": ["string", "null"]}
-              example: {"serverTime": "2026-12-31T03:00:00.000Z", "capabilities": {"voice": true, "handoff": true, "handoffWays": ["NFC", "QR"], "camera": false, "newLayout": true, "preorder": false, "appPayment": true, "cash": true}, "baseLevel": 1, "catalogVersion": 18, "layoutVersion": 12, "minAppVersion": "1.0.0", "updateWindow": "23:00-05:00", "voice": {"stt": "DEVICE", "nlu": "DEVICE", "modelVersion": "ax-voice-3", "modelUrl": "https://files.ordernow.example/voice/ax-voice-3.zip", "modelSha256": "9f2c…"}}
+              example: {"serverTime": "2026-12-31T03:00:00.000Z", "capabilities": {"voice": true, "handoff": true, "handoffWays": ["NFC", "QR"], "camera": false, "newLayout": true, "preorder": false, "appPayment": true, "cash": true}, "accepting": {"open": true, "reason": null, "nextOpenAt": null}, "baseLevel": 1, "catalogVersion": 18, "layoutVersion": 12, "minAppVersion": "1.0.0", "updateWindow": "23:00-05:00", "voice": {"stt": "DEVICE", "nlu": "DEVICE", "modelVersion": "ax-voice-3", "modelUrl": "https://files.ordernow.example/voice/ax-voice-3.zip", "modelSha256": "9f2c…"}}
         default: {"$ref": "#/components/responses/Error"}
   "/v1/stores/{storeId}/devices":
     get:
@@ -2755,9 +2757,45 @@ paths:
                 additionalProperties: false
                 required: ["devices"]
                 properties: {"devices": {"type": "array", "items": {"$ref": "#/components/schemas/Device"}}}
-              example: {"devices": [{"deviceId": "dev_01KDT4QZ8M0000000000000003", "storeId": "coffee", "kind": "KIOSK", "label": "3번 키오스크", "terminalId": "t3", "appVersion": "1.0.0", "lastSeenAt": "2026-12-31T03:00:00.000Z", "problem": "NONE"}]}
+              example: {"devices": [{"deviceId": "dev_01KDT4QZ8M0000000000000003", "storeId": "coffee", "kind": "KIOSK", "label": "3번 키오스크", "place": "입구 왼쪽", "terminalId": "t3", "appVersion": "1.0.0", "lastSeenAt": "2026-12-31T03:00:00.000Z", "problem": "NONE", "paused": false}]}
         default: {"$ref": "#/components/responses/Error"}
   "/v1/devices/{deviceId}":
+    patch:
+      tags: ["기기와 직원"]
+      operationId: updateDevice
+      summary: "기기 고치기 · 키오스크 한 대 멈추기"
+      description: "보낸 칸만 바꾼다. 매니저는 paused 만, 이름과 자리와 terminalId 는 점주만 바꾼다(FORBIDDEN). paused 는 키오스크에만 쓴다. 다른 기기에 보내거나 같은 이름이 이미 있으면 INVALID_REQUEST. 멈추면 주문하던 손님은 끝까지 하고 다음 손님부터 받지 않는다. 바로 그 키오스크에 accepting.changed 를 보낸다."
+      x-roles: ["MANAGER"]
+      x-req: ["PR-14", "PR-15", "AC-14f"]
+      x-errors: ["NOT_FOUND", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema: {"type": "string", "pattern": "^dev_[0-9A-HJKMNP-TV-Z]{26}$"}
+        - {"$ref": "#/components/parameters/IdempotencyKey"}
+        - {"$ref": "#/components/parameters/Client"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label: {"type": "string", "minLength": 1, "maxLength": 20}
+                place: {"type": ["string", "null"], "maxLength": 20}
+                terminalId: {"type": ["string", "null"]}
+                paused: {"type": "boolean"}
+            example: {"paused": true}
+      responses:
+        "200":
+          description: 바꿨다
+          content:
+            application/json:
+              schema: {"$ref": "#/components/schemas/Device"}
+              example: {"deviceId": "dev_01KDT4QZ8M0000000000000003", "storeId": "coffee", "kind": "KIOSK", "label": "3번 키오스크", "place": "입구 왼쪽", "terminalId": "t3", "appVersion": "1.0.0", "lastSeenAt": "2026-12-31T03:00:00.000Z", "problem": "PRINTER", "paused": true}
+        default: {"$ref": "#/components/responses/Error"}
     delete:
       tags: ["기기와 직원"]
       operationId: revokeDevice
@@ -3621,14 +3659,14 @@ paths:
           content:
             application/json:
               schema: {"$ref": "#/components/schemas/StoreSettings"}
-              example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 5}
+              example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "closedDates": ["2027-01-01"], "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 5}
         default: {"$ref": "#/components/responses/Error"}
     put:
       tags: ["편집기"]
       operationId: saveSettings
       summary: 매장 설정 바꾸기
       x-roles: ["OWNER"]
-      x-req: ["PR-12", "PR-15", "AC-14d"]
+      x-req: ["PR-12", "PR-15", "AC-14d", "AC-14e", "AC-15d"]
       x-errors: ["DRAFT_CHANGED", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
       parameters:
         - {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/StoreId"}}
@@ -3640,14 +3678,14 @@ paths:
         content:
           application/json:
             schema: {"$ref": "#/components/schemas/StoreSettings"}
-            example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 5}
+            example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "closedDates": ["2027-01-01"], "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 5}
       responses:
         "200":
           description: 바꿨다
           content:
             application/json:
               schema: {"$ref": "#/components/schemas/StoreSettings"}
-              example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 6}
+              example: {"businessDayStart": "05:00", "hours": {"mon": [["08:00", "22:00"]]}, "closedDates": ["2027-01-01"], "pickupLabel": "2번 창구", "flags": {"voice": true, "handoff": true, "camera": false, "newLayout": true}, "preorderEnabled": false, "appPaymentEnabled": true, "cashEnabled": true, "baseLevel": 1, "paused": false, "revision": 6}
         default: {"$ref": "#/components/responses/Error"}
 components:
   securitySchemes:
@@ -3957,6 +3995,15 @@ components:
           minItems: 1
           maxItems: 5
           description: 위에서 아래 순서. menu 는 꼭 하나
+    Accepting:
+      type: object
+      description: "이 기기에서 지금 새 주문을 받는지. 서버가 한 곳에서 정하고 StoreSummary.open, startSession, createOrder 도 같은 답을 쓴다. 위에서부터 먼저 맞는 것이 까닭이다. STORE_PAUSED 매장을 멈췄다(settings.paused), CLOSED_DATE 따로 정한 쉬는 날(closedDates), OUT_OF_HOURS 영업시간 밖(hours), DEVICE_PAUSED 이 키오스크만 멈췄다. 날짜와 시간은 지점 시각대로 본다. DEVICE_PAUSED 는 그 키오스크의 startSession 만 막는다"
+      additionalProperties: false
+      required: ["open", "reason", "nextOpenAt"]
+      properties:
+        open: {"type": "boolean"}
+        reason: {"oneOf": [{"type": "string", "enum": ["STORE_PAUSED", "CLOSED_DATE", "OUT_OF_HOURS", "DEVICE_PAUSED"]}, {"type": "null"}]}
+        nextOpenAt: {"type": ["string", "null"], "format": "date-time", "description": "CLOSED_DATE 와 OUT_OF_HOURS 일 때 다음에 여는 시각. 사람이 멈춘 것이면 null"}
     Capabilities:
       type: object
       additionalProperties: false
@@ -3964,7 +4011,7 @@ components:
       properties:
         voice: {"type": "boolean"}
         handoff: {"type": "boolean"}
-        handoffWays: {"type": "array", "items": {"type": "string", "enum": ["NFC", "QR"]}, "uniqueItems": true, "maxItems": 2, "description": "이 지점의 키오스크가 휴대폰 주문을 받는 방법. 앱은 휴대폰이 못 하는 것을 빼고 맨 앞의 것부터 보인다. 둘이 남으면 다른 방법으로 바꾸는 단추를 둔다. 하나도 없으면 ‘매장에서 카드로 낼게요’를 감춘다. 서버가 reportHealth 의 nfc, qr 로 정한다. 모든 키오스크에서 되는 방법이 앞이고, 둘 다 그러면 NFC 가 앞이다. 어느 것도 모두에서 되지는 않으면 QR 이 앞이다. handoff 가 false 면 비어 있다"}
+        handoffWays: {"type": "array", "items": {"type": "string", "enum": ["NFC", "QR"]}, "uniqueItems": true, "maxItems": 2, "description": "이 지점의 키오스크가 휴대폰 주문을 받는 방법. 앱은 휴대폰이 못 하는 것을 빼고 맨 앞의 것부터 보인다. 둘이 남으면 다른 방법으로 바꾸는 단추를 둔다. 하나도 없으면 ‘매장에서 카드로 낼게요’를 감춘다. 서버가 reportHealth 의 nfc, qr 로 정한다. 모든 키오스크에서 되는 방법이 앞이고, 둘 다 그러면 NFC 가 앞이다. 어느 것도 모두에서 되지는 않으면 QR 이 앞이다. 멈춘 키오스크는 세지 않는다. handoff 가 false 면 비어 있다"}
         camera: {"type": "boolean"}
         newLayout: {"type": "boolean"}
         preorder: {"type": "boolean", "description": "매장 밖에서 미리 주문하고 낼 수 있다"}
@@ -4603,16 +4650,18 @@ components:
     Device:
       type: object
       additionalProperties: false
-      required: ["deviceId", "storeId", "kind", "label", "terminalId", "appVersion", "lastSeenAt", "problem"]
+      required: ["deviceId", "storeId", "kind", "label", "place", "terminalId", "appVersion", "lastSeenAt", "problem", "paused"]
       properties:
         deviceId: {"type": "string", "pattern": "^dev_[0-9A-HJKMNP-TV-Z]{26}$"}
         storeId: {"$ref": "#/components/schemas/StoreId"}
         kind: {"type": "string", "enum": ["KIOSK", "STAFF_TABLET", "DISPLAY"]}
         label: {"type": "string"}
+        place: {"type": ["string", "null"], "description": "놓은 자리. ‘입구 왼쪽’"}
         terminalId: {"type": ["string", "null"]}
         appVersion: {"type": ["string", "null"]}
         lastSeenAt: {"type": ["string", "null"], "format": "date-time"}
-        problem: {"type": "string", "enum": ["NONE", "OFFLINE", "TERMINAL", "PRINTER", "PAPER_OUT", "PAPER_LOW", "NFC", "QR"]}
+        problem: {"type": "string", "enum": ["NONE", "OFFLINE", "TERMINAL", "PRINTER", "PAPER_OUT", "PAPER_LOW", "NFC", "QR"], "description": "멈춘 기기도 그대로 알린다"}
+        paused: {"type": "boolean", "description": "이 키오스크만 새 주문을 받지 않는다. 키오스크가 아니면 늘 false"}
     PaymentMethod:
       type: object
       additionalProperties: false
@@ -4670,7 +4719,7 @@ components:
     StoreSettings:
       type: object
       additionalProperties: false
-      required: ["businessDayStart", "hours", "pickupLabel", "flags", "preorderEnabled", "appPaymentEnabled", "cashEnabled", "baseLevel", "paused", "revision"]
+      required: ["businessDayStart", "hours", "closedDates", "pickupLabel", "flags", "preorderEnabled", "appPaymentEnabled", "cashEnabled", "baseLevel", "paused", "revision"]
       properties:
         businessDayStart: {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$"}
         hours:
@@ -4678,6 +4727,8 @@ components:
           additionalProperties:
             type: array
             items: {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}
+          description: "요일(mon~sun)마다 여는 시간들. 없는 요일은 쉰다"
+        closedDates: {"type": "array", "items": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}, "uniqueItems": true, "maxItems": 60, "description": "따로 쉬는 날. 지점 시각대의 날짜. 지난 날짜는 저장할 때 지운다"}
         pickupLabel: {"type": ["string", "null"], "description": "‘2번 창구’"}
         flags:
           type: object
@@ -4692,7 +4743,7 @@ components:
         appPaymentEnabled: {"type": "boolean", "description": "매장 안에서 앱에 등록한 카드로 내기. 3차부터"}
         cashEnabled: {"type": "boolean"}
         baseLevel: {"type": "integer", "description": "키오스크가 새 손님에게 여는 단계. 1 기본, 2 편안하게, 3 크게, 4 천천히", "minimum": 1, "maximum": 4}
-        paused: {"type": "boolean", "description": "주문을 잠깐 받지 않는다"}
+        paused: {"type": "boolean", "description": "매장 전체가 주문을 잠깐 받지 않는다. 키오스크 한 대만이면 updateDevice"}
         revision: {"type": "integer"}
     Photo:
       type: object

@@ -1,6 +1,6 @@
 import type {Api, Flags} from './client'
 import type {Db} from './db'
-import type {Handoff, HelpRequest, PaymentStatus, Stock} from './schema'
+import type {Accepting, Handoff, HelpRequest, PaymentStatus, Stock} from './schema'
 import type {Socket} from './transport'
 
 export interface RefundRequest {
@@ -32,6 +32,7 @@ interface Payloads {
   'layout.published': {layoutVersion: number}
   'catalog.published': {catalogVersion: number}
   'flags.changed': Flags
+  'accepting.changed': Accepting
   'device.command': {commandId: string; type: 'REPRINT' | 'RESTART'; orderId: string | null}
 }
 export type ServerEvent = {[K in keyof Payloads]: {type: K; data: Payloads[K]}}[keyof Payloads]

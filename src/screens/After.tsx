@@ -1,4 +1,4 @@
-import {amount} from '../state/state'
+import {amount, cutWords} from '../state/state'
 import {toward, won} from '../state/words'
 import {Util} from '../ui/Frame'
 import {Btn} from '../ui/parts'
@@ -64,7 +64,7 @@ export function Cash() {
 
 export function Offline() {
   const {s} = useView(), n = s.cart.itemCount
-  return <><div className="done sad"><h1><T>{'지금은 여기서\n주문할 수 없어요'}</T></h1><p className="safe"><T>계산대에서 도와드릴게요.</T></p>{n > 0 && <p><T>{`담은 메뉴 ${n}개는 그대로 있어요.\n연결되면 이어서 하실 수 있어요.`}</T></p>}</div><Util end /></>
+  return <><div className="done sad"><h1><T>{'지금은 여기서\n주문할 수 없어요'}</T></h1><p className="safe"><T>{cutWords(s)}</T></p>{n > 0 && <p><T>{`담은 메뉴 ${n}개는 그대로 있어요.\n연결되면 이어서 하실 수 있어요.`}</T></p>}</div><Util end /></>
 }
 
 export function Voided() {

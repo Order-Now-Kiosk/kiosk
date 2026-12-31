@@ -3,7 +3,7 @@ import type {Menu} from './menu'
 
 export type Level = 1 | 2 | 3 | 4
 /** contracts/states.json 의 kioskScreen. offline 은 덮는 화면이라 `offline` 값으로 따로 둔다 */
-export type Screen = 'idle' | 'kinds' | 'menu' | 'option' | 'more' | 'review' | 'pay' | 'card' | 'cash' | 'fail' | 'late' | 'done' | 'void'
+export type Screen = 'idle' | 'kinds' | 'menu' | 'option' | 'more' | 'review' | 'pay' | 'card' | 'cash' | 'fail' | 'late' | 'done' | 'void' | 'closed'
 export type Fulfillment = 'DINE_IN' | 'TAKEOUT'
 export type VoiceAsk = Extract<VoiceResult, {next: 'ASK'}>
 export type VoiceOffer = Extract<VoiceResult, {next: 'OFFER'}>
@@ -88,6 +88,8 @@ export interface State {
   /** 이어폰을 꽂아 소리로 안내하는 중 */
   read: boolean
   offline: boolean
+  /** 주문을 받지 않을 때 손님에게 할 말. 받으면 null. 주문하던 손님은 끝까지 하므로 화면은 첫 화면일 때만 바뀐다 */
+  closed: string | null
   /** 서버가 이 기기를 더는 받지 않는다(끊은 기기, 지원이 끝난 판) */
   blocked: boolean
 
@@ -143,7 +145,7 @@ export const START: State = {
   timers: {idleSec: 120, idleWarnSec: 20, cardWaitSec: 60, cardHelpSec: 20, resultWaitSec: 30, doneSec: 15, doneUntakenSec: 20, doneReadAloudSec: 45, cardLeftRemindSec: 4, cardLeftStaffSec: 15, handoffSec: 60},
   hardware: {card: false, printer: 'NONE', nfc: false, qr: false, voice: false},
   camera: {level: false, qr: false}, cameraOn: true,
-  screen: 'idle', level: 1, base: 1, low: false, contrast: false, read: false, offline: false, blocked: false,
+  screen: 'idle', level: 1, base: 1, low: false, contrast: false, read: false, offline: false, closed: null, blocked: false,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
   dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
   order: null, busy: false, unknown: false, waitedLong: false, take: null, leftCard: false, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
@@ -151,21 +153,26 @@ export const START: State = {
 
 /** 다음 손님을 위해 지우는 것. 직원을 부른 것은 직원 화면에만 남는다 */
 export const cleared = (s: State): Partial<State> => ({
-  screen: 'idle', level: s.read ? 4 : s.base, low: false, contrast: false, cameraOn: true,
+  screen: s.closed ? 'closed' : 'idle', level: s.read ? 4 : s.base, low: false, contrast: false, cameraOn: true,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
   dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
   order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 })
 
+export const ASK_STAFF = '계산대에서 도와드릴게요.'
 export const easy = (s: State) => s.level > 1
 /** 메뉴는 ‘크게’부터, 선택지는 ‘편안하게’부터 쉬운 이름으로 부른다 */
 export const nameOf = (s: State, i: {name: string; easyName: string}) => (s.level > 2 ? i.easyName : i.name)
 export const slow = (s: State) => s.level === 4
 export const firstScreen = (s: State): Screen => (s.level > 2 ? 'kinds' : 'menu')
-/** 서버와 끊겨서 가리는 화면인지. 이미 결제한 화면은 가리지 않는다 */
-export const isCut = (s: State) => (s.offline || s.blocked) && !s.busy && !['done', 'late', 'void'].includes(s.screen)
+/** 주문하는 손님이 없는 화면 */
+export const atHome = (s: State) => s.screen === 'idle' || s.screen === 'closed'
+/** 여기서 주문할 수 없다고 하는 화면인지. 서버와 끊겨도 이미 결제한 화면은 가리지 않는다 */
+export const isCut = (s: State) => (s.offline || s.blocked || s.screen === 'closed') && !s.busy && !['done', 'late', 'void'].includes(s.screen)
 /** 낼 돈. 주문을 만든 뒤에는 주문에 굳힌 금액이다 */
 export const amount = (s: State) => s.order?.totalWon ?? s.cart.totalWon
+/** 끊겨 있으면 그 사이에 열었는지 모르므로 여는 때를 말하지 않는다 */
+export const cutWords = (s: State) => (s.screen === 'closed' && !s.offline && !s.blocked && s.closed) || ASK_STAFF
 export const canPhone = (s: State) => s.caps.handoff && (s.hardware.nfc || s.hardware.qr)
 export const canTalk = (s: State) => s.caps.voice && s.hardware.voice
 /** 다른 일을 받지 않는 까닭. 승인 중이거나 챙길 것이 남았으면 주문을 바꾸지 못한다 */
