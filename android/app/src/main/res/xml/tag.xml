@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D276… 은 NFC Forum Type 4 태그, F04F… 은 더미 서버일 때만 답하는 번호다 -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/tag"
+    android:requireDeviceUnlock="false">
+    <aid-group
+        android:category="other"
+        android:description="@string/tag_ndef">
+        <aid-filter android:name="D2760000850101" />
+        <aid-filter android:name="F04F5244455231" />
+    </aid-group>
+</host-apdu-service>
