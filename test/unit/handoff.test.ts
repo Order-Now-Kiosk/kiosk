@@ -120,3 +120,50 @@ describe('QR코드의 답을 못 들었을 때', () => {
     expect(s.k.s.cart).toMatchObject({itemCount: 1, lines: [{itemId: 'ame'}]})
   })
 })
+
+describe('휴대폰을 계속 대고 있을 때', () => {
+  const other = {text: 'ON1/coffee/BBBBBBBBBBBBBBBBBBBBBB'}
+  async function taken(): Promise<Shop> {
+    const s = await openShop()
+    s.bridge.emit('qr.scanned', QR)
+    await pass(500)
+    expect(s.k.s).toMatchObject({screen: 'card', phone: true})
+    return s
+  }
+  it('받은 QR코드가 또 읽혀도 번호를 가리거나 다시 받지 않는다', async () => {
+    const s = await taken()
+    s.bridge.read()
+    s.bridge.finish('APPROVED')
+    await pass(1000)
+    expect(s.k.s).toMatchObject({screen: 'done', take: 'card'})
+    s.bridge.emit('qr.scanned', QR)
+    await settle()
+    expect(s.k.s).toMatchObject({screen: 'done', dialog: null, toast: null})
+    s.bridge.takeCard()
+    await settle()
+    s.bridge.emit('qr.scanned', QR)
+    await pass(500)
+    expect(s.k.s).toMatchObject({screen: 'done', dialog: null, toast: null, phone: true})
+    expect(s.server.count(CLAIM)).toBe(1)
+  })
+  it('다른 방법을 고르는 동안에도 조용히 지나가고, 다른 QR코드면 까닭을 말한다', async () => {
+    const s = await taken()
+    s.k.act('pay')
+    await pass(500)
+    expect(s.k.s.screen).toBe('pay')
+    s.bridge.emit('qr.scanned', QR)
+    await settle()
+    expect([s.k.s.dialog, s.k.s.toast]).toEqual([null, null])
+    s.bridge.emit('qr.scanned', other)
+    await settle()
+    expect(s.k.s.dialog ?? s.k.s.toast).toMatchObject({title: '지금 고르던 주문이 있어요'})
+  })
+  it('손님이 바뀐 뒤에 또 대면 서버에 묻는다', async () => {
+    const s = await taken()
+    s.k.reset('HOME')
+    await pass(500)
+    s.bridge.emit('qr.scanned', QR)
+    await pass(500)
+    expect(s.server.count(CLAIM)).toBe(2)
+  })
+})

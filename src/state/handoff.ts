@@ -22,6 +22,8 @@ const using = ({s, cart}: Kiosk) =>
 export class Handoffs {
   /** 지금 화면의 주문이 휴대폰에서 넘어온 것이면 그 번호 */
   current: string | null = null
+  /** 그 주문을 받은 QR코드. 휴대폰을 계속 대고 있으면 또 읽힌다 */
+  private from: string | null = null
   private ref: ConnectRef | null = null
   private refAt = 0
   private asking = false
@@ -76,12 +78,12 @@ export class Handoffs {
   /** 읽은 QR코드. 우리 것이 아니면 내용을 열지도 기록하지도 않는다 */
   scanned(text: string): void {
     const {k} = this, m = QR.exec(text)
-    if (!k.s.caps.handoff || k.s.offline || k.s.closed || this.taking) return
+    if (!k.s.caps.handoff || k.s.offline || k.s.closed || this.taking || text === this.from) return
     if (!m) return this.sorry('notOurs')
     if (m[1] !== k.menu.catalog.storeId) return this.sorry('store')
     if (using(k)) return this.sorry('busy')
     const key = newKey('hof')
-    void this.take(sessionId => k.api.claimCode(sessionId, m[2]!, key))
+    void this.take(sessionId => k.api.claimCode(sessionId, m[2]!, key), text)
   }
   /** 고르던 창은 닫지 않고 알림으로 말한다. 휴대폰을 대라는 창이나 앞의 까닭은 새 까닭으로 바꾼다 */
   private sorry(why: keyof typeof SORRY): void {
@@ -91,7 +93,7 @@ export class Handoffs {
     else k.set({dialog: {k: 'msg', title, text, no: '확인', tap: true}, toast: null})
     k.say(`${title}. ${text}`)
   }
-  private async take(claim: (sessionId: string) => Promise<Handoff>): Promise<void> {
+  private async take(claim: (sessionId: string) => Promise<Handoff>, from: string | null = null): Promise<void> {
     const {k} = this, me = (this.taking = {})
     if (k.s.screen === 'done' || k.s.screen === 'void') k.reset('DONE')
     this.taking = me
@@ -102,7 +104,11 @@ export class Handoffs {
         const session = await k.open()
         if (!session || !here()) return null
         const h = await claim(session.sessionId)
-        if (here() && !using(k)) return this.show(h), h
+        if (here() && !using(k)) {
+          this.show(h)
+          this.from = from
+          return h
+        }
         // 답을 기다리는 사이에 다른 것을 고르기 시작했거나 손님이 바뀌었다. 휴대폰으로 돌려보낸다
         await k.api.releaseHandoff(h.handoffId).catch(e => console.warn('돌려보내기', e))
         if (here()) await k.renew()
@@ -114,7 +120,7 @@ export class Handoffs {
       if (!here()) return
       if (!(e instanceof ApiError)) {
         // 넘어왔는지 모른다. 됐다고 하지 않고, 이어지면 다시 묻는다
-        this.unsure = () => using(k) || void this.take(claim)
+        this.unsure = () => using(k) || void this.take(claim, from)
         k.sorry(e)
         return
       }
@@ -159,7 +165,7 @@ export class Handoffs {
   }
   /** 손님이 바뀌었다 */
   forget(): void {
-    this.current = this.taking = this.unsure = null
+    this.current = this.from = this.taking = this.unsure = null
   }
 
   // ── 휴대폰으로 되가져가기 ──
