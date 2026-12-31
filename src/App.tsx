@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode} from 'react'
+import {Component, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode} from 'react'
 import type {Boot, Booting} from './state/boot'
 import type {Kiosk} from './state/kiosk'
 import {Btn} from './ui/parts'
@@ -6,6 +6,7 @@ import {Frame, Stage} from './ui/Stage'
 import {T} from './ui/Text'
 
 const DIGITS = 8
+const RELOAD_MS = 10_000
 
 function Plain({onTap = () => {}, children}: {onTap?: (a: string, v?: string) => void; children: ReactNode}) {
   const root = useRef<HTMLDivElement>(null)
@@ -48,6 +49,18 @@ function Register({boot, refused, asking}: {boot: Boot; refused: string; asking:
   </Plain>
 }
 
+/** 화면을 그리다 넘어져도 빈 화면으로 멈춰 있지 않는다. 다시 열면 끝맺지 못한 결제부터 이어 간다 */
+class Fallen extends Component<{children: ReactNode}, {fallen: boolean}> {
+  override state = {fallen: false}
+  static getDerivedStateFromError = () => ({fallen: true})
+  override componentDidCatch(): void {
+    setTimeout(() => location.reload(), RELOAD_MS)
+  }
+  override render(): ReactNode {
+    return this.state.fallen ? <Starting stuck /> : this.props.children
+  }
+}
+
 function Running({kiosk}: {kiosk: Kiosk}) {
   const s = useSyncExternalStore(kiosk.store.subscribe, kiosk.store.get), view = useMemo(() => ({s, menu: s.menu!, clock: kiosk.clock}), [s, kiosk])
   // 소리 안내는 그려진 화면을 보고 읽는다
@@ -58,7 +71,7 @@ function Running({kiosk}: {kiosk: Kiosk}) {
 export function App({boot}: {boot: Boot}) {
   const b: Booting = useSyncExternalStore(boot.store.subscribe, boot.store.get), {Panel} = b
   return <>
-    {b.step === 'register' ? <Register boot={boot} refused={b.refused} asking={b.asking} /> : b.kiosk ? <Running kiosk={b.kiosk} /> : <Starting stuck={b.stuck} />}
+    {b.step === 'register' ? <Register boot={boot} refused={b.refused} asking={b.asking} /> : b.kiosk ? <Fallen><Running kiosk={b.kiosk} /></Fallen> : <Starting stuck={b.stuck} />}
     {Panel && <Panel />}
   </>
 }

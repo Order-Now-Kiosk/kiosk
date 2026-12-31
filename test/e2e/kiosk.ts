@@ -34,8 +34,8 @@ export class Kiosk {
     page.on('pageerror', e => this.errors.push(e.stack ?? e.message))
     page.on('console', m => m.type() === 'error' && !/Failed to load resource|WebSocket connection/.test(m.text()) && this.errors.push(m.text()))
   }
-  static async open(storeId: StoreId = 'coffee', {clock = false, parts = {}}: {clock?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
-    const context = await browser!.newContext({viewport: {width: 1700, height: 1920}})
+  static async open(storeId: StoreId = 'coffee', {clock = false, still = false, parts = {}}: {clock?: boolean; still?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
+    const context = await browser!.newContext({viewport: {width: 1700, height: 1920}, reducedMotion: still ? 'reduce' : 'no-preference'})
     context.setDefaultTimeout(15_000)
     if (clock) await context.clock.install()
     // 헤드리스 크롬에는 우리말 목소리가 없다. 무엇을 읽게 했는지만 적어 둔다
@@ -125,7 +125,23 @@ export class Kiosk {
   async tap(a: string, v?: string | number): Promise<void> {
     await this.button(a, v).waitFor({timeout: 15_000})
     await wait(GUARD[(await this.level()) - 1]! + 50)
+    // 도움 막대가 아래로 밀려나면 직원을 부를 수 없다
+    expect(await this.k.locator('.util').evaluateAll(es => es.every(e => e.getBoundingClientRect().bottom <= 1921)), `${a} 를 누르기 전 화면이 넘침`).toBe(true)
     await this.button(a, v).click({timeout: 15_000})
+  }
+  /** 손이 떨려 두 번 연달아 눌린 것 */
+  async twice(a: string, v?: string | number): Promise<void> {
+    await this.button(a, v).waitFor()
+    await wait(GUARD[(await this.level()) - 1]! + 50)
+    const {x, y, width, height} = (await this.button(a, v).boundingBox())!, at = [x + width / 2, y + height / 2] as const
+    await this.page.mouse.click(...at)
+    await wait(120)
+    await this.page.mouse.click(...at)
+  }
+  /** 단추가 화면 안에 온전히 보이는지 */
+  async inside(a: string, v?: string | number): Promise<boolean> {
+    const b = await this.button(a, v).boundingBox()
+    return !!b && b.y >= -1 && b.y + b.height <= 1921 && b.x >= 309 && b.x + b.width <= 1391
   }
   /** 막혀 있는 단추도 누른다. 아무 일도 없어야 할 때 쓴다 */
   async force(a: string, v?: string | number): Promise<void> {
@@ -146,15 +162,18 @@ export class Kiosk {
     }
     await this.sees(level > 2 ? '무엇을 드실래요?' : '결제')
   }
-  /** 메뉴 하나를 필수 선택까지 골라 담는다. 돌려주는 것은 그 값 */
-  async add(itemId: string, choices: Record<string, string> = {}): Promise<number> {
-    const catalog = catalogs[this.storeId], item = catalog.items.find(i => i.itemId === itemId)!, at = catalog.categories.findIndex(c => c.itemIds.includes(itemId)), level = await this.level()
-    if (level > 2) {
-      while (!(await this.has('cat', at))) await this.tap('kp', 1)
-    }
+  /** 그 메뉴가 있는 음식 종류로 가서 누른다 */
+  async pick(itemId: string): Promise<void> {
+    const at = catalogs[this.storeId].categories.findIndex(c => c.itemIds.includes(itemId))
+    if ((await this.level()) > 2) while (!(await this.has('cat', at))) await this.tap('kp', 1)
     await this.tap('cat', at)
     await this.find(itemId)
     await this.tap('item', itemId)
+  }
+  /** 메뉴 하나를 필수 선택까지 골라 담는다. 돌려주는 것은 그 값 */
+  async add(itemId: string, choices: Record<string, string> = {}): Promise<number> {
+    const catalog = catalogs[this.storeId], item = catalog.items.find(i => i.itemId === itemId)!, level = await this.level()
+    await this.pick(itemId)
     const chosen: Record<string, string> = {}
     for (const groupId of item.groupIds) {
       const g = catalog.groups.find(x => x.groupId === groupId)!
