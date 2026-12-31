@@ -10,6 +10,7 @@ export interface CameraState {
 
 const CHOICE = 'ordernow.camera'
 const RETRY_MS = 10_000
+const REFUSED = '카메라 권한 꺼짐'
 
 /**
  * 카메라 하나를 QR코드 읽기와 글자 크기 추천이 나눠 쓴다. 스트림은 하나만 열고, 아무도 안 쓰면 끈다.
@@ -25,6 +26,7 @@ class Camera {
   private turn = 0
   private stream: MediaStream | null = null
   private failure: string | null = null
+  private later: ReturnType<typeof setTimeout> | undefined
   private hidden = false
   private allowed = true
   private started: Promise<void> | null = null
@@ -40,6 +42,16 @@ class Camera {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.again())
     const permission = await this.permission()
     permission?.addEventListener('change', () => this.again())
+    await this.check()
+  }
+
+  /** 늦게 잡히거나 고장 났다 돌아온 카메라는 신호가 오지 않을 수 있다. 안 되는 동안에는 가끔 스스로 다시 본다. */
+  private async retry() {
+    if (this.failure && this.allowed) {
+      const stream = await navigator.mediaDevices.getUserMedia({video: true}).catch(() => null)
+      stream?.getTracks().forEach(t => t.stop())
+      if (stream) this.failure = null
+    }
     await this.check()
   }
 
@@ -66,9 +78,12 @@ class Camera {
     const secure = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia
     const [cameras, permission] = await Promise.all([this.list(), this.permission()])
     const none = this.hidden ? '없는 척' : !secure ? '보안 연결이 아님' : !cameras.length ? '카메라 없음' : null
-    const wrong = permission?.state === 'denied' ? '카메라 권한 꺼짐' : this.failure
+    const wrong = permission?.state === 'denied' ? REFUSED : this.failure
     const next: CameraState = {part: none ? 'NONE' : wrong ? 'ERROR' : 'READY', detail: none ?? wrong, ask: !none && !wrong && permission?.state === 'prompt'}
     if (next.part !== 'READY') this.off()
+    clearTimeout(this.later)
+    // 권한은 켜면 알려 준다. 스스로 다시 켜 보면 손님에게 권한을 또 묻게 된다.
+    if (secure && !this.hidden && next.part !== 'READY' && wrong !== REFUSED) this.later = setTimeout(() => void this.retry(), RETRY_MS)
     if (JSON.stringify(next) !== JSON.stringify(this.state)) {
       this.state = next
       this.watchers.forEach(fn => fn(next))
@@ -159,11 +174,7 @@ class Camera {
       if (turn !== this.turn) return null
       this.off()
       const name = (error as Error).name
-      if (name === 'NotAllowedError') this.failure = '카메라 권한 꺼짐'
-      else if (name === 'NotReadableError' || name === 'AbortError') {
-        this.failure = '다른 프로그램이 카메라를 쓰는 중'
-        setTimeout(() => this.again(), RETRY_MS)
-      }
+      this.failure = name === 'NotAllowedError' ? REFUSED : name === 'NotReadableError' || name === 'AbortError' ? '다른 프로그램이 카메라를 쓰는 중' : '카메라를 켜지 못함'
       void this.check()
       throw error
     }

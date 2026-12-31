@@ -31,6 +31,20 @@ const block = () => void Object.defineProperty(window, 'localStorage', {
   },
 })
 
+/** 켜진 뒤 한참 있다가 잡히는 카메라. 꽂았다는 신호는 오지 않는다 */
+const late = () => {
+  const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices)
+  navigator.mediaDevices.enumerateDevices = async () => ('fixed' in window ? list() : [])
+}
+/** 목록에는 있는데 켤 때마다 까닭 모를 오류가 난다 */
+const broken = () => {
+  const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+  navigator.mediaDevices.getUserMedia = async want => {
+    if ('fixed' in window) return real(want)
+    throw new DOMException('켜지 못함', 'UnknownError')
+  }
+}
+
 async function open(...args: string[]): Promise<{page: Page; outside: string[]}> {
   return visit('', args)
 }
@@ -42,6 +56,8 @@ async function visit(query: string, args: string[]) {
   const outside: string[] = []
   page.on('request', r => /^(https?|wss?):/.test(r.url()) && !r.url().startsWith(home) && outside.push(r.url()))
   if (query === '?blocked') await page.addInitScript(block)
+  if (query === '?late') await page.addInitScript(late)
+  if (query === '?broken') await page.addInitScript(broken)
   await page.addInitScript(() => {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
     const streams: MediaStream[] = []
@@ -108,6 +124,16 @@ describe.skipIf(!chrome)('카메라', () => {
     expect(await hello(page)).toMatchObject({mock: false, terminal: {status: 'NONE'}, printer: 'NONE', qr: 'READY', nfc: 'NONE'})
     expect(await page.locator('#root').innerHTML()).toBe('')
     expect(await page.evaluate(() => device.bridge.send('terminal.request', {attemptId: 'att_1', orderId: 'ord_1', amountWon: 4000, timeoutSec: 120}).catch(e => e.code))).toBe('NOT_READY')
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
+    await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
+  }, 40_000)
+
+  it.each(['늦게 잡힌 카메라', '까닭 모를 오류'])('%s도 신호 없이 스스로 다시 찾아 읽는다', async why => {
+    const {page} = await visit(why === '늦게 잡힌 카메라' ? '?late' : '?broken', [FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`])
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true})).catch(() => {})
+    await expect.poll(async () => (await hello(page))?.qr).toBe(why === '늦게 잡힌 카메라' ? 'NONE' : 'ERROR')
+    await page.evaluate(() => Object.assign(window, {fixed: true}))
+    await expect.poll(async () => (await hello(page))?.qr, {timeout: 15_000}).toBe('READY')
     await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
     await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
   }, 40_000)
