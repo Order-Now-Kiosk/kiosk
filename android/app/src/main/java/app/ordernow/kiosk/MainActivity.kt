@@ -15,7 +15,6 @@ import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -33,7 +32,10 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
-private const val ORIGIN = "https://appassets.androidplatform.net"
+// 같은 매장 안의 http 서버(시험용)에 붙을 때는 화면도 http 로 연다. https 화면에서는 웹뷰가 http 사진을 막는다.
+// localhost 는 http 여도 보안 연결로 쳐서 카메라와 서명 키를 쓸 수 있다.
+private const val SECURE = "https://appassets.androidplatform.net"
+private const val NEARBY = "http://localhost"
 private const val SETTINGS_HOLD_MS = 3000L
 
 /** 키오스크 화면 하나. 앱에 실은 웹 화면을 보안 연결로 띄운다. */
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var nfc: Nfc
     private var web: WebView? = null
     private var openedWith: String? = null
+    private var origin = SECURE
     private var asking: PermissionRequest? = null
     private val main = Handler(Looper.getMainLooper())
     private val openSettings = Runnable { startActivity(Intent(this, SettingsActivity::class.java)) }
@@ -103,8 +106,11 @@ class MainActivity : ComponentActivity() {
         close()
         val server = Settings(this).server
         openedWith = server
+        origin = if (server.startsWith("http://")) NEARBY else SECURE
         val files = WebViewAssetLoader.AssetsPathHandler(this)
         val loader = WebViewAssetLoader.Builder()
+            .setDomain(origin.toUri().host!!)
+            .setHttpAllowed(origin == NEARBY)
             .addPathHandler("/") { path -> files.handle("www/" + path.ifEmpty { "index.html" }) }
             .build()
         web = WebView(this).apply {
@@ -115,8 +121,6 @@ class MainActivity : ComponentActivity() {
                 allowFileAccess = false
                 allowContentAccess = false
                 textZoom = 100
-                // 같은 매장 안의 http 서버(시험용)에 붙일 때만 섞어 쓴다.
-                if (server.startsWith("http://")) mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isLongClickable = false
@@ -124,14 +128,14 @@ class MainActivity : ComponentActivity() {
             webViewClient = Pages(loader)
             webChromeClient = Asks()
             if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                WebViewCompat.addWebMessageListener(this, "OrderNowDevice", setOf(ORIGIN), Device)
+                WebViewCompat.addWebMessageListener(this, "OrderNowDevice", setOf(origin), Device)
             }
             if (server.isNotEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addDocumentStartJavaScript(this, "window.ORDERNOW_API_BASE = ${JSONObject.quote(server)}", setOf(ORIGIN))
+                WebViewCompat.addDocumentStartJavaScript(this, "window.ORDERNOW_API_BASE = ${JSONObject.quote(server)}", setOf(origin))
             }
             WebView.setWebContentsDebuggingEnabled(applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
             frame.addView(this)
-            loadUrl("$ORIGIN/index.html")
+            loadUrl("$origin/index.html")
         }
     }
 
@@ -145,7 +149,7 @@ class MainActivity : ComponentActivity() {
         web = null
     }
 
-    private fun ours(uri: Uri?) = uri?.scheme == "https" && uri.host == ORIGIN.toUri().host
+    private fun ours(uri: Uri?) = uri?.let { "${it.scheme}://${it.authority}" } == origin
 
     private inner class Pages(private val loader: WebViewAssetLoader) : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = loader.shouldInterceptRequest(request.url)

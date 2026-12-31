@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.NFC" />
+    <!-- 안드로이드 17부터 같은 망 안의 서버에 붙을 때 필요하다. 그런 주소를 넣었을 때만 묻는다. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- 부품이 없는 기기에도 깔린다. 없으면 그 기능만 빠진다. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />

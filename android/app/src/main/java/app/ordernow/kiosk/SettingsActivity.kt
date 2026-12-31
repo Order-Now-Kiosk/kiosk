@@ -1,6 +1,9 @@
 package app.ordernow.kiosk
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings.ACTION_HOME_SETTINGS
 import android.widget.Button
@@ -8,10 +11,16 @@ import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 
 /** 매장에 놓기 전에 한 번 보는 설정. 손님 화면이 아니다. */
 class SettingsActivity : ComponentActivity() {
+    private val askNearby = registerForActivityResult(RequestPermission()) { granted ->
+        if (granted) finish() else findViewById<TextView>(R.id.error).setText(R.string.need_nearby)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
@@ -33,7 +42,12 @@ class SettingsActivity : ComponentActivity() {
                 return@setOnClickListener
             }
             settings.server = address
-            finish()
+            if (mayReach(address)) finish() else askNearby.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
     }
+
+    private fun mayReach(address: String) =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+            !isNearby(address.toUri().host.orEmpty()) ||
+            checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 }
