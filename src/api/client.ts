@@ -113,7 +113,8 @@ export class Api {
   cancelOrder = (id: string, reason: 'CART_CHANGED' | 'LEFT' | 'TIMEOUT') => this.post<Order>(`/v1/orders/${id}/cancel`, {reason}, newKey('can'))
   startPayment = (orderId: string, body: {method: 'TERMINAL_CARD' | 'CASH'; expectedAmountWon: number; terminalId?: string}) => this.post<PaymentAttempt>(`/v1/orders/${orderId}/payments`, body, newKey('pay'))
   payment = (orderId: string, attemptId: string) => this.call<PaymentAttempt>('GET', `/v1/orders/${orderId}/payments/${attemptId}`)
-  reportPayment = (orderId: string, attemptId: string, report: PaymentReport, key: string) => this.post<PaymentAttempt>(`/v1/orders/${orderId}/payments/${attemptId}/result`, report, key)
+  /** 다시 보내는 것은 장부가 한다. 닿지 않으면 바로 알려야 화면이 까닭을 말한다 */
+  reportPayment = (orderId: string, attemptId: string, report: PaymentReport, key: string) => this.call<PaymentAttempt>('POST', `/v1/orders/${orderId}/payments/${attemptId}/result`, {body: report, key, again: false})
   cancelPayment = (orderId: string, attemptId: string, reason: CancelReason) => this.post<PaymentAttempt>(`/v1/orders/${orderId}/payments/${attemptId}/cancel`, {reason}, newKey('stop'))
   reportRefund = (refundId: string, body: {result: 'REFUNDED' | 'REJECTED'; terminalTxId: string | null}, key: string) => this.post<Refund>(`/v1/refunds/${refundId}/result`, body, key)
 

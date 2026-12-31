@@ -32,7 +32,8 @@ export class FakeServer implements Transport {
   private readonly carts = new Map<string, Cart>()
   private readonly sessions = new Map<string, {cartId: string; open: boolean}>()
   private socket: SocketEvents | null = null
-  private seq = 0
+  /** 지금까지 알린 것. 뒤의 번호부터 달라고 하면 다시 준다 */
+  private readonly told: string[] = []
 
   count(what: string): number {
     return this.sent(what).length
@@ -53,8 +54,18 @@ export class FakeServer implements Transport {
       throw new NoAnswer('시험')
     })
   }
+  /** 받아서 처리했지만 답은 돌려받은 것을 부를 때 간다 */
+  hold(what: string): () => void {
+    let answer = () => {}
+    this.next.set(what, req => {
+      const res = this.handle(req)
+      return new Promise(r => (answer = () => r(res)))
+    })
+    return () => answer()
+  }
   tell(type: string, data: object, entityId = 'x', revision: number | null = null): void {
-    this.socket?.message(JSON.stringify({seq: ++this.seq, type, entityId, revision, data}))
+    this.told.push(JSON.stringify({seq: this.told.length + 1, type, entityId, revision, data}))
+    this.socket?.message(this.told.at(-1)!)
   }
   cut(): void {
     this.down = true
@@ -63,11 +74,13 @@ export class FakeServer implements Transport {
   close(code: number): void {
     this.socket?.close(code)
   }
-  open(_path: string, _protocols: string[], events: SocketEvents): Socket {
+  open(path: string, _protocols: string[], events: SocketEvents): Socket {
+    const after = /after=(\d+)/.exec(path)
     setTimeout(() => {
       if (this.down) return events.close(1006)
       this.socket = events
       events.open()
+      if (after) return this.told.slice(Number(after[1])).forEach(e => events.message(e))
       this.tell('snapshot', {role: 'KIOSK', snapshot: {handoff: null, helpRequest: null, refunds: [], soldOut: [...this.soldOut]}})
     }, 5)
     return {send: d => void (d === 'ping' && !this.down && events.message('pong')), close: () => void (this.socket = null)}

@@ -7,7 +7,7 @@ type Handlers = {[K in keyof BridgeCommands]?: (payload: BridgeCommands[K]['payl
 
 /** 손으로 움직이는 기기. 보낸 명령을 적어 두고, 답은 시험이 정한다 */
 export class FakeBridge implements Bridge {
-  readonly sent: Array<{type: string; payload: Record<string, unknown>}> = []
+  readonly sent: Array<{type: string; payload: Record<string, unknown>; id: string | undefined}> = []
   hello: Hello | null = {
     terminal: {status: 'READY', terminalId: 't3', supportsInquiry: true}, printer: 'READY', nfc: 'NONE', qr: 'READY', headset: false, voice: 'READY', cardInserted: false,
   } as unknown as Hello
@@ -25,8 +25,8 @@ export class FakeBridge implements Bridge {
     f(this.hello)
     return () => void this.hellos.delete(f)
   }
-  async send(type: string, payload: object): Promise<never> {
-    this.sent.push({type, payload: payload as Record<string, unknown>})
+  async send(type: string, payload: object, id?: string): Promise<never> {
+    this.sent.push({type, payload: payload as Record<string, unknown>, id})
     if (!this.hello) throw new BridgeError('DISCONNECTED')
     const given = (this.on as Record<string, ((p: object) => unknown) | undefined>)[type]?.(payload)
     return (given ?? {'terminal.cancel': {cancelled: true, alreadyRead: false}, 'terminal.last': {finished: null, confirmedNone: false}, 'terminal.refund': {refunded: true, terminalTxId: 'R1', needsCard: false}}[type] ?? {ok: true}) as never
@@ -73,13 +73,22 @@ export class FakeBridge implements Bridge {
   }
 }
 
+export interface MemoryDb extends Db {
+  /** 이름이 이 말로 시작하는 것은 적지 못한다. 저장할 자리가 없는 때를 흉내 낸다 */
+  full: string | null
+}
 /** 전원이 꺼져도 남는 곳. 같은 것을 새 키오스크에 넘기면 다시 켠 것과 같다 */
-export function memoryDb(): Db {
+export function memoryDb(): MemoryDb {
   const rows = new Map<string, unknown>(), copy = (v: unknown) => (v instanceof Object && 'key' in v ? v : structuredClone(v))
-  return {
+  const db: MemoryDb = {
+    full: null,
     get: async key => copy(rows.get(key)) as never,
-    set: async (key, value) => void rows.set(key, copy(value)),
+    set: async (key, value) => {
+      if (db.full !== null && key.startsWith(db.full)) throw new DOMException('가득 참', 'QuotaExceededError')
+      rows.set(key, copy(value))
+    },
     remove: async key => void rows.delete(key),
     list: async prefix => [...rows].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, copy(v) as never]),
   }
+  return db
 }

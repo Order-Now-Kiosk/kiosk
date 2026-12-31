@@ -105,9 +105,9 @@ export class Handoffs {
         if (here() && !using(k)) return this.show(h), h
         // 답을 기다리는 사이에 다른 것을 고르기 시작했거나 손님이 바뀌었다. 휴대폰으로 돌려보낸다
         await k.api.releaseHandoff(h.handoffId).catch(e => console.warn('돌려보내기', e))
-        if (!here()) return null
-        await k.renew()
-        return this.sorry('busy'), null
+        if (here()) await k.renew()
+        if (here()) this.sorry('busy')
+        return null
       })
       if (h) await this.received()
     } catch (e) {

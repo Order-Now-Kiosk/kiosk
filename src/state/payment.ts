@@ -1,4 +1,4 @@
-import {codeOf, type CancelReason, type PaymentReport} from '../api'
+import {ApiError, codeOf, newKey, type CancelReason, type PaymentReport} from '../api'
 import type {Order, PaymentAttempt, PaymentStatus} from '../api/schema'
 import type {BridgeEvents} from '../bridge/messages'
 import {BridgeError} from '../bridge/types'
@@ -6,19 +6,29 @@ import type {Kiosk} from './kiosk'
 import {Ledger, type Entry} from './ledger'
 import {masked} from './pan'
 import {Printer} from './printer'
-import {atHome} from './state'
+import {atHome, takesCard, type State} from './state'
 import {won} from './words'
 
 type Finished = BridgeEvents['terminal.finished']
+/** 돈을 낸 지금 손님의 주문. 손님이 떠날 때까지 적어 두고, 다시 켜지면 이어서 번호를 준다 */
+interface Paid {
+  orderId: string
+  at: number
+  phone: boolean
+  cash: boolean
+  /** 번호표 명령의 번호. 답을 듣기 전에 꺼지면 같은 번호로 다시 시켜서 두 장이 나오지 않게 한다 */
+  ticketId: string
+  printed: boolean
+}
 /** 결과를 모를 때 단말기에 다시 묻는 때(초). 그 뒤로는 30초마다 */
 const ASK_AT = [2, 4, 8, 16, 30]
 const ASK_EVERY = 30
-/** 승인된 뒤 이만큼 기다려도 번호가 없으면 ‘결제는 됐어요’로 바꾼다 */
+/** 승인된 뒤 이만큼 기다려도 다음 소식이 없으면 기다리는 까닭을 말하는 화면으로 바꾼다 */
 const ACCEPT_MS = 2000
 const LONG_MS = 5 * 60_000
 const POLL_MS = 2000
 const TERMINAL_SEC = 120
-/** 이만큼 지나면 단말기가 이 시도로 새 카드를 읽을 일이 없다 */
+/** 이만큼 지나면 단말기가 이 시도로 새 카드를 읽지 않는다. 그 전에 읽은 것의 늦은 승인은 서버가 LATE_APPROVAL 로 잡으므로 다음 손님을 더 막지 않는다 */
 const EXPIRED_MS = (TERMINAL_SEC + 30) * 1000
 /** 거둔 것을 확인하는 데 이보다 오래 걸리면 손님에게 말한다 */
 const HOLD_MS = 2000
@@ -41,10 +51,11 @@ export class Payments {
   private cardIn = false
   /** 카드를 두고 간 것을 직원에게 알렸다 */
   private told = false
-  /** 카드를 받는 화면이다 */
+  /** 카드를 받으려고 한다. 카드를 받는 화면을 벗어나면 꺼진다 */
   private wanted = false
-  /** 가장 나중에 현금을 고른 것. 그 사이에 다른 것을 누르면 없던 일이 된다 */
+  /** 직원을 부르는 중인 현금. 그 사이에 다른 것을 누르면 없던 일이 된다 */
   private cashing: object | null = null
+  private paid: Paid | null = null
   /** 지금 단말기에 걸려 있거나 화면이 기다리는 시도 */
   private live: Entry | null = null
   /** 거뒀는지 단말기에 묻고 있는 시도 */
@@ -57,7 +68,9 @@ export class Payments {
   private readonly k: Kiosk
   constructor(k: Kiosk) {
     this.k = k
-    this.ledger = new Ledger(k.api, k.db, {taken: (e, body, a) => this.reported(e, body, a), refused: (e, body) => this.refused(e, body)})
+    this.ledger = new Ledger(k.api, k.db, {
+      taken: (e, body, a) => this.reported(e, body, a), refused: (e, body) => this.refused(e, body), unreached: (e, body) => this.unreached(e, body), stored: () => k.parts(),
+    })
     this.printer = new Printer(k)
   }
   stop(): void {
@@ -91,8 +104,15 @@ export class Payments {
 
   // ── 주문을 굳히고 카드를 기다리기 ──
 
+  /** 화면이 바뀔 때마다 부른다. 어떤 길로든 카드를 받는 화면을 벗어났으면 거둔다 */
+  follow(): void {
+    const {s} = this.k
+    if (s.screen !== 'pay') this.cashing = null
+    if (this.wanted && !takesCard(s)) void this.close('BACK')
+  }
   /** 결제 방법 화면이 열렸다. ‘카드’를 누르지 않고 바로 꽂아도 받는다 */
   open(): Promise<void> {
+    if (!takesCard(this.k.s)) return Promise.resolve()
     this.wanted = true
     this.cashing = null
     this.tellIfHeld()
@@ -112,20 +132,20 @@ export class Payments {
     return made
   }
   private async prepare(again: boolean): Promise<void> {
-    const {k} = this, {visit} = k
-    if (!this.wanted || this.live) return
+    const {k} = this, {visit} = k, here = () => this.wanted && visit === k.visit
+    if (!here() || this.live) return
     if (k.s.leftCard) return this.askPull()
     let e: Entry
     try {
       const order = await this.order()
-      if (!order || !this.wanted || !k.s.hardware.card) return
+      if (!order || !here() || !k.s.hardware.card) return
       const a = await k.api.startPayment(order.orderId, {method: 'TERMINAL_CARD', expectedAmountWon: order.totalWon, ...(k.terminalId ? {terminalId: k.terminalId} : {})})
-      e = await this.ledger.add({attemptId: a.attemptId, orderId: order.orderId, amountWon: a.amountWon, terminalId: a.terminalId ?? k.terminalId ?? ''})
+      e = await this.ledger.add({attemptId: a.attemptId, orderId: order.orderId, amountWon: a.amountWon, terminalId: a.terminalId ?? k.terminalId ?? '', phone: k.s.phone})
     } catch (error) {
-      return this.trouble(error, again)
+      return here() ? this.trouble(error, again) : undefined
     }
-    // 단말기에 보내기 전에 손님이 마음을 바꿨다
-    if (!this.wanted || visit !== k.visit) return this.drop(e, 'BACK')
+    // 단말기에 보내기 전에 손님이 마음을 바꿨거나, 시도를 기기에 적지 못했다
+    if (!here() || !this.ledger.safe) return this.drop(e, 'BACK')
     this.live = e
     try {
       await k.bridge.send('terminal.request', {attemptId: e.attemptId, orderId: e.orderId, amountWon: e.amountWon, timeoutSec: TERMINAL_SEC})
@@ -184,9 +204,13 @@ export class Payments {
     this.asking = e
     if (!e.left) this.tellIfHeld()
     while (!(await this.recall(e, reason)) && !this.stopped) {
-      if (e.left && Date.now() - e.at > EXPIRED_MS) {
-        void this.chase(e)
-        break
+      if (Date.now() - e.at > EXPIRED_MS) {
+        // 다시 켜진 뒤의 확인하는 화면은 시간을 세지 않는다. 읽었는지도 모르는 채로 더 붙들지 않는다
+        if (this.mine(e) && this.k.s.screen === 'late') this.k.reset('RESTART')
+        if (e.left) {
+          if (!this.chasing.has(e.attemptId)) void this.k.staff.report(e.orderId)
+          break
+        }
       }
       await wait(POLL_MS)
     }
@@ -195,34 +219,39 @@ export class Payments {
     const {k} = this, d = k.s.dialog
     if (d?.k === 'msg' && d.about === 'terminal') k.set({dialog: null})
     if (this.live === e && (!e.read || e.left)) this.live = null
-    if (e.left && e.read) void this.chase(e)
+    if (e.left && !e.done) void this.chase(e)
     return !e.read && !this.stopped
   }
-  /** 한 번 거둬 본다. 거뒀거나 읽은 것을 알게 됐으면 true */
+  /** 한 번 거둬 본다. 거뒀거나 읽은 것을 알게 됐으면 true. 단말기가 안 보이는 것은 거둔 것이 아니다 */
   private async recall(e: Entry, reason: CancelReason): Promise<boolean> {
     const known = () => e.read || e.done
     if (known()) return true
-    // 단말기가 없는 기기에는 걸려 있을 것도 없다
-    const none = this.k.hello?.terminal.status === 'NONE'
-    const r = none ? {cancelled: true, alreadyRead: false} : await this.k.bridge.send('terminal.cancel', {attemptId: e.attemptId}).catch(() => null)
+    const r = await this.k.bridge.send('terminal.cancel', {attemptId: e.attemptId}).catch(() => null)
     if (known() || this.stopped) return true
     if (r?.alreadyRead) await this.reading(e)
     else if (r?.cancelled) await this.drop(e, reason)
-    else if (r) await this.ask(e)
+    else await this.ask(e)
     return known()
   }
   /** 카드를 읽지 않은 것이 확실한 시도를 끝낸다 */
   private async drop(e: Entry, reason: CancelReason): Promise<void> {
     const {api} = this.k
-    if (this.live === e) this.live = null
+    this.unread(e)
     await this.ledger.end(e)
     if (!api.link.lost) await api.cancelPayment(e.orderId, e.attemptId, reason).catch(error => console.warn('결제 거두기', error))
+  }
+  /** 읽지 않은 것이 확실해졌다. 다시 켜진 뒤 확인하던 손님이면 돈은 나가지 않았다고 말한다 */
+  private unread(e: Entry): void {
+    const waiting = this.mine(e) && this.k.s.screen === 'late'
+    if (this.live === e) this.live = null
+    if (waiting) this.declined()
   }
   private tellIfHeld(): void {
     if (!this.asking) return
     this.after('hold', HOLD_MS, () => {
       const {k} = this, title = '카드 받는 기계를 확인하고 있어요', text = '확인되면 이어서 할게요. 조금만 기다려 주세요.'
-      if (!this.asking || k.s.busy || atHome(k.s)) return
+      // 현금 안내를 읽는 중이면 아직 기다리게 한 것이 없다
+      if (!this.asking || k.s.busy || atHome(k.s) || (k.s.dialog?.k === 'cash' && !this.cashing)) return
       k.set({dialog: {k: 'msg', title, text, no: '알겠어요', yes: '직원 부르기', onYes: {a: 'staff'}, about: 'terminal'}, toast: null})
       k.say(`${title}. ${text}`)
     })
@@ -231,38 +260,47 @@ export class Payments {
   // ── 현금 ──
 
   /** 카드 대기를 거두고 직원에게 받으러 와 달라고 한다. 도움 요청은 서버가 함께 만든다 */
-  cash(): Promise<boolean> {
-    const {k} = this, me = (this.cashing = {})
+  async cash(): Promise<void> {
+    if (this.cashing) return
+    const {k} = this, me = (this.cashing = {}), still = () => this.cashing === me
     this.wanted = false
     this.tellIfHeld()
-    return this.run(async () => {
-      if (!(await this.halt('BACK')) || this.cashing !== me) return false
+    await this.run(async () => {
       try {
+        if (!(await this.halt('BACK')) || !still()) return
         const order = await this.order()
-        if (!order) return false
-        this.cashAttempt = await k.api.startPayment(order.orderId, {method: 'CASH', expectedAmountWon: order.totalWon})
-        return true
+        if (!order || !still()) return
+        const a = await k.api.startPayment(order.orderId, {method: 'CASH', expectedAmountWon: order.totalWon})
+        // 기다리는 사이에 다른 것을 골랐거나, 접수가 먼저 됐거나, 손님이 떠났다
+        if (!still()) return void (await this.cancelCash(a))
+        this.cashAttempt = a
+        k.set({screen: 'cash', cash: true, help: 'new', dialog: null, toast: null})
+        k.say(`직원에게 알렸어요. ${won(order.totalWon)}을 준비하시고 여기서 기다려 주세요.`)
       } catch (e) {
-        k.orderFailed(e)
-        return false
+        if (still()) k.orderFailed(e)
       }
     })
+    if (!still()) return
+    this.cashing = null
+    void this.open()
   }
   /** 직원이 그 사이에 받았으면 false */
   dropCash(): Promise<boolean> {
     return this.run(async () => {
       const a = this.cashAttempt
       this.cashAttempt = null
-      if (!a) return true
-      try {
-        await this.k.api.cancelPayment(a.orderId, a.attemptId, 'BACK')
-        return true
-      } catch (e) {
-        if (codeOf(e) !== 'ALREADY_PAID') return true
-        this.approved(a.orderId)
-        return false
-      }
+      return !a || this.cancelCash(a)
     })
+  }
+  private async cancelCash(a: PaymentAttempt): Promise<boolean> {
+    try {
+      await this.k.api.cancelPayment(a.orderId, a.attemptId, 'BACK')
+      return true
+    } catch (e) {
+      if (codeOf(e) !== 'ALREADY_PAID') return true
+      this.approved(a.orderId)
+      return false
+    }
   }
 
   // ── 단말기가 알려 주는 것 ──
@@ -315,10 +353,12 @@ export class Payments {
       case 'TIMEOUT':
         // 카드를 읽은 뒤라면 돈이 나갔는지 모르는 것이다
         if (e.read) return this.unsure(e)
-        if (f.result === 'TIMEOUT') await this.ledger.report(e, this.body(e, 'TIMEOUT'))
-        else await this.drop(e, 'BACK')
-        if (this.live === e) this.live = null
-        return void (!this.live && this.wanted && this.open())
+        if (f.result === 'CANCELLED') await this.drop(e, 'BACK')
+        else {
+          this.unread(e)
+          await this.ledger.report(e, this.body(e, 'TIMEOUT'))
+        }
+        return this.freed()
       case 'DECLINED':
         await this.ledger.report(e, report)
         if (!this.mine(e)) return this.freed()
@@ -327,19 +367,19 @@ export class Payments {
       case 'APPROVED':
         if (this.mine(e)) {
           this.stopTimer('result')
-          // 결제됐는지는 서버의 답이 정한다. 서버에 닿지 않을 때만 단말기의 승인을 믿는다
-          if (f.amountWon === e.amountWon) this.after('accept', ACCEPT_MS, () => this.approved(e.orderId, 0))
+          // 결제됐는지는 서버의 답이 정한다. 답이 늦으면 결제됐다고 하지 않고 확인하는 중이라고 한다
+          if (f.amountWon === e.amountWon) this.after('accept', ACCEPT_MS, () => this.checking())
           else this.doubt()
         }
         await this.ledger.report(e, report)
         if (!this.mine(e)) this.freed()
     }
   }
-  /** 앞 손님의 결제가 끝나 단말기가 비었다. 기다리던 손님의 카드를 받는다 */
-  private freed(): void {
+  /** 앞 손님의 결제가 끝나 단말기가 비었거나, 쉬던 단말기가 돌아왔다. 기다리던 손님의 카드를 받는다 */
+  freed(): void {
     if (!this.wanted || this.live) return
-    this.k.parts()
-    void this.open()
+    if (this.k.s.hardware.card) void this.open()
+    else this.k.parts()
   }
   private reported(e: Entry, {result}: PaymentReport, {status}: PaymentAttempt): void {
     if (result !== 'APPROVED' || !this.mine(e)) return
@@ -350,20 +390,27 @@ export class Payments {
     if (result === 'APPROVED' && this.mine(e)) return this.doubt()
     if (result !== 'CARD_READ') void this.k.staff.report(e.orderId)
   }
+  /** 서버에 닿지 않으면 물어볼 곳이 없으니 단말기의 승인을 믿는다 */
+  private unreached(e: Entry, {result, amountWon}: PaymentReport): void {
+    if (result === 'APPROVED' && this.mine(e) && amountWon === e.amountWon && this.paid?.orderId !== e.orderId) this.approved(e.orderId)
+  }
 
   // ── 결과를 모를 때 ──
 
+  /** 승인됐는지 아직 모르는 화면 */
+  private checking(): void {
+    const {k} = this
+    if (k.s.unknown) return
+    this.stopTimer('result', 'accept')
+    k.set({screen: 'late', busy: false, unknown: true, dialog: null, toast: null, take: this.pull})
+    k.say('결제를 확인하고 있어요. 다시 결제하지 마세요.')
+    this.waiting()
+    this.cardLeft()
+  }
   /** 승인됐는지 모른다. 새 결제를 만들지 않고, 단말기에 계속 묻는다 */
   private async unsure(e: Entry | null): Promise<void> {
-    const {k} = this
     if (e?.done) return
-    if ((!e || this.mine(e)) && !k.s.unknown) {
-      this.stopTimer('result')
-      k.set({screen: 'late', busy: false, unknown: true, dialog: null, toast: null, take: this.pull})
-      k.say('결제를 확인하고 있어요. 다시 결제하지 마세요.')
-      this.waiting()
-      this.cardLeft()
-    }
+    if (!e || this.mine(e)) this.checking()
     if (!e) return
     if (!e.lost) await this.ledger.report(e, this.body(e, 'NO_RESULT'))
     void this.chase(e)
@@ -373,7 +420,7 @@ export class Payments {
     const {k} = this
     this.stopTimer('result', 'accept', 'poll', 'long')
     if (k.s.unknown && k.s.waitedLong) return
-    void k.db.remove(k.api.keyOf('paid'))
+    this.forget()
     k.set({screen: 'late', busy: false, unknown: true, waitedLong: true, dialog: null, toast: null, take: this.pull})
     k.say('결제를 확인하고 있어요. 직원이 확인해 드릴게요. 다시 결제하지 마세요.')
     void k.staff.call({kind: 'HELP'})
@@ -396,9 +443,9 @@ export class Payments {
     if (e.done || this.stopped || !k.hello?.terminal.supportsInquiry) return
     const r = await k.bridge.send('terminal.last', {attemptId: e.attemptId}).catch(() => null), f = r?.finished as Finished | null | undefined
     if (e.done) return
-    if (f && (f.result === 'APPROVED' || f.result === 'DECLINED' || (!e.read && f.result !== 'NO_RESULT'))) return this.finished(f)
-    // 단말기 회사가 거래가 없다고 확정했을 때만 돈이 나가지 않았다고 말한다
-    if (!r?.confirmedNone) return
+    if (f && (!e.read || f.result === 'APPROVED' || f.result === 'DECLINED')) return this.finished(f)
+    // 단말기 회사가 거래가 없다고 확정했을 때만 돈이 나가지 않았다고 말한다. 아직 카드를 기다리는 시도면 앞으로 생길 수 있다
+    if (!r?.confirmedNone || !e.read) return
     await this.ledger.report(e, this.body(e, 'NOT_FOUND'))
     if (!this.mine(e)) return this.freed()
     this.live = null
@@ -431,16 +478,31 @@ export class Payments {
     k.say('이 카드로는 결제가 안 됐어요. 돈은 나가지 않았어요.')
     this.cardLeft()
   }
+  private keep(): Promise<void> {
+    const {db, api} = this.k
+    return db.set(api.keyOf('paid'), this.paid).catch(e => console.error('낸 주문 적기', e))
+  }
+  private remember(orderId: string): void {
+    if (this.paid?.orderId === orderId) return
+    const {phone, cash} = this.k.s
+    this.paid = {orderId, at: Date.now(), phone, cash, ticketId: newKey('tkt'), printed: false}
+    void this.keep()
+  }
+  private forget(): void {
+    const {db, api} = this.k
+    this.paid = null
+    db.remove(api.keyOf('paid')).catch(e => console.error('낸 주문 지우기', e))
+  }
   /** 돈은 받았다. 매장이 주문을 받아 번호를 줄 때까지 기다린다 */
-  private approved(orderId: string, patience = ACCEPT_MS): void {
-    const {k} = this
-    if (k.s.order?.orderId !== orderId) return
+  private approved(orderId: string): void {
+    const {k} = this, over = () => k.s.order?.orderId !== orderId || k.s.screen === 'done' || k.s.screen === 'void'
+    if (over()) return
     this.stopTimer('result')
     this.cashAttempt = null
-    void k.db.set(k.api.keyOf('paid'), {orderId, at: Date.now(), phone: k.s.phone, cash: k.s.cash})
+    this.remember(orderId)
     if (k.s.screen === 'late') k.set({unknown: false, waitedLong: false})
-    this.after('accept', patience, () => {
-      if (k.s.order?.orderId !== orderId || k.s.screen === 'done' || k.s.screen === 'void') return
+    this.after('accept', ACCEPT_MS, () => {
+      if (over()) return
       if (k.s.screen !== 'late') {
         k.set({screen: 'late', busy: false, dialog: null, toast: null, take: this.pull})
         k.say('결제는 됐어요. 매장에 주문을 넣고 있어요. 다시 결제하지 마세요.')
@@ -472,7 +534,7 @@ export class Payments {
     const {k} = this
     if (k.s.order?.orderId !== orderId) return
     const order = await k.api.order(orderId).catch(() => null)
-    if (!order || k.s.order?.orderId !== orderId || order.revision < k.s.order.revision) return
+    if (!order || k.s.order?.orderId !== orderId || order.revision < Math.max(k.s.order.revision, k.feed.revisionOf(orderId))) return
     const waiting = k.s.screen === 'late' && !k.s.unknown
     if (order.status === 'CANCELLED') {
       if (order.paidAt) this.voided(order)
@@ -483,23 +545,24 @@ export class Payments {
   private accepted(order: Order): void {
     const {k} = this
     if (k.s.screen === 'done') return k.set({order})
-    this.stopTimer('result', 'accept', 'long', 'poll')
-    this.live = this.cashAttempt = null
-    k.set({
-      order, screen: 'done', busy: false, unknown: false, waitedLong: false, dialog: null, toast: null, point: null, nag: false, noPaper: false, take: this.pull,
-      ...(k.s.cash && !k.staff.called ? {help: null} : {}),
-    })
+    this.remember(order.orderId)
+    k.set({...this.ended(), order, screen: 'done', point: null, nag: false, noPaper: false, take: this.pull})
     k.say(`주문이 들어갔어요. 번호는 ${order.ticket!.number}번이에요.`)
     if (k.s.take === 'card') this.cardLeft()
     else void this.paper()
   }
-  private voided(order: Order): void {
-    const {k} = this, back = order.refund?.status === 'SUCCEEDED', was = k.s.screen === 'void' && k.s.order?.refund?.status === 'SUCCEEDED'
+  /** 기다릴 것이 없어졌다. 현금을 받으러 오라고 부른 것도 함께 끝난다 */
+  private ended(): Partial<State> {
+    const {k} = this
     this.stopTimer('result', 'accept', 'long', 'poll')
-    this.live = null
-    void k.db.remove(k.api.keyOf('paid'))
-    if (k.s.screen !== 'void') this.k.clock.restart()
-    k.set({order, screen: 'void', busy: false, unknown: false, dialog: null, toast: null, take: null})
+    this.live = this.cashAttempt = null
+    return {busy: false, unknown: false, waitedLong: false, dialog: null, toast: null, ...(k.s.cash && !k.staff.called ? {help: null} : {})}
+  }
+  private voided(order: Order): void {
+    const {k} = this, back = order.refund?.status === 'SUCCEEDED', first = k.s.screen !== 'void', was = !first && k.s.order?.refund?.status === 'SUCCEEDED'
+    this.forget()
+    k.set({...this.ended(), order, screen: 'void', take: null})
+    if (first) k.clock.restart()
     if (back && !was) k.say(`주문이 취소됐어요. 낸 돈 ${won(order.totalWon)}은 돌려 드렸어요.`)
   }
 
@@ -559,14 +622,16 @@ export class Payments {
   }
   /** 번호표는 카드를 뺀 뒤에 나온다. 휴대폰 주문은 번호가 휴대폰에 있다 */
   private async paper(): Promise<void> {
-    const {k} = this, {order, phone} = k.s
-    if (!order) return
-    const paper = phone ? 'NONE' : await this.printer.print(order)
-    void k.db.remove(k.api.keyOf('paid'))
-    if (k.s.order?.orderId !== order.orderId || paper === 'NONE') return
-    k.set(paper === 'PRINTED' ? {take: 'paper'} : {noPaper: true})
+    const {k, paid} = this, {order} = k.s
+    if (!order || !paid || paid.phone || paid.printed) return
+    // 명령의 번호가 적힌 뒤에 시킨다
+    await this.keep()
+    paid.printed = await this.printer.print(order, paid.ticketId)
+    if (this.paid === paid) void this.keep()
+    if (k.s.order?.orderId !== order.orderId) return
+    k.set(paid.printed ? {take: 'paper'} : {noPaper: true})
     k.clock.restart()
-    if (paper === 'PRINTED') k.say('번호표를 뽑아 주세요.')
+    if (paid.printed) k.say('번호표를 뽑아 주세요.')
   }
   taken(orderId: string): void {
     const {k} = this
@@ -579,39 +644,52 @@ export class Payments {
 
   /** 이 손님의 화면이 끝났다. 결과를 모르는 결제는 뒤에서 계속 묻는다 */
   async leave(reason: CancelReason): Promise<void> {
-    const e = this.live, {k} = this
+    const e = this.live
     this.stopAll()
-    this.wanted = false
     if (e && (e.read || e.done)) this.live = null
+    this.forget()
     const marked = this.ledger.leave()
     if (e?.read) void this.chase(e)
-    void k.db.remove(k.api.keyOf('paid'))
     void this.dropCash()
+    const closed = this.close(reason)
     await marked
-    await this.close(reason)
+    await closed
   }
   /** 지난번에 끝맺지 못한 결제부터 확인한다. 아직 앞에 있을 손님의 것만 화면에 되살리고, 나머지는 뒤에서 묻는다 */
   async resume(): Promise<void> {
     this.stopped = false
-    const {k} = this, paid = await k.db.get<{orderId: string; at: number; phone: boolean; cash: boolean}>(k.api.keyOf('paid'))
+    const {k} = this, paid = this.paid = await this.recorded()
     const last = this.ledger.all().filter(e => !e.left && recent(e.at) && (!e.done || e.approvedTx !== null)).at(-1)
-    // 카드를 읽었다고 적기 전에 꺼졌을 수 있다
+    // 카드를 읽었다고 적기 전에 꺼졌을 수 있다. 읽지 않은 것이 확실해야 끝난 것으로 본다
     if (last) await this.recall(last, 'HOME')
-    const e = last?.read ? last : null, orderId = e?.orderId ?? (paid && recent(paid.at) ? paid.orderId : null)
-    const order = orderId ? await k.api.order(orderId).catch(() => null) : null
-    if (order && order.status !== 'CANCELLED' && order.status !== 'PICKED_UP') {
+    const e = last && (last.read || !last.done) ? last : null, orderId = e?.orderId ?? (paid && recent(paid.at) ? paid.orderId : null)
+    // 서버에 닿지 않으면 켜기를 처음부터 다시 한다. 못 물어본 것을 떠난 손님으로 치지 않는다
+    const order = orderId ? await k.api.order(orderId).catch(error => {
+      if (error instanceof ApiError) return null
+      throw error
+    }) : null
+    const here = !!order && order.status !== 'CANCELLED' && order.status !== 'PICKED_UP'
+    if (here) {
       // 화면을 먼저 되살린다. 단말기나 서버가 바로 답하면 그 손님에게 이어서 알려야 한다
       const known = !e || !!order.paidAt
       this.live = e
-      k.set({order, screen: 'late', unknown: !known, phone: paid?.phone ?? false, cash: paid?.cash ?? false, take: this.pull})
+      k.set({order, screen: 'late', unknown: !known, phone: e?.phone ?? paid?.phone ?? false, cash: !e && !!paid?.cash, take: this.pull})
       if (order.ticket) this.accepted(order)
-      else if (known) this.approved(order.orderId)
-      else if (e.done && !e.reports.length) this.doubt()
-      else this.waiting()
+      else {
+        this.waiting()
+        if (known) this.approved(order.orderId)
+        else if (e.done && !e.reports.length) this.doubt()
+      }
     }
-    await this.ledger.leave(this.live)
+    await this.ledger.leave(here ? e : null)
     this.ledger.start()
     void this.again()
+  }
+  private async recorded(): Promise<Paid | null> {
+    const {db, api} = this.k, paid = await db.get<Paid>(api.keyOf('paid'))
+    if (!paid || typeof paid.ticketId === 'string') return paid ?? null
+    console.error('모양이 다른 옛 기록은 건너뜀', api.keyOf('paid'))
+    return null
   }
   /** 기기 프로그램이 다시 붙었다. 끊긴 사이의 일을 묻고, 카드를 받던 화면이면 새로 기다린다 */
   again(): Promise<void> {

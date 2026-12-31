@@ -107,7 +107,7 @@ describe('이벤트', () => {
       else setTimeout(events.open)
       return {send() {}, close() {}}
     })
-    const got: ServerEvent[] = [], feed = new Feed(api, db, e => void got.push(e), () => {})
+    const got: ServerEvent[] = [], feed = new Feed(api, db, async e => void got.push(e), () => {})
     await feed.start()
     await pass(100)
     live!.message(JSON.stringify({seq: 41, type: 'stock.changed', entityId: 'a', revision: 2, data: {}}))
@@ -125,7 +125,7 @@ describe('이벤트', () => {
 
 describe('이벤트의 토큰', () => {
   it('토큰이 끝났다고(4401) 닫히면 새로 받아 다시 붙고, 그냥 끊긴 것이면 있던 것으로 붙는다', async () => {
-    const {api, server, db} = await device(), feed = new Feed(api, db, () => {}, () => {})
+    const {api, server, db} = await device(), feed = new Feed(api, db, async () => {}, () => {})
     await feed.start()
     await pass(100)
     expect(server.count(TOKEN)).toBe(1)

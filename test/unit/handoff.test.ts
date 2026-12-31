@@ -74,6 +74,27 @@ describe('QR코드의 답이 늦을 때', () => {
   })
 })
 
+describe('돌려보내는 사이에 손님이 바뀔 때', () => {
+  it('앞 손님의 까닭을 다음 손님에게 보이지 않는다', async () => {
+    const s = await openShop()
+    s.k.act('start', 'TAKEOUT')
+    await settle()
+    const claimed = s.server.hold(CLAIM)
+    s.bridge.emit('qr.scanned', QR)
+    await settle()
+    s.k.act('item', 'ame')
+    const renewed = s.server.hold('POST /v1/sessions')
+    claimed()
+    await settle()
+    s.k.reset('HOME')
+    s.k.act('start', 'DINE_IN')
+    await settle()
+    renewed()
+    await settle()
+    expect([s.k.s.screen, s.k.s.dialog, s.k.s.toast]).toEqual(['menu', null, null])
+  })
+})
+
 describe('QR코드의 답을 못 들었을 때', () => {
   it('처음으로 갔으면, 다시 이어져도 앞 손님의 주문을 새 손님에게 붙이지 않는다', async () => {
     const s = await atMenu()

@@ -52,4 +52,39 @@ describe('매니저가 취소한 결제 돌려주기', () => {
     expect(b.server.count(RESULT)).toBe(2)
     expect(b.bridge.count('terminal.refund')).toBe(1)
   })
+  it('할 일을 적지 못했으면 그 알림을 넘어가지 않는다. 자리가 나면 거기서부터 다시 받는다', async () => {
+    const s = await openShop(), r = refund(), at = s.k.api.keyOf('seq'), before = await s.db.get(at) as number
+    s.db.full = 'refund|'
+    s.server.tell('refund.changed', r)
+    s.server.tell('stock.changed', {targetKey: 'item:ame', soldOut: true})
+    await pass(1000)
+    expect(await s.db.get(at)).toBe(before)
+    expect(s.bridge.count('terminal.refund')).toBe(0)
+    // 그 사이의 다른 알림은 그대로 듣는다
+    expect(s.k.s.sold.has('item:ame')).toBe(true)
+    s.db.full = null
+    await pass(10_000)
+    expect(s.bridge.of('terminal.refund').map(c => c['refundId'])).toEqual([r.refundId])
+    expect(await s.db.get(at)).toBeGreaterThan(before + 1)
+  })
+  it('끈 키오스크는 더 시키지 않는다. 다시 켠 것이 이어서 한 번만 한다', async () => {
+    const a = await openShop()
+    a.bridge.lose('terminal.refund')
+    a.server.tell('refund.changed', refund())
+    await settle()
+    a.k.stop()
+    delete a.bridge.on['terminal.refund']
+    const b = await openShop(a)
+    await pass(25_000)
+    expect([b.bridge.count('terminal.refund'), b.server.count(RESULT)]).toEqual([2, 1])
+  })
+  it('돌려줬는지 모르는 채로 단말기가 없어지면 못 돌려줬다고 하지 않는다', async () => {
+    const s = await openShop()
+    s.bridge.lose('terminal.refund')
+    s.server.tell('refund.changed', refund())
+    await settle()
+    s.bridge.change({terminal: {status: 'NONE', terminalId: null, supportsInquiry: false} as never})
+    await pass(25_000)
+    expect(s.server.count(RESULT)).toBe(0)
+  })
 })

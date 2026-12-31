@@ -41,6 +41,8 @@ type Envelope = ServerEvent & {seq: number; entityId: string; revision: number |
 const AGAIN_MS = [1000, 2000, 5000, 10_000]
 const PING_MS = 25_000
 const PONG_MS = 10_000
+/** 기기에 적지 못했을 때 거기서부터 다시 받기까지 */
+const REPLAY_MS = 5000
 /** 토큰이 끝나서 서버가 닫았다 */
 const UNAUTHENTICATED = 4401
 
@@ -57,12 +59,15 @@ export class Feed {
   private retry: ReturnType<typeof setTimeout> | undefined
   private turn = 0
   private queue: Promise<void> = Promise.resolve()
+  /** 적지 못한 알림이 있다. 다시 받을 때까지 번호를 더 넘기지 않는다 */
+  private missed = false
   private readonly revisions = new Map<string, number>()
   private readonly api: Api
   private readonly db: Db
-  private readonly listen: (e: ServerEvent) => void | Promise<void>
+  /** 잃으면 안 되는 일을 적지 못했으면 던진다. 그 알림부터 다시 받는다 */
+  private readonly listen: (e: ServerEvent) => Promise<void>
   private readonly changed: (open: boolean) => void
-  constructor(api: Api, db: Db, listen: (e: ServerEvent) => void | Promise<void>, changed: (open: boolean) => void) {
+  constructor(api: Api, db: Db, listen: (e: ServerEvent) => Promise<void>, changed: (open: boolean) => void) {
     this.api = api
     this.db = db
     this.listen = listen
@@ -79,8 +84,11 @@ export class Feed {
   }
   stop(): void {
     this.running = false
-    clearTimeout(this.retry)
     this.drop()
+  }
+  /** 이것이 몇 번째 판까지 바뀌었다고 들었는지. 이보다 오래된 답은 지난 것이다 */
+  revisionOf(entityId: string): number {
+    return this.revisions.get(entityId) ?? 0
   }
   /** 인터넷이 바뀌었다고 한다. 정말 닿는지 바로 확인한다 */
   check(): void {
@@ -100,6 +108,7 @@ export class Feed {
   }
   private async connect(): Promise<void> {
     const turn = ++this.turn, mine = () => this.running && turn === this.turn, fresh = this.expired
+    this.missed = false
     try {
       const socket = await this.api.openEvents(this.seq, {
         open: () => {
@@ -138,19 +147,32 @@ export class Feed {
       return
     }
     if (typeof e.seq !== 'number') return
+    const {turn} = this
     this.queue = this.queue.then(async () => {
+      // 그 사이에 새로 붙었으면 처리한 것 뒤부터 다시 온다
+      if (turn !== this.turn) return
       const last = this.revisions.get(e.entityId)
       if (e.revision === null || last === undefined || e.revision >= last) {
         if (e.revision !== null) this.revisions.set(e.entityId, e.revision)
         await this.listen(e)
       }
+      if (this.missed || turn !== this.turn) return
       // 다 처리한 뒤에 적는다. 도중에 꺼지면 다시 받는다
       this.seq = e.seq
-      await this.db.set(this.at, e.seq)
-    }).catch(error => console.error('이벤트', e.type, error))
+      await this.db.set(this.at, e.seq).catch(error => console.error('알림 번호', error))
+    }).catch(error => {
+      console.error('이벤트', e.type, error)
+      if (turn === this.turn) this.replay()
+    })
+  }
+  private replay(): void {
+    if (this.missed) return
+    this.missed = true
+    this.retry = setTimeout(() => (this.drop(), void this.connect()), REPLAY_MS)
   }
   private drop(): void {
     this.turn++
+    clearTimeout(this.retry)
     clearInterval(this.ping)
     clearTimeout(this.pong)
     this.pong = undefined

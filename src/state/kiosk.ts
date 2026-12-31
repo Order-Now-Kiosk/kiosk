@@ -11,7 +11,7 @@ import {Menu} from './menu'
 import {Payments} from './payment'
 import {Refunds} from './refund'
 import {Staff} from './staff'
-import {ASK_STAFF, atHome, canPhone, cleared, cutWords, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, type Draft, type Level, type Screen, type State, type Toast} from './state'
+import {ASK_STAFF, atHome, canPhone, cleared, cutWords, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, takesCard, type Draft, type Level, type Screen, type State, type Toast} from './state'
 import {Store} from './store'
 import {josa, opensAt, won} from './words'
 
@@ -33,6 +33,8 @@ const ALIVE_MS = 10_000
 const TOAST_MS = 5000
 const FREE = new Set(['staff', 'uncall', 'close', 'low', 'hc', 'cashno'])
 const OK = ['READY', 'BUSY']
+/** 단말기를 거둔 것을 확인하는 동안 카드 화면에 더 두는 시간 */
+const HOLD_MS = 2000
 
 /** 매장 배치를 껐을 때 쓰는 기본 배치. 색과 첫 화면, 안내 문구는 매장 것 그대로다 */
 const plain = (l: Layout): Layout => ({...l, tpl: 'top', blocks: [...l.blocks.filter(b => b.type === 'notice'), {id: 'menu', type: 'menu'}]})
@@ -76,7 +78,7 @@ export class Kiosk {
     this.payments = new Payments(this)
     this.reader = new Reader(this, deps.voice)
     this.start = new StartLevel(deps.advisor)
-    this.feed = new Feed(deps.api, deps.db, e => this.event(e), open => void (open && this.caughtUp()))
+    this.feed = new Feed(deps.api, deps.db, e => this.heard(e), open => void (open && this.caughtUp()))
   }
   get s(): State {
     return this.store.get()
@@ -166,6 +168,7 @@ export class Kiosk {
     this.feed.stop()
     this.clock.stop()
     this.payments.stop()
+    this.refunds.stop()
     this.start.watch(false)
     for (const f of this.stops.splice(0)) f()
   }
@@ -251,27 +254,33 @@ export class Kiosk {
     await this.cart.sweep()
   }
 
-  private async event(e: ServerEvent): Promise<void> {
+  /** 잃으면 안 되는 일부터 적는다. 적지 못하면 던져서 이 알림을 다시 받게 한다 */
+  private async heard(e: ServerEvent): Promise<void> {
+    if (e.type === 'snapshot') for (const r of e.data.snapshot.refunds) await this.refunds.take(r)
+    if (e.type === 'refund.changed' && e.data.status === 'PENDING' && e.data.terminal) await this.refunds.take({...e.data, terminal: e.data.terminal})
+    try {
+      this.event(e)
+    } catch (error) {
+      console.error('이벤트', e.type, error)
+    }
+  }
+  private event(e: ServerEvent): void {
     const mine = 'orderId' in e.data && !!e.data.orderId && e.data.orderId === this.s.order?.orderId
     switch (e.type) {
       case 'snapshot': {
-        const {handoff, helpRequest, refunds, soldOut} = e.data.snapshot
+        const {handoff, helpRequest, soldOut} = e.data.snapshot
         this.set({sold: new Set(soldOut)})
         this.staff.changed(helpRequest)
-        for (const r of refunds) await this.refunds.take(r)
         if (handoff) this.handoffs.pending(handoff)
         return void this.cart.sweep()
       }
       case 'order.accepted':
       case 'order.ready':
-        return void (mine && this.payments.look(e.data.orderId))
       case 'order.cancelled':
+      case 'refund.changed':
         return void (mine && this.payments.look(e.data.orderId))
       case 'payment.changed':
         return this.payments.changed(e.data)
-      case 'refund.changed':
-        if (e.data.status === 'PENDING' && e.data.terminal) await this.refunds.take({...e.data, terminal: e.data.terminal})
-        return void (mine && this.payments.look(e.data.orderId))
       case 'handoff.pending':
         return this.handoffs.pending(e.data)
       case 'handoff.changed':
@@ -299,14 +308,14 @@ export class Kiosk {
         this.told++
         return this.accept(e.data)
       case 'device.command':
-        return void this.command(e.data)
+        return void this.command(e.data).catch(x => console.warn('직원의 부탁', x))
     }
   }
   private async command({commandId, type, orderId}: {commandId: string; type: 'REPRINT' | 'RESTART'; orderId: string | null}): Promise<void> {
     if (this.commands.has(commandId)) return
     this.commands.add(commandId)
     if (type === 'REPRINT') {
-      if (orderId) await this.payments.printer.print(await this.api.order(orderId), true)
+      if (orderId) await this.payments.printer.print(await this.api.order(orderId), commandId)
       return
     }
     // 결제하는 중이면 끝난 뒤에 다시 켠다
@@ -321,11 +330,7 @@ export class Kiosk {
     const {screen, busy} = this.s
     if (lost) {
       this.talk.stop()
-      if ((screen === 'pay' || screen === 'card') && !busy) {
-        void this.payments.close('BACK')
-        this.set({screen: 'pay'})
-      }
-      this.set({offline: true})
+      this.set({offline: true, ...(screen === 'card' && !busy ? {screen: 'pay'} : {})})
       if (!isCut(this.s)) return
       this.set({dialog: null, toast: null})
       return this.say(`지금은 여기서 주문할 수 없어요. ${cutWords(this.s)}`)
@@ -370,7 +375,7 @@ export class Kiosk {
   /** 되는 부품에 맞춰 화면을 바꾼다 */
   parts(): void {
     const h = this.hello, {caps, screen, busy} = this.s, {qrByCamera, cameraUse} = this.deps, hadCard = this.s.hardware.card
-    const card = !!h && OK.includes(h.terminal.status), qr = h?.qr === 'READY' && (!qrByCamera || caps.camera)
+    const card = !!h && OK.includes(h.terminal.status) && this.payments.ledger.safe, qr = h?.qr === 'READY' && (!qrByCamera || caps.camera)
     this.set({
       hardware: {card, printer: h?.printer ?? 'NONE', nfc: h?.nfc === 'READY', qr, voice: h?.voice === 'READY'},
       camera: {level: caps.camera && this.advisable, qr: qr && qrByCamera},
@@ -381,6 +386,7 @@ export class Kiosk {
       this.set({screen: 'pay', dialog: null})
       this.flash({title: '카드를 받는 기계가 쉬고 있어요', text: '다른 방법으로 내 주세요'})
     }
+    if (card && !hadCard) this.payments.freed()
     void this.advise()
   }
   /** 카메라와 추천 모델이 둘 다 되는지. 모델은 카메라를 쓰는 매장에서만 받는다 */
@@ -415,11 +421,12 @@ export class Kiosk {
   private sentParts = ''
   /** 화면이 바뀔 때마다 불빛, 읽는 창, 귀로 찾는 소리를 맞춘다 */
   private follow(): void {
+    this.payments.follow()
     const {s} = this, idle = s.screen === 'idle'
     this.start.watch(idle && s.camera.level && s.cameraOn && !s.read && !s.offline)
     if (s.busy || ['card', 'late', 'void'].includes(s.screen)) this.talk.stop()
     // 이 불이 켜진 동안 꽂은 카드만 이 결제의 것으로 친다. 거절된 뒤에 다른 카드를 먼저 꽂는 손님도 받는다
-    const waits = (s.screen === 'pay' || s.screen === 'card' || (s.screen === 'fail' && !s.take)) && s.hardware.card && !s.offline && s.dialog?.k !== 'cash'
+    const waits = (takesCard(s) || (s.screen === 'fail' && !s.take && !s.offline)) && s.hardware.card
     const led = s.take === 'paper' ? ['PAPER', 'PULSE'] : s.take === 'card' || s.leftCard || (waits && !s.busy) ? ['CARD', 'PULSE'] : s.busy ? ['CARD', 'SOLID'] : idle && canPhone(s) && !s.offline ? [s.hardware.nfc ? 'NFC' : 'QR', 'SOLID'] : ['NONE', 'OFF']
     const sound = !s.read || s.busy ? null : s.take === 'paper' ? 'PAPER' : s.take === 'card' || s.leftCard || s.screen === 'card' ? 'CARD' : null
     const qr = this.hello?.qr === 'READY' ? s.hardware.qr && s.caps.handoff && this.reading && !s.offline : null
@@ -523,9 +530,11 @@ export class Kiosk {
     if (this.s.screen === 'card') this.set({screen: 'pay'})
     this.sorry(e)
   }
-  /** 60초 동안 카드를 넣지 않았다. 앞의 대기를 거두고 결제 방법 화면이 새로 기다린다 */
+  /** 60초 동안 카드를 넣지 않았다. 앞의 대기를 거두고 결제 방법 화면이 새로 기다린다. 거둔 것을 바로 알 수 없어도 손님을 붙들지 않는다 */
   async cardTimeout(): Promise<void> {
-    if (this.s.busy || !(await this.payments.close('TIMEOUT')) || this.s.screen !== 'card') return
+    if (this.s.busy) return
+    const {visit} = this, closed = await Promise.race([this.payments.close('TIMEOUT'), new Promise<true>(r => setTimeout(() => r(true), HOLD_MS))])
+    if (!closed || visit !== this.visit || this.s.screen !== 'card') return
     this.set({screen: 'pay', dialog: null})
     this.clock.restart()
     this.flash({title: '카드를 넣지 않아서 앞 화면으로 왔어요'})
@@ -671,10 +680,7 @@ export class Kiosk {
     tundo: () => void this.cart.undo(),
     tomenu: () => this.go(!slow(this.s) ? firstScreen(this.s) : this.s.cart.lines.length ? 'more' : 'kinds'),
     more: () => this.go('more'),
-    review: () => {
-      this.withdraw()
-      this.go(slow(this.s) ? 'more' : 'review', {dialog: null})
-    },
+    review: () => this.go(slow(this.s) ? 'more' : 'review', {dialog: null}),
     pay: () => void this.pay('pay'),
     card: () => void this.pay('card'),
     tocard: () => {
@@ -687,18 +693,10 @@ export class Kiosk {
         this.set({dialog: {k: 'cash'}})
         this.say(`현금은 직원이 받아요. ${won(this.s.order?.totalWon ?? this.s.cart.totalWon)}을 준비하고 여기서 기다려 주세요.`)
       }
-      if (this.s.screen === 'pay') {
-        // 현금을 고른 뒤에는 카드를 받지 않는다. 그 사이에 카드를 읽었으면 그 결제로 간다
-        void this.payments.close('BACK')
-        return show()
-      }
-      void this.pay('pay').then(ok => ok && (void this.payments.close('BACK'), show()))
+      if (this.s.screen === 'pay') return show()
+      void this.pay('pay').then(ok => ok && show())
     },
-    cashcall: () => void this.payments.cash().then(ok => {
-      if (!ok) return this.s.busy ? undefined : void (this.s.screen === 'pay' && this.payments.open())
-      this.go('cash', {cash: true, help: 'new', dialog: null})
-      this.say(`직원에게 알렸어요. ${won(this.s.order?.totalWon ?? 0)}을 준비하시고 여기서 기다려 주세요.`)
-    }),
+    cashcall: () => void this.payments.cash(),
     cashno: () => {
       if (this.s.screen !== 'cash') return
       void this.payments.dropCash().then(ok => {
@@ -806,12 +804,7 @@ export class Kiosk {
     const {s} = this, l = s.cart.lines.find(x => x.lineId === lineId)
     if (!l || !this.menu.item(l.itemId)) return
     const back = ['pay', 'card'].includes(s.screen) ? 'review' : s.screen
-    this.withdraw()
     this.go('option', {dialog: null, draft: {itemId: l.itemId, options: l.options, quantity: part ? 1 : l.quantity, lineId, part, back}, question: 0, extras: false, look: null})
-  }
-  /** 앞 화면으로 간다. 켜 둔 카드 대기를 거둔다 */
-  private withdraw(): void {
-    if (['pay', 'card', 'fail'].includes(this.s.screen)) void this.payments.close('BACK')
   }
   private async fulfill(fulfillment: 'DINE_IN' | 'TAKEOUT'): Promise<boolean> {
     if (this.s.cart.fulfillment === fulfillment && this.session) return true
@@ -838,7 +831,7 @@ export class Kiosk {
   private callStaff(said: string): void {
     const {s} = this, d = s.dialog, asked = said || (d?.k === 'info' && d.staff ? d.asked : d?.k === 'ask' || d?.k === 'alt' ? s.heard : '')
     const title = s.help === 'new' ? '이미 직원을 불렀어요' : s.help === 'coming' ? '직원이 가고 있어요' : '직원을 불렀어요'
-    const back = d?.k === 'msg' && d.help ? d.back ?? null : d?.k === 'ask' || d?.k === 'alt' ? d : null, already = !!s.help
+    const back = d?.k === 'msg' && d.help ? d.back ?? null : d?.k === 'ask' || d?.k === 'alt' || d?.k === 'cash' ? d : null, already = !!s.help
     this.set({
       help: s.help ?? 'new', toast: null,
       dialog: {k: 'msg', help: s.screen !== 'cash', title, text: `금방 도와드릴게요.${s.cart.itemCount && s.screen !== 'done' ? ' 담은 메뉴는 그대로 있어요.' : ''}`, no: '확인', back},

@@ -191,7 +191,11 @@ export class Kiosk {
         if ((await b.getAttribute('aria-pressed')) !== 'true') await this.tap('opt', `${groupId}:${chosen[groupId]}`)
       }
     }
-    if (item.groupIds.length || level === 4) await this.tap('add')
+    if (item.groupIds.length || level === 4) {
+      await this.tap('add')
+      // 담았다는 답이 와서 화면이 바뀐 뒤에 다음 것을 누른다
+      await this.button('add').waitFor({state: 'detached', timeout: 15_000})
+    }
     return item.priceWon + Object.entries(chosen).reduce((n, [g, o]) => n + catalog.groups.find(x => x.groupId === g)!.options.find(x => x.optionId === o)!.priceDeltaWon, 0)
   }
   private async find(itemId: string): Promise<void> {

@@ -1,0 +1,66 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {fakeClock, openShop, pass, settle, toPay, type Shop} from '../fakes/kiosk'
+
+const HELP = 'POST /v1/help-requests', UNHELP = 'POST /v1/help-requests/:id/cancel'
+beforeEach(fakeClock)
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+const help = (s: Shop, status: string) => s.server.tell('help.changed', {helpId: s.server.helpId, kind: 'HELP', status, customerLeft: false})
+const snapshot = (s: Shop) => s.server.tell('snapshot', {role: 'KIOSK', snapshot: {handoff: null, helpRequest: null, refunds: [], soldOut: []}})
+
+describe('직원 부르기', () => {
+  it.each([['DONE', null], ['COMING', 'coming']])('알림(%s)이 부르기의 답보다 먼저 와도 알림대로다', async (status, shown) => {
+    const s = await openShop()
+    await toPay(s)
+    const answer = s.server.hold(HELP)
+    s.k.act('staff')
+    await settle()
+    help(s, status)
+    await settle()
+    answer()
+    await settle()
+    expect(s.k.s.help).toBe(shown)
+    s.k.act('close')
+    await pass(125_000)
+    // 도움이 끝났으면 멈췄던 시간이 다시 흐른다
+    expect(s.k.s.screen).toBe(shown ? 'pay' : 'idle')
+  })
+  it('끊긴 사이에 끝났으면 다시 붙을 때 받은 지금 상태로 안다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.k.act('staff')
+    await settle()
+    s.k.act('close')
+    snapshot(s)
+    await settle()
+    expect(s.k.s.help).toBeNull()
+    await pass(125_000)
+    expect(s.k.s.screen).toBe('idle')
+  })
+  it('부르는 중에 온 지금 상태는 그 부르기를 지우지 않는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    const answer = s.server.hold(HELP)
+    s.k.act('staff')
+    await settle()
+    snapshot(s)
+    await settle()
+    answer()
+    await settle()
+    expect(s.k.s.help).toBe('new')
+  })
+  it('답이 오기 전에 취소하면 되살아나지 않고, 직원에게도 취소로 간다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    const answer = s.server.hold(HELP)
+    s.k.act('staff')
+    await settle()
+    s.k.act('uncall')
+    answer()
+    await settle()
+    expect(s.k.s.help).toBeNull()
+    expect(s.server.count(UNHELP)).toBe(1)
+  })
+})

@@ -167,6 +167,8 @@ export const slow = (s: State) => s.level === 4
 export const firstScreen = (s: State): Screen => (s.level > 2 ? 'kinds' : 'menu')
 /** 주문하는 손님이 없는 화면 */
 export const atHome = (s: State) => s.screen === 'idle' || s.screen === 'closed'
+/** 카드를 받는 화면. 여기가 아니면 어떤 까닭으로도 카드 결제를 열지 않는다 */
+export const takesCard = (s: State) => (s.screen === 'pay' || s.screen === 'card') && s.dialog?.k !== 'cash' && !s.offline
 /** 여기서 주문할 수 없다고 하는 화면인지. 서버와 끊겨도 이미 결제한 화면은 가리지 않는다 */
 export const isCut = (s: State) => (s.offline || s.blocked || s.screen === 'closed') && !s.busy && !['done', 'late', 'void'].includes(s.screen)
 /** 낼 돈. 주문을 만든 뒤에는 주문에 굳힌 금액이다 */

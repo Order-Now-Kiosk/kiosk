@@ -1,9 +1,8 @@
 import {vi} from 'vitest'
 import {Api} from '../../src/api'
-import type {Db} from '../../src/api/db'
 import type {LevelAdvisor} from '../../src/bridge/types'
 import {Kiosk} from '../../src/state/kiosk'
-import {FakeBridge, memoryDb} from './devices'
+import {FakeBridge, memoryDb, type MemoryDb} from './devices'
 import {FakeServer} from './server'
 
 /** 서명처럼 시계와 상관없는 일이 끝나게 둔다 */
@@ -21,7 +20,7 @@ export interface Shop {
   k: Kiosk
   server: FakeServer
   bridge: FakeBridge
-  db: Db
+  db: MemoryDb
   said: string[]
   cameraUse: {allow: ReturnType<typeof vi.fn>}
 }

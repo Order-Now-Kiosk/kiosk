@@ -1,4 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {FakeBridge} from '../fakes/devices'
+import {NoAnswer} from '../../src/api/transport'
+import {BridgeError} from '../../src/bridge/types'
 import {fakeClock, openShop, pass, settle, toPay, type Shop} from '../fakes/kiosk'
 
 const START = 'POST /v1/orders/:id/payments', RESULT = 'POST /v1/orders/:id/payments/:id/result', CANCEL = 'POST /v1/orders/:id/payments/:id/cancel', HELP = 'POST /v1/help-requests'
@@ -66,20 +69,126 @@ describe('단말기를 거뒀는지 모를 때', () => {
 })
 
 describe('단말기가 없는 기기', () => {
-  it('앞의 대기가 남아 있어도 물을 곳이 없으니 막지 않고 현금을 받는다', async () => {
+  const NONE = {terminal: {status: 'NONE', terminalId: null, supportsInquiry: false} as never}
+  it('처음부터 없으면 물을 것도 없으니 바로 현금을 받는다', async () => {
+    const bridge = new FakeBridge()
+    bridge.change(NONE)
+    const s = await openShop({bridge})
+    await toPay(s)
+    expect(s.k.s.hardware.card).toBe(false)
+    s.k.act('cash')
+    s.k.act('cashcall')
+    await settle()
+    expect(s.k.s.screen).toBe('cash')
+    expect(s.bridge.count('terminal.cancel')).toBe(0)
+  })
+  it('금액을 보낸 뒤에 없어졌으면 거둔 것으로 치지 않는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.lose('terminal.cancel')
+    s.k.act('cash')
+    s.k.act('cashcall')
+    await pass(3000)
+    s.bridge.change(NONE)
+    await pass(5000)
+    expect([methods(s), s.server.count(CANCEL)]).toEqual([['TERMINAL_CARD'], 0])
+    expect(s.k.s.dialog).toMatchObject({title: expect.stringContaining('확인하고 있어요')})
+  })
+  it('다시 켠 뒤에도 같다. 단말기가 새 카드를 읽을 일이 없을 때까지만 막는다', async () => {
     const a = await openShop()
     await toPay(a)
     a.k.stop()
     a.bridge.lose('terminal.cancel')
-    a.bridge.change({terminal: {status: 'NONE', terminalId: null, supportsInquiry: false} as never})
+    a.bridge.change(NONE)
     const b = await openShop(a)
-    expect(b.k.payments.ledger.open).toEqual([])
+    await pass(100_000)
+    expect(methods(b)).toEqual(['TERMINAL_CARD'])
+    await pass(60_000)
+    expect(b.k.s.screen).toBe('idle')
+    expect(helps(b)).toEqual(['HELP'])
     await toPay(b)
-    expect(b.k.s.hardware.card).toBe(false)
     b.k.act('cash')
     b.k.act('cashcall')
-    await settle()
+    await pass(3000)
     expect(b.k.s.screen).toBe('cash')
+  })
+})
+
+describe('거뒀다는 답이 끝내 오지 않을 때', () => {
+  it('거두기와 함께 결과도 묻는다. 승인이 있으면 번호를 준다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.lose('terminal.cancel')
+    inquiry(s, s.bridge.outcome('APPROVED'))
+    s.k.act('review')
+    await pass(3000)
+    expect(s.k.s.screen).toBe('done')
+    expect(results(s)).toEqual(['CARD_READ', 'APPROVED'])
+  })
+  it('읽었는데 결과가 없다고 하면 확인하는 화면으로 간다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.on['terminal.cancel'] = () => ({cancelled: false, alreadyRead: false})
+    inquiry(s, s.bridge.outcome('NO_RESULT'))
+    s.k.act('cash')
+    s.k.act('cashcall')
+    await pass(3000)
+    expect(checking(s)).toEqual(['late', true])
+    expect(results(s)).toEqual(['CARD_READ', 'NO_RESULT'])
+    expect(methods(s)).toEqual(['TERMINAL_CARD'])
+  })
+  it('손님을 붙들지 않는다. 평소의 시간이 지나면 첫 화면으로 가고, 직원에게 알리고, 뒤에서 이어 묻는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.lose('terminal.cancel')
+    s.k.act('card')
+    await pass(63_000)
+    expect(s.k.s.screen).toBe('pay')
+    await pass(122_000)
+    expect(s.k.s.screen).toBe('idle')
+    await pass(5000)
+    expect(helps(s)).toEqual(['HELP'])
+    inquiry(s, s.bridge.outcome('APPROVED'))
+    await pass(35_000)
+    expect(results(s)).toEqual(['CARD_READ', 'APPROVED'])
+    expect(s.k.s.screen).toBe('idle')
+  })
+})
+
+describe('결제 화면을 벗어난 뒤', () => {
+  it('값이 바뀌어 주문 확인으로 돌아갔으면, 카드를 꽂아도 결제하지 않는다', async () => {
+    const s = await openShop()
+    s.server.fail(START, 'QUOTE_CHANGED')
+    await toPay(s)
+    await pass(500)
+    expect(s.k.s.screen).toBe('review')
+    s.bridge.insert()
+    s.bridge.takeCard()
+    s.bridge.insert()
+    await pass(3000)
+    expect([s.k.s.screen, s.server.count(START), s.bridge.count('terminal.request')]).toEqual(['review', 1, 0])
+  })
+  it('어떤 길로 벗어나도 대기를 거둔다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.k.act('tomenu')
+    await settle()
+    expect(s.server.count(CANCEL)).toBe(1)
+    s.bridge.insert()
+    await pass(3000)
+    expect([s.k.s.screen, s.bridge.count('terminal.request')]).toEqual(['menu', 1])
+  })
+  it('앞 손님의 주문이 늦게 거절돼도 다음 손님의 화면은 그대로다', async () => {
+    const s = await openShop()
+    let answer = () => {}
+    s.server.next.set(START, () => new Promise(r => (answer = () => r({status: 409, body: {code: 'QUOTE_CHANGED', message: '', requestId: 'r'}}))))
+    await toPay(s)
+    s.k.reset('HOME')
+    s.k.act('start', 'TAKEOUT')
+    await settle()
+    answer()
+    await settle()
+    expect([s.k.s.screen, s.k.s.toast]).toEqual(['menu', null])
   })
 })
 
@@ -91,7 +200,7 @@ describe('결제 요청의 답이 끊길 때', () => {
     await toPay(s)
     s.bridge.read()
     await settle()
-    fail(new (await import('../../src/bridge/types')).BridgeError('DISCONNECTED'))
+    fail(new BridgeError('DISCONNECTED'))
     await pass(1000)
     expect(s.server.count(CANCEL)).toBe(0)
     expect([s.k.s.screen, s.k.s.busy]).toEqual(['card', true])
@@ -248,6 +357,39 @@ describe('단말기가 낸 결과와 서버의 답이 다를 때', () => {
   })
 })
 
+describe('승인됐는데 서버의 답이 늦을 때', () => {
+  it('답이 오기 전에는 결제됐다고 하지 않고 확인하는 중이라고 한다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.read()
+    await settle()
+    const answer = s.server.hold(RESULT)
+    s.server.acceptMs = null
+    s.bridge.finish('APPROVED')
+    await pass(3500)
+    expect(checking(s)).toEqual(['late', true])
+    expect(s.said.join()).not.toContain('결제는 됐어요')
+    answer()
+    await settle()
+    expect(checking(s)).toEqual(['late', false])
+  })
+  it('서버에 닿지 않는 것을 안 뒤에는 결제는 됐다고 말한다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.bridge.read()
+    await settle()
+    let fail = () => {}
+    s.server.next.set(RESULT, () => new Promise((_, no) => (fail = () => no(new NoAnswer('시험')))))
+    s.bridge.finish('APPROVED')
+    await pass(3000)
+    expect(checking(s)).toEqual(['late', true])
+    s.server.down = true
+    fail()
+    await settle()
+    expect(checking(s)).toEqual(['late', false])
+  })
+})
+
 describe('서버가 결과를 받아 주지 않을 때', () => {
   it('지우지 않고 물려 두고, 직원에게 알리고, 나중에 다시 보낸다', async () => {
     const s = await openShop()
@@ -354,6 +496,9 @@ describe('카드번호', () => {
     ['1234567890123456', '1234-56**-****-3456'],
     ['1234-5678-9012-3456', '1234-56**-****-3456'],
     ['1234-56**-****-7890', '1234-56**-****-7890'],
+    ['1234.5678.9012.3456', '1234-56**-****-3456'],
+    ['1234.56**.****.7890', '1234-56**-****-7890'],
+    ['１２３４５６７８９０１２３４５６', '1234-56**-****-3456'],
     ['12345678****7890', '1234-56**-****-7890'],
     ['', null], [null, null],
   ])('가리지 않은 것은 가려서 적고 보낸다: %s', async (maskedPan, sent) => {
@@ -396,6 +541,84 @@ describe('다시 켜졌을 때', () => {
     await pass(35_000)
     expect(results(b).at(-1)).toBe('APPROVED')
     expect(b.k.s.screen).toBe('idle')
+  })
+})
+
+describe('다시 켜졌는데 단말기가 바로 답하지 않을 때', () => {
+  const restart = async () => {
+    const a = await openShop()
+    await toPay(a)
+    a.k.stop()
+    let lost = 2
+    const late = (answer: object) => () => {
+      if (lost-- > 0) throw new BridgeError('DISCONNECTED')
+      return answer
+    }
+    return {a, late}
+  }
+  it('한 번 못 물었다고 손님이 떠난 것으로 치지 않는다. 승인을 찾으면 번호표를 뽑는다', async () => {
+    const {a, late} = await restart()
+    a.bridge.on['terminal.cancel'] = late({cancelled: false, alreadyRead: true})
+    a.bridge.on['terminal.last'] = late({found: true, finished: a.bridge.outcome('APPROVED'), confirmedNone: false})
+    const b = await openShop(a)
+    await pass(7000)
+    expect(b.k.s.screen).toBe('done')
+    expect(b.bridge.count('printer.ticket')).toBe(1)
+  })
+  it('읽지 않은 것을 알게 되면 돈은 나가지 않았다고 말하고 첫 화면으로 간다', async () => {
+    const {a, late} = await restart()
+    a.bridge.on['terminal.cancel'] = a.bridge.on['terminal.last'] = late({cancelled: true, alreadyRead: false})
+    const b = await openShop(a)
+    await pass(5000)
+    expect(b.k.s.screen).toBe('idle')
+    expect(b.k.s.dialog).toMatchObject({title: '결제가 안 됐어요'})
+    await toPay(b)
+    expect(b.bridge.count('terminal.request')).toBe(2)
+  })
+  it('기다리다 시간이 지난 것이었어도 같다', async () => {
+    const {a, late} = await restart()
+    a.bridge.lose('terminal.cancel')
+    a.bridge.on['terminal.last'] = late({found: true, finished: a.bridge.outcome('TIMEOUT'), confirmedNone: false})
+    const b = await openShop(a)
+    await pass(7000)
+    expect([b.k.s.screen, b.k.s.dialog]).toEqual(['idle', expect.objectContaining({title: '결제가 안 됐어요'})])
+    expect(results(b)).toEqual(['TIMEOUT'])
+  })
+  it('주문을 서버에 못 물었으면 켜기를 다시 한다. 그 손님의 번호를 잃지 않는다', async () => {
+    const a = await openShop()
+    await toPay(a)
+    a.bridge.read()
+    a.bridge.finish('APPROVED')
+    await pass(1000)
+    a.k.stop()
+    let tries = 0
+    const lose = () => void a.server.next.set('GET /v1/orders/:id', () => {
+      if (++tries < 3) lose()
+      throw new NoAnswer('시험')
+    })
+    lose()
+    const begun = a.k.begin().catch(e => e)
+    await pass(6000)
+    expect(await begun).toBeInstanceOf(NoAnswer)
+    const again = a.k.begin()
+    await pass(1000)
+    await again
+    expect(a.k.s).toMatchObject({screen: 'done', order: {ticket: {number: 101}}})
+  })
+  it('접수가 5분 넘게 늦으면 다시 켠 뒤에도 직원을 부른다', async () => {
+    const a = await openShop()
+    a.server.acceptMs = null
+    await toPay(a)
+    a.bridge.read()
+    a.bridge.finish('APPROVED')
+    await pass(3000)
+    a.k.stop()
+    const b = await openShop(a)
+    await pass(1000)
+    expect(checking(b)).toEqual(['late', false])
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    await settle()
+    expect([b.k.s.waitedLong, helps(b)]).toEqual([true, ['HELP']])
   })
 })
 
@@ -473,5 +696,87 @@ describe('현금', () => {
     await pass(1000)
     expect(s.bridge.count('terminal.request')).toBe(1)
     expect(s.k.s.dialog).toEqual({k: 'cash'})
+  })
+  it('거두기를 기다리며 여러 번 눌러도 한 번이고, 현금 창 뒤에서 카드를 받지 않는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    let answer = (_: unknown) => {}
+    s.bridge.on['terminal.cancel'] = () => new Promise(r => (answer = r))
+    s.k.act('cash')
+    await pass(500)
+    s.k.act('cashcall')
+    await pass(1000)
+    s.k.act('cashcall')
+    await pass(500)
+    answer({cancelled: true, alreadyRead: false})
+    await pass(500)
+    expect(methods(s)).toEqual(['TERMINAL_CARD', 'CASH'])
+    expect(s.k.s.screen).toBe('cash')
+    expect(s.bridge.count('terminal.request')).toBe(1)
+  })
+  it('직원을 못 불렀으면 창에 그대로 있고, 창을 닫아야 카드를 받는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.k.act('cash')
+    await settle()
+    s.server.fail(START, 'INVALID_REQUEST')
+    s.k.act('cashcall')
+    await settle()
+    expect([s.k.s.dialog, s.bridge.count('terminal.request')]).toEqual([{k: 'cash'}, 1])
+    s.k.act('close')
+    await settle()
+    expect(s.bridge.count('terminal.request')).toBe(2)
+  })
+  it('기다리다 창을 닫고 떠났으면, 늦게 온 답이 다음 손님을 현금 화면에 가두지 않는다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.k.act('cash')
+    await settle()
+    const answer = s.server.hold(START)
+    s.k.act('cashcall')
+    await settle()
+    s.k.reset('HOME')
+    s.k.act('start', 'TAKEOUT')
+    await settle()
+    answer()
+    await pass(1000)
+    expect([s.k.s.screen, s.k.s.help]).toEqual(['menu', null])
+    expect([...s.server.attempts.values()].map(a => a.status)).toEqual(['CANCELLED', 'CANCELLED'])
+  })
+  it('접수가 현금 요청의 답보다 먼저 와도 번호 화면 그대로다', async () => {
+    const s = await openShop()
+    await toPay(s)
+    s.k.act('cash')
+    await settle()
+    const answer = s.server.hold(START)
+    s.k.act('cashcall')
+    await settle()
+    const a = [...s.server.attempts.values()].at(-1)!
+    a.status = 'SUCCEEDED'
+    s.server.paid(a.orderId)
+    await pass(500)
+    expect(s.k.s.screen).toBe('done')
+    answer()
+    await pass(500)
+    expect(s.k.s.screen).toBe('done')
+  })
+  it('현금을 받고 접수 전에 취소해도 화면이 멈추지 않는다', async () => {
+    const s = await openShop()
+    s.server.acceptMs = null
+    await toPay(s)
+    s.k.act('cash')
+    s.k.act('cashcall')
+    await settle()
+    const a = [...s.server.attempts.values()].at(-1)!, o = s.server.orders.get(a.orderId)!
+    a.status = 'SUCCEEDED'
+    s.server.paid(a.orderId)
+    s.server.tell('payment.changed', a)
+    await pass(3000)
+    Object.assign(o, {status: 'CANCELLED', revision: o.revision + 1})
+    s.server.tell('order.cancelled', {orderId: a.orderId, number: null, reason: 'STAFF'})
+    await pass(1000)
+    expect([s.k.s.screen, s.k.s.help, s.k.clock.get().left]).toEqual(['void', null, 44])
+    await pass(46_000)
+    expect(s.k.s.screen).toBe('idle')
   })
 })
