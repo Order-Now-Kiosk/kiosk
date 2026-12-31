@@ -8,7 +8,9 @@
 | 화면 안의 모의 기기 | `url`이 없고 `mock`이 true | 모의 | 있으면 **진짜 카메라** | 안드로이드 앱이면 **진짜 NFC** | 되면 **진짜 마이크**, 아니면 적어 넣기 | 있음 |
 | 카메라와 NFC 만 | `url`이 없고 `mock`이 false | **없음**(`NONE`) | 위와 같다 | 위와 같다 | 없음(`NONE`) | 없음 |
 
-모의 단말기는 돈을 받지 않고 승인을 낸다. 그 승인이 진짜 서버로 가면 안 되므로 `mock`은 더미 서버에 붙었거나 직접 켰을 때만 true 다. false 이면 카드와 종이의 명령에 `NOT_READY`, 말의 명령에 `VOICE_NOT_READY`로 답한다.
+모의 단말기는 돈을 받지 않고 승인을 낸다. 그 승인이 진짜 서버로 가면 안 되므로 `mock`은 더미 서버에 붙었거나 직접 켰을 때(`VITE_DEVICE=mock`)만 true 다. false 이면 카드와 종이의 명령에 `NOT_READY`, 말의 명령에 `VOICE_NOT_READY`로 답한다.
+
+밖의 기기 프로그램도 같다. `url`로 붙은 상대가 `hello`에서 `mock: true`라고 하는데 `mock`이 false 면, 단말기·종이·말을 `NONE`으로 보고 그 명령을 보내지 않는다. 이어지기 전에 쌓인 환불도 넘기지 않는다. 막는 자리는 `src/bridge/client.ts`이고, 켤지는 `src/bridge/index.ts`가 정한다.
 
 ```text
 src/bridge/client.ts   메시지 짝짓기, 다시 붙기, 같은 id 로 다시 보내기. 둘이 함께 쓴다
@@ -127,7 +129,7 @@ QR코드는 함께 실은 `zxing-wasm`으로 0.12초마다 읽는다. 브라우�
 npm run bridge:mock -- --scene DECLINE     # 띄울 때 나오는 줄을 그대로 다른 창에서 실행한다. ? 를 누르면 키가 나온다
 ```
 
-`--auto`는 카드를 저절로 넣고 뺀다. `--port`, `--secret`도 있다.
+더미가 아닌 서버에 붙을 때는 `VITE_DEVICE=mock`도 넣어야 카드를 받는다. `--auto`는 카드를 저절로 넣고 뺀다. `--port`, `--secret`도 있다.
 
 ## 안드로이드 앱
 

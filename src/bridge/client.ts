@@ -1,5 +1,6 @@
 import {version} from '../../package.json'
 import {ulid} from './ulid'
+import {pretended, withoutPretended} from './program'
 import type {Envelope, Program} from './program'
 import {BridgeError} from './types'
 import type {Bridge, BridgeEvent, CommandType, Hello, Payload, Result} from './types'
@@ -25,10 +26,14 @@ export class BridgeClient implements Bridge {
   private readonly hellos = new Set<(hello: Hello | null) => void>()
   private readonly open: OpenLine
   private readonly secret: string
+  private readonly mock: boolean
+  /** 모의를 켜지 않았는데 상대가 모의라고 했다. 흉내 내는 부품은 없는 것으로 본다 */
+  private distrust = false
 
-  constructor(open: OpenLine, secret: string | null) {
+  constructor(open: OpenLine, secret: string | null, mock = true) {
     this.open = open
     this.secret = secret ?? ''
+    this.mock = mock
   }
 
   start() {
@@ -47,10 +52,16 @@ export class BridgeClient implements Bridge {
     for (const [id, w] of this.waiting) this.fail(id, w)
   }
 
-  private fail(id: string, w: Waiting) {
+  private fail(id: string, w: Waiting, error = new BridgeError('DISCONNECTED', w.envelope.type)) {
     this.waiting.delete(id)
     clearTimeout(w.timer)
-    w.reject(new BridgeError('DISCONNECTED', w.envelope.type))
+    w.reject(error)
+  }
+
+  private post(w: Waiting) {
+    const refused = this.distrust && pretended(w.envelope.type)
+    if (refused) this.fail(w.envelope.id, w, new BridgeError(refused, 'mock'))
+    else this.line?.send(JSON.stringify(w.envelope))
   }
 
   send<T extends CommandType>(type: T, payload: Payload<T>): Promise<Result<T>> {
@@ -59,7 +70,7 @@ export class BridgeClient implements Bridge {
       const timer = setTimeout(() => this.fail(envelope.id, w), LONG_REPLY_MS[type] ?? REPLY_MS)
       const w: Waiting = {envelope, resolve: resolve as (value: unknown) => void, reject, timer}
       this.waiting.set(envelope.id, w)
-      if (this.hello || type === 'hello') this.line?.send(JSON.stringify(envelope))
+      if (this.hello || type === 'hello') this.post(w)
     })
   }
 
@@ -99,8 +110,9 @@ export class BridgeClient implements Bridge {
     const hello = await this.send('hello', {secret: this.secret, appVersion: version}).catch(() => null)
     if (this.line !== line) return
     if (!hello) return line?.close()
-    this.setHello(hello)
-    if (first) for (const w of this.waiting.values()) line?.send(JSON.stringify(w.envelope))
+    this.distrust = hello.mock && !this.mock
+    this.setHello(this.distrust ? withoutPretended(hello) : hello)
+    if (first) for (const w of this.waiting.values()) this.post(w)
   }
 
   private setHello(hello: Hello | null) {
@@ -136,6 +148,7 @@ export class BridgeClient implements Bridge {
 
   /** 부품이 바뀐 일이면 hello 값도 맞춘 뒤에 알린다. */
   private arrived(event: BridgeEvent) {
+    if (this.distrust && pretended(event.type)) return
     const now = this.hello
     if (now) {
       if (event.type === 'headset.changed') this.setHello({...now, headset: event.payload.connected})

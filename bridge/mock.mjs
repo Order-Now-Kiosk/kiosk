@@ -49,6 +49,7 @@ const server = new WebSocketServer({
 server.on('listening', () => console.log(`모의 기기 프로그램 · ${values.scene}
 화면을 이렇게 띄우세요:
   VITE_BRIDGE_URL=ws://127.0.0.1:${values.port} VITE_BRIDGE_SECRET=${values.secret} npm run dev
+더미가 아닌 서버에 붙을 때는 VITE_DEVICE=mock 도 넣어야 카드를 받습니다.
 키: ? 를 누르면 나옵니다.`))
 server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? `${values.port} 포트를 이미 쓰고 있습니다.` : error.message)
