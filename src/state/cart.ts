@@ -45,12 +45,12 @@ export class CartDesk {
         if (visit === k.visit) await this.failed(e)
         return null
       }
-    }).finally(() => this.waiting--)
+    }).catch(e => (console.error('담은 메뉴', e), null)).finally(() => this.waiting--)
   }
   /** 앞의 것이 끝난 뒤에 하고, 하는 동안 담은 메뉴를 바꾸지 못하게 한다 */
   alone<T>(job: () => Promise<T>): Promise<T> {
     const next = this.line.then(job)
-    this.line = next.catch(e => console.error('담은 메뉴', e))
+    this.line = next.catch(() => {})
     return next
   }
   private async failed(e: unknown): Promise<void> {
