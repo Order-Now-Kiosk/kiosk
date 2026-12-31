@@ -26,6 +26,7 @@ describe('번호표', () => {
     expect(ids).toHaveLength(2)
     expect(ids[0]).toBeTruthy()
     expect(new Set(ids).size).toBe(1)
+    expect(b.bridge.sent.find(c => c.type === 'printer.receipt')!.id).toBe(`${ids[0]}_receipt`)
     b.k.stop()
     const c = await openShop(b)
     await pass(2000)

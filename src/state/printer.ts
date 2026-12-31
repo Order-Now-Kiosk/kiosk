@@ -25,7 +25,7 @@ export class Printer {
       return false
     }
     // 영수증이 늦거나 안 나와도 번호표는 이미 나왔다
-    void api.receipt(order.orderId).then(r => bridge.send('printer.receipt', r)).catch(e => console.warn('영수증', e))
+    void api.receipt(order.orderId).then(r => bridge.send('printer.receipt', r, `${id}_receipt`)).catch(e => console.warn('영수증', e))
     return true
   }
 }
