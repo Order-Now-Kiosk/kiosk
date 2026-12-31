@@ -1,3 +1,4 @@
+import {native} from '../bridge/native'
 import {speaker} from './speaker'
 
 interface Recognition extends EventTarget {
@@ -16,7 +17,8 @@ interface ResultEvent extends Event {resultIndex: number; results: ArrayLike<Arr
 
 /** 브라우저의 받아쓰기는 보통 소리를 바깥 서버로 보낸다. 이 기기 안에서 끝나는 것만 쓴다. */
 const WANT = {langs: ['ko-KR'], processLocally: true}
-const Class = (globalThis as {SpeechRecognition?: RecognitionClass}).SpeechRecognition
+// 안드로이드 웹뷰에는 이름만 있고, 부르면 화면 프로세스가 죽는다.
+const Class = native ? undefined : (globalThis as {SpeechRecognition?: RecognitionClass}).SpeechRecognition
 const state = async () => (await Class?.available?.(WANT).catch(() => null)) ?? 'unavailable'
 
 /** 우리말 받아쓰기 묶음이 없으면 받아 둔다. 다 받기 전에는 듣지 않는다. */
