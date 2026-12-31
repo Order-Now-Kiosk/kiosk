@@ -1,5 +1,6 @@
 import {camera} from '../devices/camera'
 import {qrReader} from '../devices/qr'
+import {openInside} from './client'
 import type {OpenLine} from './client'
 import {fromNative, native, tellNative} from './native'
 import {Program} from './program'
@@ -48,17 +49,5 @@ export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; progra
   camera.watch(({part, detail}) => program.found('QR', part, detail))
   const parts = Promise.all([camera.ready(), nfc])
 
-  const open: OpenLine = events => {
-    let ended = false
-    const end = () => {
-      if (ended) return
-      ended = true
-      link.closed()
-      setTimeout(events.closed, 0)
-    }
-    const link = program.connect(text => setTimeout(() => ended || events.message(text), 0), end)
-    void parts.then(() => ended || events.opened())
-    return {send: text => link.receive(text), close: end}
-  }
-  return {open, program}
+  return {open: openInside(program, parts), program}
 }

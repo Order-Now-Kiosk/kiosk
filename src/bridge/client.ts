@@ -1,6 +1,6 @@
 import {version} from '../../package.json'
 import {ulid} from './ulid'
-import type {Envelope} from './program'
+import type {Envelope, Program} from './program'
 import {BridgeError} from './types'
 import type {Bridge, BridgeEvent, CommandType, Hello, Payload, Result} from './types'
 
@@ -146,4 +146,18 @@ export class BridgeClient implements Bridge {
     }
     this.events.forEach(fn => fn(event))
   }
+}
+
+/** 같은 화면 안의 모의 기기에 붙는다. 주고받는 글과 차례는 소켓으로 붙을 때와 같다. */
+export const openInside = (program: Program, ready: Promise<unknown> = Promise.resolve()): OpenLine => events => {
+  let ended = false
+  const end = () => {
+    if (ended) return
+    ended = true
+    link.closed()
+    setTimeout(events.closed, 0)
+  }
+  const link = program.connect(text => setTimeout(() => ended || events.message(text), 0), end)
+  void ready.then(() => ended || events.opened())
+  return {send: text => link.receive(text), close: end}
 }

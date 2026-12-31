@@ -1,0 +1,349 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import contract from '../../contracts/device-bridge.json'
+import coffee from '../../contracts/seed/coffee.json'
+import {BridgeClient, openInside} from '../../src/bridge/client'
+import type {BridgeEvents, MockScene} from '../../src/bridge/messages'
+import {mismatch, Program, SCENES} from '../../src/bridge/program'
+import type {Saved} from '../../src/bridge/program'
+import type {BridgeEvent, Hello} from '../../src/bridge/types'
+
+const bridges: Array<{client: BridgeClient; program: Program}> = []
+
+function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: null}) {
+  const program = new Program({memory: {load: () => structuredClone(saved.now), save: s => void (saved.now = structuredClone(s))}})
+  const client = new BridgeClient(openInside(program), null)
+  const events: BridgeEvent[] = []
+  const hellos: Array<Hello | null> = []
+  client.onEvent(e => events.push(e))
+  client.onHello(h => hellos.push(h))
+  program.setScene(scene)
+  client.start()
+  bridges.push({client, program})
+  const of = <K extends keyof BridgeEvents>(type: K) => events.filter(e => e.type === type).map(e => e.payload as BridgeEvents[K])
+  return {program, client, events, hellos, of, saved, hello: () => hellos.at(-1)}
+}
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+const pay = (attemptId = 'att_1', timeoutSec = 120) => ({attemptId, orderId: 'ord_1', amountWon: 4000, timeoutSec})
+const ticket = contract.commands.find(c => c.type === 'printer.ticket')!.example as Parameters<BridgeClient['send']>[1] as never
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => {
+  for (const {client, program} of bridges.splice(0)) {
+    client.stop()
+    program.close()
+  }
+  vi.useRealTimers()
+})
+
+describe('계약의 예시', () => {
+  it('명령마다 예시를 보내면 계약대로 답한다', async () => {
+    const {client, program} = setup()
+    await wait(10)
+    for (const command of contract.commands) {
+      if (command.type === 'hello') continue
+      program.found('NFC', 'READY')
+      const reply = client.send(command.type as 'app.alive', command.example as never)
+      await wait(5)
+      expect(mismatch(command.result.schema as never, await reply), command.type).toBeNull()
+      if (command.type === 'terminal.request') void client.send('terminal.cancel', {attemptId: (command.example as {attemptId: string}).attemptId})
+      await wait(5)
+    }
+  })
+
+  it('모양이 다르면 BAD_MESSAGE, 모르는 명령이면 UNSUPPORTED', async () => {
+    const {client} = setup()
+    await wait(10)
+    const wrong = client.send('led.set', {target: 'CARD', mode: 'BLINK'} as never).catch(e => e)
+    const unknown = client.send('door.open' as never, {} as never).catch(e => e)
+    await wait(5)
+    expect((await wrong).code).toBe('BAD_MESSAGE')
+    expect((await wrong).detail).toBe('payload.mode')
+    expect((await unknown).code).toBe('UNSUPPORTED')
+  })
+
+  it('장면 이름이 계약과 같다', () => expect(SCENES).toEqual(contract.mock.scenes))
+})
+
+describe('결제 장면', () => {
+  async function run(scene: MockScene) {
+    const it = setup(scene)
+    await wait(10)
+    void it.client.send('terminal.request', pay())
+    await wait(10)
+    it.program.insertCard()
+    await wait(1700)
+    return it
+  }
+
+  it('APPROVE: 카드를 읽고 승인한다. 빼면 REMOVED', async () => {
+    const {of, program, hello} = await run('APPROVE')
+    expect(of('terminal.finished')).toMatchObject([{result: 'APPROVED', amountWon: 4000, maskedPan: '1234-56**-****-7890'}])
+    expect(hello()).toMatchObject({cardInserted: true})
+    program.removeCard()
+    await wait(5)
+    expect(of('terminal.card').map(c => c.state)).toEqual(['INSERTED', 'REMOVED'])
+    expect(hello()).toMatchObject({cardInserted: false})
+  })
+
+  it('DECLINE: 거절되고, 새 시도는 카드를 다시 꽂아야 읽는다', async () => {
+    const {of, program, client} = await run('DECLINE')
+    expect(of('terminal.finished')[0]).toMatchObject({result: 'DECLINED', approvalNo: null, declineCode: 'DECLINED_BY_ISSUER'})
+    program.setScene('APPROVE')
+    void client.send('terminal.request', pay('att_2'))
+    await wait(3000)
+    expect(of('terminal.finished')).toHaveLength(1)
+    program.removeCard()
+    program.insertCard()
+    await wait(1700)
+    expect(of('terminal.finished')[1]).toMatchObject({attemptId: 'att_2', result: 'APPROVED'})
+  })
+
+  it('NO_RESULT_THEN_APPROVED: 답은 없지만 조회하면 승인이다', async () => {
+    const {of, client} = await run('NO_RESULT_THEN_APPROVED')
+    expect(of('terminal.finished')).toMatchObject([{result: 'NO_RESULT', terminalTxId: null}])
+    const last = client.send('terminal.last', {attemptId: 'att_1'})
+    await wait(5)
+    expect(await last).toMatchObject({found: true, confirmedNone: false, finished: {result: 'APPROVED'}})
+  })
+
+  it('NO_RESULT_THEN_NOT_FOUND: 조회하면 거래가 없다고 확정한다', async () => {
+    const {client} = await run('NO_RESULT_THEN_NOT_FOUND')
+    const [last, other] = [client.send('terminal.last', {attemptId: 'att_1'}), client.send('terminal.last', {attemptId: 'att_모름'})]
+    await wait(5)
+    expect(await last).toEqual({found: false, finished: null, confirmedNone: true})
+    expect(await other).toEqual({found: false, finished: null, confirmedNone: false})
+  })
+
+  it('CARD_LEFT_IN: 저절로 움직여도 카드는 그대로 꽂혀 있다', async () => {
+    for (const [scene, left] of [['APPROVE', false], ['CARD_LEFT_IN', true]] as const) {
+      const {client, program, hello} = setup(scene)
+      program.setAuto(true)
+      await wait(10)
+      void client.send('terminal.request', pay())
+      await wait(20_000)
+      expect(hello()?.cardInserted).toBe(left)
+    }
+  })
+
+  it('DISCONNECT_AFTER_APPROVE: 승인을 알리기 전에 끊기고, 다시 붙어 물으면 승인이다', async () => {
+    const {of, client, hellos} = await run('DISCONNECT_AFTER_APPROVE')
+    expect(of('terminal.finished')).toHaveLength(0)
+    expect(hellos.at(-1)).toBeNull()
+    await wait(1100)
+    expect(hellos.at(-1)).toMatchObject({terminal: {status: 'READY'}})
+    const last = client.send('terminal.last', {attemptId: 'att_1'})
+    await wait(5)
+    expect(await last).toMatchObject({found: true, finished: {result: 'APPROVED'}})
+  })
+
+  it('같은 시도를 두 번 보내도 승인은 한 번이고 같은 결과가 다시 온다', async () => {
+    const {of, client} = await run('APPROVE')
+    void client.send('terminal.request', pay())
+    await wait(5000)
+    const [first, second] = of('terminal.finished')
+    expect(second).toEqual(first)
+    expect(of('terminal.card')).toHaveLength(1)
+  })
+
+  it('다른 손님이 결제하는 중이면 BUSY', async () => {
+    const {client} = setup()
+    await wait(10)
+    void client.send('terminal.request', pay())
+    const [request, last] = [client.send('terminal.request', pay('att_2')).catch(e => e.code), client.send('terminal.last', {attemptId: 'att_0'}).catch(e => e.code)]
+    await wait(5)
+    expect(await request).toBe('BUSY')
+    expect(await last).toBe('BUSY')
+  })
+
+  it('읽기 전이면 거두고, 읽은 뒤면 거두지 못한다', async () => {
+    const {client, program, of} = setup()
+    await wait(10)
+    void client.send('terminal.request', pay())
+    const before = client.send('terminal.cancel', {attemptId: 'att_1'})
+    await wait(5)
+    expect(await before).toEqual({cancelled: true, alreadyRead: false})
+    expect(of('terminal.finished')).toMatchObject([{result: 'CANCELLED'}])
+    void client.send('terminal.request', pay('att_2'))
+    await wait(5)
+    program.insertCard()
+    const after = client.send('terminal.cancel', {attemptId: 'att_2'})
+    await wait(1700)
+    expect(await after).toEqual({cancelled: false, alreadyRead: true})
+    expect(of('terminal.finished')[1]).toMatchObject({result: 'APPROVED'})
+  })
+
+  it('시간이 지나면 TIMEOUT, 읽는 중에 빼면 DECLINED', async () => {
+    const {client, program, of} = setup()
+    await wait(10)
+    void client.send('terminal.request', pay('att_1', 60))
+    await wait(60_100)
+    expect(of('terminal.finished')).toMatchObject([{result: 'TIMEOUT'}])
+    void client.send('terminal.request', pay('att_2'))
+    await wait(5)
+    program.insertCard()
+    await wait(500)
+    program.removeCard()
+    await wait(5)
+    expect(of('terminal.finished')[1]).toMatchObject({attemptId: 'att_2', result: 'DECLINED', declineCode: 'CARD_REMOVED'})
+  })
+
+  it('화면과 함께 꺼졌다 켜져도 읽은 카드의 결과와 읽지 않은 시도를 안다', async () => {
+    const saved = {now: null as Saved | null}
+    const first = setup('APPROVE', saved)
+    await wait(10)
+    void first.client.send('terminal.request', pay('att_읽음'))
+    await wait(5)
+    first.program.insertCard()
+    first.program.close()
+    first.client.stop()
+    const second = setup('APPROVE', saved)
+    await wait(10)
+    void second.client.send('terminal.request', pay('att_안읽음'))
+    await wait(5)
+    second.program.close()
+    second.client.stop()
+    const third = setup('APPROVE', saved)
+    await wait(10)
+    const asks = ['att_읽음', 'att_안읽음'].map(attemptId => third.client.send('terminal.last', {attemptId}))
+    await wait(5)
+    const [read, unread] = await Promise.all(asks)
+    expect(read).toMatchObject({found: true, finished: {result: 'APPROVED'}})
+    expect(unread).toMatchObject({found: true, finished: {result: 'CANCELLED', amountWon: 4000}})
+  })
+
+  it('같은 환불을 두 번 보내도 거래번호가 같다', async () => {
+    const {client} = setup()
+    await wait(10)
+    const refund = {refundId: 'ref_1', terminalTxId: 'T3-1', approvalNo: '1', approvedOn: '2026-12-31', amountWon: 4000}
+    const first = client.send('terminal.refund', refund)
+    await wait(1000)
+    const second = client.send('terminal.refund', refund)
+    await wait(5)
+    expect(await first).toMatchObject({refunded: true, needsCard: false})
+    expect(await second).toEqual(await first)
+  })
+})
+
+describe('종이와 부품 장면', () => {
+  it('PAPER_OUT: 뽑지 못하고, 종이를 넣으면 뽑는다. 두 번째는 다시 뽑음', async () => {
+    const {client, program, hello, of} = setup('PAPER_OUT')
+    await wait(10)
+    expect(hello()?.printer).toBe('PAPER_OUT')
+    const failed = client.send('printer.ticket', ticket).catch(e => e.code)
+    await wait(5)
+    expect(await failed).toBe('PAPER_OUT')
+    program.setPaper('READY')
+    await wait(5)
+    expect(hello()?.printer).toBe('READY')
+    for (const again of [false, true]) {
+      void client.send('printer.ticket', ticket)
+      await wait(5)
+      expect(program.state.paper).toMatchObject([{kind: 'ticket', again}])
+    }
+    program.takePaper()
+    await wait(5)
+    expect(of('printer.taken')).toHaveLength(1)
+  })
+
+  it('NFC_ONLY, QR_ONLY: 하나만 있고, 없는 부품의 명령은 UNSUPPORTED', async () => {
+    for (const [scene, nfc, qr] of [['NFC_ONLY', 'READY', 'NONE'], ['QR_ONLY', 'NONE', 'READY']] as const) {
+      const {client, hello} = setup(scene)
+      await wait(10)
+      expect(hello()).toMatchObject({nfc, qr})
+      const replies = [client.send('nfc.set', {url: null}).then(() => 'ok', e => e.code), client.send('qr.set', {on: true}).then(() => 'ok', e => e.code)]
+      await wait(5)
+      expect(await Promise.all(replies)).toEqual(scene === 'NFC_ONLY' ? ['ok', 'UNSUPPORTED'] : ['UNSUPPORTED', 'ok'])
+    }
+  })
+
+  it('NFC_ERROR: 고장과 돌아옴을 알리고 hello 도 바뀐다', async () => {
+    const {of, hellos} = setup('NFC_ERROR')
+    await wait(10_000)
+    expect(of('device.problem')).toMatchObject([{part: 'NFC', ok: false}, {part: 'NFC', ok: true}])
+    expect(hellos.filter(Boolean).map(h => h!.nfc)).toEqual(['READY', 'ERROR', 'READY'])
+  })
+
+  it('부품이 실제로 빠지면 hello 의 값이 NONE 으로 바뀐다', async () => {
+    const {program, hello, of} = setup()
+    await wait(10)
+    program.found('QR', 'NONE', '카메라 없음')
+    await wait(10)
+    expect(hello()?.qr).toBe('NONE')
+    expect(of('device.problem')).toEqual([{part: 'QR', ok: false, detail: '카메라 없음'}])
+  })
+
+  it('QR_SCAN: 켜면 적어 둔 글을 차례로 읽는다', async () => {
+    const {client, of} = setup('QR_SCAN')
+    await wait(10)
+    void client.send('qr.set', {on: true})
+    await wait(6000)
+    const texts = of('qr.scanned').map(q => q.text)
+    expect(texts).toHaveLength(3)
+    expect(texts.filter(t => /^ON1\/[a-z]+\/[A-Za-z0-9_-]{22}$/.test(t))).toHaveLength(2)
+  })
+
+  it('같은 QR코드는 계속 보여도 한 번만, 3초 넘게 안 보였다가 보이면 다시 알린다', async () => {
+    const {client, program, of} = setup()
+    await wait(10)
+    expect(program.scan('가')).toBe(false)
+    void client.send('qr.set', {on: true})
+    await wait(5)
+    for (let i = 0; i < 40; i++) {
+      program.scan('가')
+      await wait(150)
+    }
+    program.scan('나')
+    await wait(3100)
+    program.scan('가')
+    await wait(5)
+    expect(of('qr.scanned').map(q => q.text)).toEqual(['가', '나', '가'])
+  })
+
+  it('HEADSET_UNPLUGGED: 꽂혀 있다가 빠진다. 키패드는 누른 대로', async () => {
+    const {of, hellos, program} = setup('HEADSET_UNPLUGGED')
+    await wait(10)
+    program.press('OK')
+    await wait(7000)
+    expect(hellos.filter(Boolean).map(h => h!.headset)).toEqual([true, false])
+    expect(of('headset.changed')).toEqual([{connected: false}])
+    expect(of('keypad.pressed')).toEqual([{key: 'OK'}])
+  })
+})
+
+describe('말', () => {
+  it('VOICE_SCRIPT: 적어 둔 말을 차례로 듣고, 그만하면 멈춘다', async () => {
+    const {client, of} = setup('VOICE_SCRIPT')
+    await wait(10)
+    void client.send('voice.prepare', {catalogVersion: 1, catalog: coffee, stt: 'DEVICE', nlu: 'CLOUD'})
+    void client.send('voice.start', {silenceMs: 800, maxMs: 15_000})
+    await wait(6000)
+    void client.send('voice.stop', {})
+    await wait(10_000)
+    expect(of('voice.heard').map(h => h.text)).toEqual(['아이스 아메리카노 큰 거 하나 줘', '방금 거 취소해 줘'])
+    expect(of('voice.state').map(v => v.state).slice(0, 4)).toEqual(['LISTENING', 'HEARING', 'WRITING', 'LISTENING'])
+    expect(of('voice.state').at(-1)).toEqual({state: 'OFF'})
+  })
+
+  it('메뉴 이름을 메뉴판에 맞춰 바로잡는다', async () => {
+    const {client, program, of} = setup()
+    await wait(10)
+    void client.send('voice.prepare', {catalogVersion: 1, catalog: coffee, stt: 'DEVICE', nlu: 'CLOUD'})
+    void client.send('voice.start', {silenceMs: 800, maxMs: 15_000})
+    await wait(5)
+    program.hear('아메리가노 하나 주세요', 400)
+    await wait(5)
+    expect(of('voice.heard')[0]).toMatchObject({text: '아메리카노 하나 주세요', rawText: '아메리가노 하나 주세요', audioWavBase64: null})
+  })
+
+  it('VOICE_TOO_SLOW: hello 와 준비 결과가 TOO_SLOW 이고 듣지 않는다', async () => {
+    const {client, hello} = setup('VOICE_TOO_SLOW')
+    await wait(10)
+    const ready = client.send('voice.prepare', {catalogVersion: 1, catalog: coffee, stt: 'DEVICE', nlu: 'DEVICE'})
+    const start = client.send('voice.start', {silenceMs: 800, maxMs: 15_000}).catch(e => e.code)
+    await wait(5)
+    expect((await ready).state).toBe('TOO_SLOW')
+    expect((await ready).selfTestMs).toBeGreaterThan(1500)
+    expect(await start).toBe('VOICE_NOT_READY')
+    expect(hello()?.voice).toBe('TOO_SLOW')
+  })
+})
