@@ -4,6 +4,7 @@ import {camera} from '../devices/camera'
 import type {Key, Part, Print, Program, State} from './program'
 import {SCENES} from './program'
 import type {MockScene} from './messages'
+import ticketLogo from './ticket-logo.png'
 
 const SCENE_NAMES: Record<MockScene, string> = {
   APPROVE: '승인',
@@ -37,7 +38,7 @@ const CSS = `
 .mockp button{cursor:pointer;text-align:center}.mockp button:disabled{opacity:.4;cursor:default}.mockp button[aria-pressed=true]{background:#e8eaed;color:#1d2127}
 .mockp-row{display:flex;gap:6px;flex-wrap:wrap}.mockp-row>*{flex:1 1 auto}.mockp select{width:100%}.mockp input[type=text]{flex:1 1 0;min-width:0}
 .mockp label{display:flex;white-space:nowrap;gap:6px;align-items:center;margin-top:6px}.mockp p{margin:4px 0 0}
-.mockp-paper{background:#fff;color:#111;padding:10px;margin-top:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}
+.mockp-paper{background:#fff;color:#111;padding:10px;margin-top:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}.mockp-paper div+div{margin-top:18px}.mockp-paper img{display:block;width:192px;margin:0 auto 8px}
 .mockp-tab{position:fixed;z-index:2147483000;right:0;bottom:0;writing-mode:vertical-rl;padding:10px 4px;border:0;border-radius:8px 0 0 0;background:#1d2127;color:#e8eaed;font:12px/1 system-ui,sans-serif;opacity:.75;cursor:pointer}`
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
@@ -135,7 +136,7 @@ export function createPanel(program: Program, storeId: () => string | null) {
 
       <Section title="종이">
         <div className="mockp-row">{PAPERS.map(([v, name]) => <button key={v} aria-pressed={s.printer === v} onClick={() => program.setPaper(v)}>{name}</button>)}</div>
-        {s.paper.length > 0 && <><div className="mockp-paper">{s.paper.map(printed).join('\n\n')}</div><button onClick={() => program.takePaper()}>번호표 가져가기</button></>}
+        {s.paper.length > 0 && <><div className="mockp-paper">{s.paper.map((p, i) => <div key={i}>{p.kind === 'ticket' && <img src={ticketLogo} alt="" />}{printed(p)}</div>)}</div><button onClick={() => program.takePaper()}>번호표 가져가기</button></>}
       </Section>
 
       <Section title="이어폰과 키패드">

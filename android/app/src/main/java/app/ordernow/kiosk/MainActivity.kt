@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -18,6 +19,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -59,7 +61,8 @@ class MainActivity : ComponentActivity() {
         }
         // 손님이 뒤로 가기로 화면을 나가지 못하게 한다.
         onBackPressedDispatcher.addCallback(this) {}
-        frame = FrameLayout(this)
+        // 웹 화면 아래에 깔린 시작 화면. 웹이 첫 그림을 그리기 전에만 보인다.
+        frame = FrameLayout(this).apply { addView(ImageView(context).apply { setImageResource(R.drawable.boot) }) }
         setContentView(frame)
         nfc = Nfc(this).also { it.start() }
         open()
@@ -122,6 +125,7 @@ class MainActivity : ComponentActivity() {
                 allowContentAccess = false
                 textZoom = 100
             }
+            setBackgroundColor(Color.TRANSPARENT)
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isLongClickable = false
             setOnLongClickListener { true }

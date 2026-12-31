@@ -1,5 +1,13 @@
 <resources>
-    <style name="Kiosk" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Settings" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:colorAccent">@color/cobalt</item>
     </style>
+
+    <!-- 앱이 켜질 때부터 웹 화면이 그려질 때까지 바탕이 한 가지 색이다 -->
+    <style name="KioskWindow" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cobalt</item>
+    </style>
+
+    <style name="Kiosk" parent="KioskWindow" />
 </resources>

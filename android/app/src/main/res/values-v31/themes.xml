@@ -1,0 +1,6 @@
+<resources>
+    <!-- 안드로이드가 먼저 띄우는 시작 화면에는 바탕만 둔다. 심볼이 나왔다가 로고로 바뀌면 튀어 보인다 -->
+    <style name="Kiosk" parent="KioskWindow">
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

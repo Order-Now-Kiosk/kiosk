@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시작 화면. 웹의 시작 화면과 같은 그림(1080×1920)이고, 바탕은 창의 색이다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="1080dp"
+    android:height="1920dp"
+    android:viewportWidth="1080"
+    android:viewportHeight="1920">
+    <group
+        android:scaleX="2.7257"
+        android:scaleY="2.7257"
+        android:translateX="251.823"
+        android:translateY="686.1947">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M25.5 6a22.5 22.5 0 0 1 22.5 22.5v43a22.5 22.5 0 0 1-45 0v-43A22.5 22.5 0 0 1 25.5 6zM25.5 30a5 5 0 0 0-5 5v30a5 5 0 0 0 10 0v-30a5 5 0 0 0-5-5z" />
+    </group>
+    <group
+        android:scaleX="2.4779"
+        android:scaleY="2.4779"
+        android:translateX="260"
+        android:translateY="694.6195">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M58 40h14v60h-14zM58 65a25 25 0 0 1 25-25h5v14h-5a11 11 0 0 0-11 11zM122 16h14v84h-14zM92 62a22 22 0 0 1 44 0v16a22 22 0 0 1-44 0zM106 62v16a8 8 0 0 0 16 0V62a8 8 0 0 0-16 0zM188 77h-30v1a8 8 0 0 0 8 8h13v14h-13a22 22 0 0 1-22-22V62a22 22 0 0 1 44 0zM158 62v1h16v-1a8 8 0 0 0-16 0zM196 40h14v60h-14zM196 65a25 25 0 0 1 25-25h5v14h-5a11 11 0 0 0-11 11z" />
+    </group>
+    <group
+        android:scaleX="2.7257"
+        android:scaleY="2.7257"
+        android:translateX="118.2655"
+        android:translateY="961.2389">
+        <path
+            android:fillColor="#FF6FA5"
+            android:pathData="M52 94V28.5a22.5 22.5 0 0 1 45 0V94H79.5V35a5 5 0 0 0-10 0V94z" />
+    </group>
+    <group
+        android:scaleX="2.4779"
+        android:scaleY="2.4779"
+        android:translateX="-354.5133"
+        android:translateY="969.6637">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M305 62a22 22 0 0 1 44 0v16a22 22 0 0 1-44 0zM319 62v16a8 8 0 0 0 16 0V62a8 8 0 0 0-16 0zM354 40h14v39a7 7 0 0 0 14 0V40h14v39a21 21 0 0 1-42 0zM382 40h14v39a7 7 0 0 0 14 0V40h14v39a21 21 0 0 1-42 0z" />
+    </group>
+</vector>
