@@ -34,10 +34,10 @@ const CSS = `
 .mockp section{border-top:1px solid #3a414b;padding:9px 0}
 .mockp h4{margin:0 0 6px;font-size:12px;font-weight:600;color:#a9b1bc}
 .mockp button,.mockp select,.mockp input[type=text]{min-height:32px;border:1px solid #4a525e;border-radius:6px;background:#2a3038;padding:4px 9px}
-.mockp button{cursor:pointer}.mockp button:disabled{opacity:.4;cursor:default}.mockp button[aria-pressed=true]{background:#e8eaed;color:#1d2127}
-.mockp .row{display:flex;gap:6px;flex-wrap:wrap}.mockp .row>*{flex:1 1 auto}.mockp select{width:100%}.mockp input[type=text]{flex:1 1 0;min-width:0}
+.mockp button{cursor:pointer;text-align:center}.mockp button:disabled{opacity:.4;cursor:default}.mockp button[aria-pressed=true]{background:#e8eaed;color:#1d2127}
+.mockp-row{display:flex;gap:6px;flex-wrap:wrap}.mockp-row>*{flex:1 1 auto}.mockp select{width:100%}.mockp input[type=text]{flex:1 1 0;min-width:0}
 .mockp label{display:flex;white-space:nowrap;gap:6px;align-items:center;margin-top:6px}.mockp p{margin:4px 0 0}
-.mockp .paper{background:#fff;color:#111;padding:10px;margin-top:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}
+.mockp-paper{background:#fff;color:#111;padding:10px;margin-top:6px;white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}
 .mockp-tab{position:fixed;z-index:2147483000;right:0;bottom:0;writing-mode:vertical-rl;padding:10px 4px;border:0;border-radius:8px 0 0 0;background:#1d2127;color:#e8eaed;font:12px/1 system-ui,sans-serif;opacity:.75;cursor:pointer}`
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
@@ -70,7 +70,7 @@ function Say({label, hint, onSay}: {label: string; hint: string; onSay(text: str
     event.preventDefault()
     if (text.trim()) onSay(text.trim())
   }
-  return <form className="row" onSubmit={submit}><input type="text" value={text} placeholder={hint} aria-label={label} onChange={e => setText(e.target.value)}/><button>{label}</button></form>
+  return <form className="mockp-row" onSubmit={submit}><input type="text" value={text} placeholder={hint} aria-label={label} onChange={e => setText(e.target.value)}/><button>{label}</button></form>
 }
 
 /** 모의 기기를 손으로 움직이는 판. 제품 화면이 아니며 실제 기기 프로그램에 붙으면 나오지 않는다. */
@@ -117,7 +117,7 @@ export function createPanel(program: Program, storeId: () => string | null) {
       <header>모의 기기<button onClick={() => setOpen(false)}>접기</button></header>
 
       <Section title={s.payment ? `카드 단말기 · ${won(s.payment.amountWon)} ${s.payment.reading ? '결제하는 중' : '카드를 기다리는 중'}` : '카드 단말기 · 쉬는 중'}>
-        <div className="row">
+        <div className="mockp-row">
           <button disabled={s.card === 'IN'} onClick={() => program.insertCard()}>카드 넣기</button>
           <button disabled={s.card === 'IN' || !s.payment} onClick={() => program.insertCard(true)}>카드 대기</button>
           <button disabled={s.card === 'OUT'} onClick={() => program.removeCard()}>카드 빼기</button>
@@ -134,18 +134,18 @@ export function createPanel(program: Program, storeId: () => string | null) {
       </Section>
 
       <Section title="종이">
-        <div className="row">{PAPERS.map(([v, name]) => <button key={v} aria-pressed={s.printer === v} onClick={() => program.setPaper(v)}>{name}</button>)}</div>
-        {s.paper.length > 0 && <><div className="paper">{s.paper.map(printed).join('\n\n')}</div><button onClick={() => program.takePaper()}>번호표 가져가기</button></>}
+        <div className="mockp-row">{PAPERS.map(([v, name]) => <button key={v} aria-pressed={s.printer === v} onClick={() => program.setPaper(v)}>{name}</button>)}</div>
+        {s.paper.length > 0 && <><div className="mockp-paper">{s.paper.map(printed).join('\n\n')}</div><button onClick={() => program.takePaper()}>번호표 가져가기</button></>}
       </Section>
 
       <Section title="이어폰과 키패드">
         <button aria-pressed={s.headset} onClick={() => program.setHeadset(!s.headset)}>{s.headset ? '이어폰 빼기' : '이어폰 꽂기'}</button>
-        <div className="row" style={{marginTop: 6}}>{KEYS.map(([key, mark, name]) => <button key={key} aria-label={name} title={name} onClick={() => program.press(key)}>{mark}</button>)}</div>
+        <div className="mockp-row" style={{marginTop: 6}}>{KEYS.map(([key, mark, name]) => <button key={key} aria-label={name} title={name} onClick={() => program.press(key)}>{mark}</button>)}</div>
       </Section>
 
       <Section title="휴대폰 주문">
         <Say label="읽기" hint={`ON1/${storeId() ?? '매장'}/22자`} onSay={scan}/>
-        <div className="row" style={{marginTop: 6}}><button disabled={program.part('NFC') !== 'READY'} onClick={() => program.touchPhone()}>휴대폰이 닿음 (NFC)</button></div>
+        <div className="mockp-row" style={{marginTop: 6}}><button disabled={program.part('NFC') !== 'READY'} onClick={() => program.touchPhone()}>휴대폰이 닿음 (NFC)</button></div>
         {note && <p>{note}</p>}
       </Section>
 
