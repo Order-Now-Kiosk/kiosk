@@ -19,6 +19,7 @@ export interface Saved {
   attempts: Record<string, {amountWon: number; finished: Finished | null; confirmedNone: boolean}>
   refunds: Record<string, Result<'terminal.refund'>>
 }
+/** save 는 적지 못하면 던진다 */
 export interface Memory {load(): Saved | null; save(saved: Saved): void}
 
 /** 진짜 부품이 있을 때 이어 붙이는 자리. 없으면 모의로만 돈다. */
@@ -143,9 +144,6 @@ export class Program {
     this.memory = memory
     this.host = host
     this.saved = memory.load() ?? {attempts: {}, refunds: {}}
-    // 카드를 기다리다 꺼졌으면 읽은 카드가 없다. 단말기가 거둔 것으로 적는다.
-    for (const [attemptId, a] of Object.entries(this.saved.attempts))
-      if (!a.finished && !a.confirmedNone) a.finished = this.outcome(attemptId, a.amountWon, 'CANCELLED')
   }
 
   // ── 잇기 ──
@@ -314,11 +312,27 @@ export class Program {
 
   // ── 카드 단말기 ──
 
-  private remember(attemptId: string, amountWon: number, finished: Finished | null, confirmedNone = false) {
-    delete this.saved.attempts[attemptId]
-    this.saved.attempts[attemptId] = {amountWon, finished, confirmedNone}
-    for (const old of Object.keys(this.saved.attempts).slice(0, -50)) delete this.saved.attempts[old]
-    this.memory.save(this.saved)
+  /** 적힌 것만 일어난 일이다. 적지 못하면 아무것도 바꾸지 않고 false */
+  private write(next: Saved): boolean {
+    try {
+      this.memory.save(next)
+    } catch (error) {
+      console.error('단말기의 기록을 적지 못했습니다', error)
+      return false
+    }
+    this.saved = next
+    return true
+  }
+
+  private remember(attemptId: string, amountWon: number, finished: Finished | null, confirmedNone = false): boolean {
+    const {[attemptId]: _, ...others} = this.saved.attempts
+    return this.write({...this.saved, attempts: Object.fromEntries([...Object.entries(others).slice(-49), [attemptId, {amountWon, finished, confirmedNone}]])})
+  }
+
+  /** 지난 시도. 카드를 읽을 때 결과를 먼저 적으므로, 끝이 적히지 않은 것은 읽지 않고 거둔 것이다 */
+  private past(attemptId: string): Saved['attempts'][string] | undefined {
+    const a = this.saved.attempts[attemptId]
+    return a && !a.finished && !a.confirmedNone ? {...a, finished: this.outcome(attemptId, a.amountWon, 'CANCELLED')} : a
   }
 
   private outcome(attemptId: string, amountWon: number, result: Finished['result'], declineCode: string | null = null): Finished {
@@ -354,8 +368,9 @@ export class Program {
     // 끊긴 사이에 누가 꽂았는지, 화면에 어느 손님이 있는지 알 수 없다.
     if (!this.line?.known) return
     this.offered = this.state.led.target === 'CARD'
-    this.emit('terminal.card', {state: tapped ? 'TAPPED' : 'INSERTED', attemptId: this.state.payment?.attemptId ?? null})
     this.read()
+    const {payment} = this.state
+    this.emit('terminal.card', {state: tapped ? 'TAPPED' : 'INSERTED', attemptId: payment?.reading ? payment.attemptId : null})
   }
 
   removeCard() {
@@ -365,21 +380,20 @@ export class Program {
     this.emit('terminal.card', {state: 'REMOVED', attemptId: payment?.attemptId ?? null})
     if (!payment?.reading) return this.leaveCard()
     const finished = this.outcome(payment.attemptId, payment.amountWon, 'DECLINED', 'CARD_REMOVED')
-    this.remember(payment.attemptId, payment.amountWon, finished)
-    this.finish(finished)
+    if (this.remember(payment.attemptId, payment.amountWon, finished)) this.finish(finished)
   }
 
-  /** 카드를 읽는다. 결과를 먼저 적어 두므로 도중에 화면이 꺼져도 terminal.last 로 알 수 있다. */
+  /** 카드를 읽는다. 결과를 먼저 적어 두므로 도중에 화면이 꺼져도 terminal.last 로 알 수 있다. 적지 못하면 읽지 않는다. */
   private read() {
     const {payment, scene} = this.state
     if (!payment || payment.reading) return
-    this.stopTimer('wait')
-    this.set({payment: {...payment, reading: true}})
     const {attemptId, amountWon} = payment
     const make = (result: Finished['result'], code?: string) => this.outcome(attemptId, amountWon, result, code)
     const silent = scene === 'NO_RESULT_THEN_APPROVED' || scene === 'NO_RESULT_THEN_NOT_FOUND'
     const truth = scene === 'DECLINE' ? make('DECLINED', 'DECLINED_BY_ISSUER') : scene === 'NO_RESULT_THEN_NOT_FOUND' ? null : make('APPROVED')
-    this.remember(attemptId, amountWon, truth, !truth)
+    if (!this.remember(attemptId, amountWon, truth, !truth)) return
+    this.stopTimer('wait')
+    this.set({payment: {...payment, reading: true}})
     this.later('read', READ_MS, () => {
       const cut = scene === 'DISCONNECT_AFTER_APPROVE' ? this.line : null
       if (cut) this.attach(null)
@@ -489,7 +503,7 @@ export class Program {
     hello: () => this.hello(),
 
     'terminal.request': ({attemptId, amountWon, timeoutSec}) => {
-      const known = this.saved.attempts[attemptId]
+      const known = this.past(attemptId)
       const {payment, card} = this.state
       if (payment && payment.attemptId !== attemptId) throw new DeviceError('BUSY', 'terminal')
       if (payment) return {waiting: true}
@@ -499,7 +513,7 @@ export class Program {
         soon(() => this.emit('terminal.finished', again))
         return {waiting: true}
       }
-      this.remember(attemptId, amountWon, null)
+      if (!this.remember(attemptId, amountWon, null)) throw new DeviceError('NOT_READY', 'storage')
       this.set({payment: {attemptId, amountWon, reading: false}})
       this.later('wait', timeoutSec * 1000, () => {
         const finished = this.outcome(attemptId, amountWon, 'TIMEOUT')
@@ -509,8 +523,8 @@ export class Program {
       // 금액보다 먼저 꽂은 카드. 앞 손님이 두고 간 것이나 이미 읽은 것은 뺐다가 다시 꽂아야 읽는다.
       if (card === 'IN' && this.offered)
         this.later('read', 300, () => {
-          this.emit('terminal.card', {state: 'INSERTED', attemptId})
           this.read()
+          if (this.state.payment?.reading) this.emit('terminal.card', {state: 'INSERTED', attemptId})
         })
       else if (this.state.auto)
         this.later('auto', 2500, () => {
@@ -524,7 +538,7 @@ export class Program {
       const {payment} = this.state
       if (payment?.attemptId !== attemptId) {
         // 이미 끝난 시도다. 카드를 읽고 끝났는지만 알려 준다.
-        const known = this.saved.attempts[attemptId]
+        const known = this.past(attemptId)
         const unread = !known || known.finished?.result === 'CANCELLED' || known.finished?.result === 'TIMEOUT'
         return {cancelled: unread, alreadyRead: !unread}
       }
@@ -539,15 +553,17 @@ export class Program {
     'terminal.last': ({attemptId}) => {
       const {payment} = this.state
       if (payment && payment.attemptId !== attemptId) throw new DeviceError('BUSY', 'terminal')
-      const known = payment ? null : this.saved.attempts[attemptId]
+      const known = payment ? null : this.past(attemptId)
       return {found: !!known?.finished, finished: (known?.finished as Record<string, unknown> | undefined) ?? null, confirmedNone: known?.confirmedNone ?? false}
     },
 
     'terminal.refund': ({refundId}) => {
       if (this.state.payment) throw new DeviceError('BUSY', 'terminal')
-      this.saved.refunds[refundId] ??= {refunded: true, terminalTxId: `T3-${String(Date.now()).slice(-9)}`, needsCard: false}
-      this.memory.save(this.saved)
-      return this.saved.refunds[refundId]
+      const known = this.saved.refunds[refundId]
+      if (known) return known
+      const done: Result<'terminal.refund'> = {refunded: true, terminalTxId: `T3-${String(Date.now()).slice(-9)}`, needsCard: false}
+      if (!this.write({...this.saved, refunds: {...this.saved.refunds, [refundId]: done}})) throw new DeviceError('NOT_READY', 'storage')
+      return done
     },
 
     'printer.ticket': body => {

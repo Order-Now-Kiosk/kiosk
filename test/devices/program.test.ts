@@ -10,8 +10,14 @@ import type {BridgeEvent, Hello} from '../../src/bridge/types'
 
 const bridges: Array<{client: BridgeClient; program: Program}> = []
 
-function setup(scene: MockScene = 'APPROVE', saved: {now: Saved | null} = {now: null}, mock = true) {
-  const program = new Program({mock, memory: {load: () => structuredClone(saved.now), save: s => void (saved.now = structuredClone(s))}})
+/** 단말기가 적어 두는 곳. full 이면 적지 못한다 */
+interface Disk {now: Saved | null; full?: boolean}
+function setup(scene: MockScene = 'APPROVE', saved: Disk = {now: null}, mock = true) {
+  const save = (s: Saved) => {
+    if (saved.full) throw new DOMException('가득 참', 'QuotaExceededError')
+    saved.now = structuredClone(s)
+  }
+  const program = new Program({mock, memory: {load: () => structuredClone(saved.now), save}})
   let line: Line
   let gate = Promise.resolve()
   const client = new BridgeClient(to => (line = openInside(program, gate)(to)), null)
@@ -351,6 +357,101 @@ describe('결제 장면', () => {
     const [read, unread] = await Promise.all(asks)
     expect(read).toMatchObject({found: true, finished: {result: 'APPROVED'}})
     expect(unread).toMatchObject({found: true, finished: {result: 'CANCELLED', amountWon: 4000}})
+  })
+
+  describe('기록을 적지 못할 때', () => {
+    const answer = async (sent: Promise<unknown>) => {
+      const got = sent.catch(e => `${e.code} ${e.detail}`)
+      await wait(5)
+      return got
+    }
+    beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}))
+    afterEach(() => vi.restoreAllMocks())
+
+    it('금액을 받지 않고, 읽지 않은 시도로 남는다. 다시 적히면 같은 시도로 된다', async () => {
+      const {client, program, of, saved} = setup()
+      await wait(10)
+      saved.full = true
+      expect(await answer(client.send('terminal.request', pay()))).toBe('NOT_READY storage')
+      program.insertCard()
+      await wait(5000)
+      expect(of('terminal.finished')).toEqual([])
+      expect(await answer(client.send('terminal.last', {attemptId: 'att_1'}))).toEqual({found: false, finished: null, confirmedNone: false})
+      expect(await answer(client.send('terminal.cancel', {attemptId: 'att_1'}))).toEqual({cancelled: true, alreadyRead: false})
+      saved.full = false
+      program.removeCard()
+      void client.send('terminal.request', pay())
+      await wait(5)
+      program.insertCard()
+      await wait(1700)
+      expect(of('terminal.finished')).toMatchObject([{attemptId: 'att_1', result: 'APPROVED'}])
+    })
+
+    it.each([['APPROVE'], ['NO_RESULT_THEN_NOT_FOUND']] as const)('카드를 읽지 않고 읽었다고 하지도 않는다. 다시 적히면 다시 꽂아서 된다 (%s)', async scene => {
+      const {client, program, of, saved} = setup(scene)
+      await wait(10)
+      void client.send('terminal.request', pay())
+      await wait(5)
+      saved.full = true
+      program.insertCard()
+      await wait(5000)
+      expect(program.state.payment).toMatchObject({attemptId: 'att_1', reading: false})
+      expect(of('terminal.card')).toEqual([{state: 'INSERTED', attemptId: null}])
+      saved.full = false
+      program.removeCard()
+      program.insertCard()
+      await wait(1700)
+      expect(of('terminal.card').at(-1)).toEqual({state: 'INSERTED', attemptId: 'att_1'})
+      expect(of('terminal.finished')).toMatchObject([{attemptId: 'att_1', result: scene === 'APPROVE' ? 'APPROVED' : 'NO_RESULT'}])
+    })
+
+    it('읽지 않은 채 거두거나 시간이 지나면 그대로 끝나고, 껐다 켜도 읽지 않은 시도다', async () => {
+      const saved: Disk = {now: null}, {client, program, of} = setup('APPROVE', saved)
+      await wait(10)
+      void client.send('terminal.request', pay('att_1', 60))
+      await wait(5)
+      saved.full = true
+      program.insertCard()
+      await wait(60_100)
+      expect(of('terminal.finished')).toMatchObject([{attemptId: 'att_1', result: 'TIMEOUT'}])
+      expect(await answer(client.send('terminal.cancel', {attemptId: 'att_1'}))).toEqual({cancelled: true, alreadyRead: false})
+      saved.full = false
+      void client.send('terminal.request', pay('att_2'))
+      await wait(5)
+      saved.full = true
+      expect(await answer(client.send('terminal.cancel', {attemptId: 'att_2'}))).toEqual({cancelled: true, alreadyRead: false})
+      expect(await answer(client.send('terminal.cancel', {attemptId: 'att_2'}))).toEqual({cancelled: true, alreadyRead: false})
+      const next = setup('APPROVE', {now: saved.now})
+      await wait(10)
+      for (const attemptId of ['att_1', 'att_2']) {
+        expect(await answer(next.client.send('terminal.cancel', {attemptId}))).toEqual({cancelled: true, alreadyRead: false})
+        expect(await answer(next.client.send('terminal.last', {attemptId}))).toMatchObject({found: true, finished: {result: 'CANCELLED'}})
+      }
+    })
+
+    it('승인을 적은 뒤에 뺀 것을 적지 못하면 적힌 대로 승인이다', async () => {
+      const {client, program, of, saved} = setup()
+      await wait(10)
+      void client.send('terminal.request', pay())
+      await wait(5)
+      program.insertCard()
+      saved.full = true
+      program.removeCard()
+      await wait(1700)
+      expect(of('terminal.finished')).toMatchObject([{result: 'APPROVED'}])
+      expect(saved.now!.attempts['att_1']!.finished).toEqual(of('terminal.finished')[0])
+    })
+
+    it('환불하지 않고, 다시 적히면 한다', async () => {
+      const {client, saved} = setup()
+      const refund = () => client.send('terminal.refund', contract.commands.find(c => c.type === 'terminal.refund')!.example as never)
+      await wait(10)
+      saved.full = true
+      expect(await answer(refund())).toBe('NOT_READY storage')
+      saved.full = false
+      expect(await answer(refund())).toMatchObject({refunded: true})
+      expect(Object.keys(saved.now!.refunds)).toHaveLength(1)
+    })
   })
 
   it('같은 환불을 두 번 보내도 거래번호가 같다', async () => {
