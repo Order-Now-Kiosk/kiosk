@@ -1,0 +1,140 @@
+// 진짜 크롬에서 가짜 카메라로 getUserMedia 부터 qr.scanned 까지 본다. 크롬이 없는 곳에서는 건너뛴다.
+import {mkdtempSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {chromium} from 'playwright-core'
+import type {Browser, Page} from 'playwright-core'
+import {createServer} from 'vite'
+import type {ViteDevServer} from 'vite'
+import {afterAll, beforeAll, describe, expect, it} from 'vitest'
+import type {BridgeEvent, Hello} from '../../src/bridge/types'
+import type * as Devices from '../../src/devices/index'
+import type {Bridge} from '../../src/bridge/types'
+import {phone, saveVideo, shoot} from './shoot'
+
+interface Probe {bridge: Bridge; events: BridgeEvent[]; hellos: Array<Hello | null>; cameraUse: typeof Devices.cameraUse; levelAdvisor: typeof Devices.levelAdvisor}
+declare const device: Probe
+
+const TEXT = 'ON1/coffee/q3Vd7mXn0aKf2TzPLr8YwA'
+const FAKE = '--use-fake-device-for-media-stream'
+const ALLOW = '--use-fake-ui-for-media-stream'
+const chrome = await chromium.launch({channel: 'chrome'}).then(b => b.close().then(() => true), () => false)
+
+let server: ViteDevServer
+let folder: string
+let browser: Browser | undefined
+
+async function open(...args: string[]): Promise<{page: Page; outside: string[]}> {
+  await browser?.close()
+  browser = await chromium.launch({channel: 'chrome', args})
+  const page = await browser.newPage({viewport: {width: 1400, height: 900}})
+  const home = `http://127.0.0.1:${server.config.server.port}`
+  const outside: string[] = []
+  page.on('request', r => /^(https?|wss?):/.test(r.url()) && !r.url().startsWith(home) && outside.push(r.url()))
+  await page.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    const streams: MediaStream[] = []
+    navigator.mediaDevices.getUserMedia = async want => {
+      const stream = await real(want)
+      streams.push(stream)
+      return stream
+    }
+    Object.defineProperty(window, 'streams', {value: streams})
+  })
+  await page.goto(`${home}/test/devices/page/index.html`)
+  await page.waitForFunction(() => device.hellos.at(-1))
+  return {page, outside}
+}
+const hello = (page: Page) => page.evaluate(() => device.hellos.at(-1))
+const scanned = (page: Page) => page.evaluate(() => device.events.flatMap(e => (e.type === 'qr.scanned' ? [e.payload.text] : [])))
+const live = (page: Page) => page.evaluate(() => (window as unknown as {streams: MediaStream[]}).streams.filter(s => s.active).length)
+
+describe.skipIf(!chrome)('카메라', () => {
+  beforeAll(async () => {
+    folder = mkdtempSync(join(tmpdir(), 'ordernow-camera-'))
+    const [qr, blank] = [await phone(TEXT), {width: 1, height: 1, data: new Uint8Array([200])}]
+    // 손에 든 휴대폰처럼 조금씩 움직인다. 앞의 1초는 빈 화면이다.
+    saveVideo(join(folder, 'qr.y4m'), Array.from({length: 30}, (_, i) => i < 10
+      ? shoot(blank, {size: 200, turn: 0, tilt: 0, blur: 1, light: 0.6, noise: 5})
+      : shoot(qr, {size: 170 + i, turn: i - 20, tilt: 0.15, blur: 1.1, light: 0.7, noise: 6, at: [i * 3 - 60, 20 - i]})))
+    server = await createServer({
+      server: {host: '127.0.0.1', port: 5291},
+      logLevel: 'error',
+      // 일꾼이 쓰는 것을 미리 묶어 둔다. 도중에 묶으면 페이지가 새로 열린다.
+      optimizeDeps: {include: ['onnxruntime-web/wasm', 'zxing-wasm/reader']},
+    })
+    await server.listen()
+  }, 60_000)
+  afterAll(async () => {
+    await browser?.close()
+    await server?.close()
+    rmSync(folder, {recursive: true, force: true})
+  })
+
+  it('켜면 휴대폰의 QR코드를 한 번 읽고, 끄면 카메라도 꺼진다', async () => {
+    const {page, outside} = await open(FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`)
+    expect(await hello(page)).toMatchObject({qr: 'READY', nfc: 'NONE'})
+    expect(await live(page)).toBe(0)
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
+    await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
+    expect(await live(page)).toBe(1)
+    // 동영상이 세 번 넘게 돌아도 사이가 3초보다 짧으므로 한 번만 알린다.
+    await page.waitForTimeout(7000)
+    expect(await scanned(page)).toEqual([TEXT])
+    await page.evaluate(() => device.bridge.send('qr.set', {on: false}))
+    await page.waitForFunction(() => (window as unknown as {streams: MediaStream[]}).streams.every(s => !s.active))
+    expect(outside).toEqual([])
+  }, 40_000)
+
+  it('카메라를 함께 쓰고, ‘카메라 안 쓰기’를 누르면 바로 꺼진다', async () => {
+    const {page, outside} = await open(FAKE, ALLOW)
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
+    expect(await page.evaluate(() => device.levelAdvisor.available())).toBe(true)
+    // 가짜 카메라에는 얼굴이 없다.
+    expect(await page.evaluate(() => device.levelAdvisor.recommend(new AbortController().signal))).toBeNull()
+    expect(await page.evaluate(() => (window as unknown as {streams: MediaStream[]}).streams.length)).toBe(1)
+    await page.evaluate(() => device.cameraUse.allow(false))
+    expect(await live(page)).toBe(0)
+    expect(await page.evaluate(() => device.levelAdvisor.available())).toBe(false)
+    expect(await hello(page)).toMatchObject({qr: 'READY'})
+    await page.evaluate(() => device.cameraUse.allow(true))
+    await page.waitForFunction(() => (window as unknown as {streams: MediaStream[]}).streams.some(s => s.active))
+    expect(outside).toEqual([])
+  }, 60_000)
+
+  it('권한을 거절하면 고장으로 알린다', async () => {
+    const {page} = await open(FAKE, '--deny-permission-prompts')
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}).catch(() => null))
+    await page.waitForFunction(() => device.hellos.at(-1)?.qr === 'ERROR')
+    expect(await page.evaluate(() => device.levelAdvisor.available())).toBe(false)
+  }, 30_000)
+
+  it('카메라가 없으면 QR코드도 글자 크기 추천도 없다', async () => {
+    const {page} = await open(`${FAKE}=device-count=0`, ALLOW)
+    expect(await hello(page)).toMatchObject({qr: 'NONE'})
+    expect(await page.evaluate(() => device.levelAdvisor.available())).toBe(false)
+    expect(await page.evaluate(() => device.levelAdvisor.recommend(new AbortController().signal))).toBeNull()
+    expect(await page.evaluate(() => device.bridge.send('qr.set', {on: true}).catch(e => e.code))).toBe('UNSUPPORTED')
+  }, 30_000)
+
+  it('쓰는 중에 뽑히면 없어지고, 다시 꽂으면 이어서 읽는다', async () => {
+    const {page} = await open(FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`)
+    await page.evaluate(() => device.bridge.send('qr.set', {on: true}))
+    await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
+    await page.evaluate(() => {
+      const real = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices)
+      Object.assign(window, {plug: () => void (navigator.mediaDevices.enumerateDevices = real)})
+      navigator.mediaDevices.enumerateDevices = async () => []
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
+    })
+    await page.waitForFunction(() => device.hellos.at(-1)?.qr === 'NONE')
+    expect(await live(page)).toBe(0)
+    await page.waitForTimeout(3200)
+    await page.evaluate(() => {
+      ;(window as unknown as {plug(): void}).plug()
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'))
+    })
+    await page.waitForFunction(() => device.hellos.at(-1)?.qr === 'READY')
+    await page.waitForFunction(() => device.events.filter(e => e.type === 'qr.scanned').length === 2, null, {timeout: 15_000})
+  }, 60_000)
+})

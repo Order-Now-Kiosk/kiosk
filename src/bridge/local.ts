@@ -38,12 +38,12 @@ export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; progra
     fromNative(message => {
       if (message.type === 'nfc.touched') program.touchPhone()
       else if (message.type === 'nfc.pushed') program.pass(message.text)
-      else {
+      else if (message.type === 'nfc.state') {
         program.found('NFC', message.nfc, message.detail)
         done()
       }
     })
-    tellNative({type: 'hello'})
+    tellNative({type: 'nfc.hello'})
     setTimeout(done, 2000)
   })
   camera.watch(({part, detail}) => program.found('QR', part, detail))

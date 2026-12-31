@@ -19,6 +19,7 @@ object Device : WebViewCompat.WebMessageListener {
     private val main = Handler(Looper.getMainLooper())
     private var page: JavaScriptReplyProxy? = null
     private var nfc: Nfc.State = Nfc.State("NONE", null)
+    private var speech: Speech? = null
 
     val tag = KioskTag(
         onTouched = { send("nfc.touched") },
@@ -27,15 +28,24 @@ object Device : WebViewCompat.WebMessageListener {
 
     override fun onPostMessage(view: WebView, message: WebMessageCompat, origin: Uri, isMainFrame: Boolean, reply: JavaScriptReplyProxy) {
         if (!isMainFrame) return
+        page = reply
         val body = JSONObject(message.data ?: return)
         when (body.getString("type")) {
             // 화면이 새로 떴다. 앞 화면이 걸어 둔 주소를 비우고 지금 상태를 알린다.
-            "hello" -> {
-                page = reply
+            "nfc.hello" -> {
                 tag.set(null, false)
                 tellNfc()
             }
             "nfc.set" -> tag.set(if (body.isNull("url")) null else body.getString("url"), body.getBoolean("push"))
+            "speech.hello" -> speech?.tell() ?: run {
+                speech = Speech(
+                    view.context,
+                    ready = { send("speech.state", "ready" to it) },
+                    done = { id, whole -> send("speech.done", "id" to id, "whole" to whole) },
+                )
+            }
+            "speech.say" -> speech?.say(body.getInt("id"), body.getString("text"))
+            "speech.hush" -> speech?.hush()
         }
     }
 
@@ -49,13 +59,15 @@ object Device : WebViewCompat.WebMessageListener {
     fun gone() {
         page = null
         tag.set(null, false)
+        speech?.close()
+        speech = null
     }
 
     private fun tellNfc() = send("nfc.state", "nfc" to nfc.part, "detail" to nfc.detail)
 
     // page 는 이 기능이 있는 웹뷰에서만 생긴다.
     @SuppressLint("RequiresFeature")
-    private fun send(type: String, vararg values: Pair<String, String?>) {
+    private fun send(type: String, vararg values: Pair<String, Any?>) {
         val body = JSONObject().put("type", type)
         for ((key, value) in values) body.put(key, value ?: JSONObject.NULL)
         main.post { page?.postMessage(body.toString()) }
