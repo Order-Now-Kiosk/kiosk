@@ -127,7 +127,8 @@ export class Program {
   private readonly printed = new Set<string>()
   private line: {send(text: string): void; drop(): void; known: boolean} | null = null
   private count = 0
-  private cardUsed = false
+  /** 꽂혀 있는 카드가 이 결제를 위한 것인가. 카드를 부르는 불이 켜진 동안 꽂은 것만이고, 불이 꺼지거나 결제가 끝나면 아니다 */
+  private offered = false
   private catalog: Record<string, unknown> | null = null
   private script = {qr: 0, voice: 0}
   private readonly secret: string | null
@@ -331,6 +332,7 @@ export class Program {
 
   private finish(finished: Finished) {
     for (const name of ['wait', 'read']) this.stopTimer(name)
+    this.offered = false
     this.set({payment: null, ...(this.state.once ? {scene: 'APPROVE', once: false} : {})})
     this.emit('terminal.finished', finished)
   }
@@ -338,7 +340,7 @@ export class Program {
   insertCard(tapped = false) {
     if (this.state.card === 'IN') return
     if (!tapped) this.set({card: 'IN'})
-    this.cardUsed = false
+    this.offered = this.state.led.target === 'CARD'
     this.emit('terminal.card', {state: tapped ? 'TAPPED' : 'INSERTED', attemptId: this.state.payment?.attemptId ?? null})
     this.read()
   }
@@ -348,7 +350,7 @@ export class Program {
     const {payment} = this.state
     this.set({card: 'OUT'})
     this.emit('terminal.card', {state: 'REMOVED', attemptId: payment?.attemptId ?? null})
-    if (!payment?.reading) return
+    if (!payment?.reading) return this.stopTimer('read')
     const finished = this.outcome(payment.attemptId, payment.amountWon, 'DECLINED', 'CARD_REMOVED')
     this.remember(payment.attemptId, payment.amountWon, finished)
     this.finish(finished)
@@ -358,7 +360,6 @@ export class Program {
   private read() {
     const {payment, scene} = this.state
     if (!payment || payment.reading) return
-    this.cardUsed = true
     this.stopTimer('wait')
     this.set({payment: {...payment, reading: true}})
     const {attemptId, amountWon} = payment
@@ -492,8 +493,12 @@ export class Program {
         this.remember(attemptId, amountWon, finished)
         this.finish(finished)
       })
-      // 먼저 꽂아 둔 카드는 바로 읽는다. 이미 한 번 읽은 카드는 뺐다가 다시 꽂아야 읽는다.
-      if (card === 'IN' && !this.cardUsed) this.later('read', 300, () => this.read())
+      // 금액보다 먼저 꽂은 카드. 앞 손님이 두고 간 것이나 이미 읽은 것은 뺐다가 다시 꽂아야 읽는다.
+      if (card === 'IN' && this.offered)
+        this.later('read', 300, () => {
+          this.emit('terminal.card', {state: 'INSERTED', attemptId})
+          this.read()
+        })
       else if (this.state.auto && card === 'OUT') this.later('auto', 2500, () => this.insertCard())
       return {waiting: true}
     },
@@ -535,7 +540,11 @@ export class Program {
     },
     'printer.receipt': body => this.print({kind: 'receipt', body}),
 
-    'led.set': led => (this.set({led}), {ok: true}),
+    'led.set': led => {
+      this.set({led})
+      if (led.target !== 'CARD') this.offered = false
+      return {ok: true}
+    },
     'sound.play': sound => (this.set({sound: sound.repeatMs ? sound : null}), {ok: true}),
 
     'nfc.set': ({url}) => {

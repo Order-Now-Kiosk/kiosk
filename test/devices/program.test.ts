@@ -172,6 +172,66 @@ describe('결제 장면', () => {
     expect(of('terminal.finished')[1]).toMatchObject({result: 'APPROVED'})
   })
 
+  describe('금액보다 먼저 꽂힌 카드', () => {
+    /** 화면은 카드를 받을 때만 카드 넣는 곳의 불을 켠다 */
+    const light = (client: BridgeClient, on: boolean) => client.send('led.set', on ? {target: 'CARD', mode: 'PULSE'} : {target: 'NONE', mode: 'OFF'})
+
+    it('카드를 받는 화면에서 꽂았으면 금액이 오는 대로 읽고, 어느 결제에 쓰는지 알린다', async () => {
+      const {client, program, of} = setup()
+      await wait(10)
+      void light(client, true)
+      await wait(5)
+      program.insertCard()
+      void client.send('terminal.request', pay())
+      await wait(2000)
+      expect(of('terminal.card')).toEqual([{state: 'INSERTED', attemptId: null}, {state: 'INSERTED', attemptId: 'att_1'}])
+      expect(of('terminal.finished')).toMatchObject([{attemptId: 'att_1', result: 'APPROVED'}])
+    })
+
+    it.each<[string, (s: ReturnType<typeof setup>) => Promise<unknown>]>([
+      ['메뉴를 고르다가', async ({program}) => program.insertCard()],
+      ['결제 화면에서 꽂고 금액이 오기 전에', async ({client, program}) => {
+        void light(client, true)
+        await wait(5)
+        program.insertCard()
+        void light(client, false)
+      }],
+      ['결제 화면에서 꽂고 읽기 전에 거두고', async ({client, program}) => {
+        void light(client, true)
+        await wait(5)
+        program.insertCard()
+        void client.send('terminal.request', pay())
+        void client.send('terminal.cancel', {attemptId: 'att_1'})
+      }],
+    ])('앞 손님이 %s 떠났으면 다음 손님의 결제에 쓰지 않는다. 다시 꽂아야 읽는다', async (_, leave) => {
+      const s = setup(), {client, program, of} = s
+      await wait(10)
+      await leave(s)
+      await wait(5)
+      void light(client, true)
+      void client.send('terminal.request', {...pay('att_2'), orderId: 'ord_2'})
+      await wait(5000)
+      expect(of('terminal.finished').filter(f => f.attemptId === 'att_2')).toEqual([])
+      program.removeCard()
+      program.insertCard()
+      await wait(1700)
+      expect(of('terminal.finished').at(-1)).toMatchObject({attemptId: 'att_2', result: 'APPROVED'})
+    })
+
+    it('금액이 오자마자 빼면 읽지 않는다', async () => {
+      const {client, program, of} = setup()
+      await wait(10)
+      void light(client, true)
+      await wait(5)
+      program.insertCard()
+      void client.send('terminal.request', pay())
+      await wait(100)
+      program.removeCard()
+      await wait(5000)
+      expect(of('terminal.finished')).toEqual([])
+    })
+  })
+
   it('시간이 지나면 TIMEOUT, 읽는 중에 빼면 DECLINED', async () => {
     const {client, program, of} = setup()
     await wait(10)
