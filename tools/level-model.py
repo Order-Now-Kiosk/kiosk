@@ -165,6 +165,19 @@ class Ready(nn.Module):
         return F.softmax(torch.log(four + 1e-6) * self.heat + self.lean, 1)
 
 
+def table(p, truth):
+    """화면(src/devices/level.ts)과 같은 규칙으로 정한 단계를 맞는 단계와 견준다. 한 장씩 본 값이다."""
+    up = p.flip(1).cumsum(1).flip(1)  # up[:, k] 는 k 단계 이상일 몫
+    said = torch.where(p[:, 0] >= 0.7, 0, -1)
+    for k in (1, 2, 3):
+        said = torch.where(up[:, k] >= 0.7, k, said)
+    print('맞는 단계 | 수 | 맞게 | 한 단계 작게 | 한 단계 크게 | 두 단계 넘게 작게 | 두 단계 넘게 크게 | 추천 안 함')
+    for k in range(4):
+        s = said[truth == k]
+        off = s[s >= 0] - k
+        print(k + 1, len(s), *(int(n.sum()) for n in (off == 0, off == -1, off == 1, off <= -2, off >= 2, s < 0)))
+
+
 def main():
     net = train()
     x, y = faces('validation')
@@ -186,13 +199,8 @@ def main():
         return loss
     fit.step(closure)
     p = F.softmax(four[~half] * heat.detach() + lean.detach(), 1)
-    sure, said = p.max(1)
-    t, w = truth[~half], weigh(truth[~half])
     print('온도', heat.item(), '치우침', lean.tolist())
-    for least in (0, 0.5, 0.6, 0.7, 0.8):
-        ok = sure >= least
-        print(f'확신 {least}: 정함 {(w * ok).sum() / w.sum():.2f}, 정한 것 가운데 맞음 {(w * ok * (said == t)).sum() / (w * ok).sum():.2f}, 한 단계 안 {(w * ok * ((said - t).abs() <= 1)).sum() / (w * ok).sum():.2f}',
-              '| 단계별(모름,1,2,3,4)', [[int(((t == k) & ~ok).sum())] + [int(((t == k) & ok & (said == j)).sum()) for j in range(4)] for k in range(4)])
+    table(p, truth[~half])
 
     out = MODELS / 'level.onnx'
     torch.onnx.export(Ready(net.cpu(), heat.detach(), lean.detach()).eval(), torch.zeros(1, 3, SIZE, SIZE), out, input_names=['face'], output_names=['level'], opset_version=17, dynamo=False)

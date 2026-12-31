@@ -8,18 +8,25 @@ const none: Look = {faces: 0, shares: null}
 const times = (n: number, look: Look) => Array<Look>(n).fill(look)
 
 describe('글자 크기 단계 정하기', () => {
-  it('몫이 가장 큰 칸이 단계다', () => {
+  it('한 칸이 뚜렷하면 그 단계다', () => {
     expect(decide(times(ENOUGH, one(0.9, 0.05, 0.03, 0.02)))).toBe(1)
     expect(decide(times(ENOUGH, one(0.1, 0.8, 0.1, 0)))).toBe(2)
     expect(decide(times(ENOUGH, one(0, 0.1, 0.75, 0.15)))).toBe(3)
     expect(decide(times(ENOUGH, one(0, 0, 0.3, 0.7)))).toBe(4)
   })
-  it('확신이 0.7보다 낮으면 정하지 않는다', () => {
-    expect(decide(times(ENOUGH, one(0, 0.01, 0.3, 0.69)))).toBeNull()
+  it('이웃한 단계로 갈리면 둘 다에 맞는 작은 쪽이다', () => {
+    expect(decide(times(ENOUGH, one(0, 0.01, 0.3, 0.69)))).toBe(3)
+    expect(decide(times(ENOUGH, one(0.1, 0.4, 0.4, 0.1)))).toBe(2)
+    expect(decide(times(ENOUGH, one(0.25, 0.25, 0.25, 0.25)))).toBe(2)
+  })
+  it('1단계인지 그보다 큰지 0.7만큼 확실하지 않으면 정하지 않는다', () => {
+    expect(decide(times(ENOUGH, one(0.69, 0.31, 0, 0)))).toBeNull()
+    expect(decide(times(ENOUGH, one(0.31, 0.23, 0.23, 0.23)))).toBeNull()
   })
   it('장마다 다르면 섞은 값으로 본다', () => {
     const half = ENOUGH / 2
     expect(decide([...times(half, one(0.95, 0.05, 0, 0)), ...times(half, one(0.2, 0.8, 0, 0))])).toBeNull()
+    expect(decide([...times(half, one(0, 0, 0.1, 0.9)), ...times(half, one(0, 0, 0.6, 0.4))])).toBe(3)
   })
   it('얼굴이 둘 이상인 장이 하나라도 있으면 정하지 않는다', () => {
     expect(decide([one(1, 0, 0, 0), {faces: 2, shares: null}])).toBeNull()
