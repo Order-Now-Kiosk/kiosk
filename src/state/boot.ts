@@ -25,6 +25,8 @@ export interface Booting {
   Panel: BridgeSetup['Panel']
 }
 const AGAIN_MS = [1000, 2000, 5000, 10_000]
+/** 이만큼 답이 없으면 켜는 중이라고만 하지 않는다 */
+const LATE_MS = 10_000
 const FIRST_STORE = 'coffee'
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -46,13 +48,18 @@ export class Boot {
   }
   /** 닿을 때까지 한다. 서버가 거절한 것은 되풀이하지 않는다 */
   private async insist<T>(job: () => Promise<T>): Promise<T> {
+    const late = setTimeout(() => this.store.set({stuck: true}), LATE_MS)
     for (let n = 0; ; n++) {
       try {
         const done = await job()
+        clearTimeout(late)
         this.store.set({stuck: false})
         return done
       } catch (e) {
-        if (['DEVICE_REVOKED', 'CODE_REJECTED'].includes(codeOf(e))) throw e
+        if (['DEVICE_REVOKED', 'CODE_REJECTED'].includes(codeOf(e))) {
+          clearTimeout(late)
+          throw e
+        }
         console.warn('켜는 중', e)
         this.store.set({stuck: n > 1 || e instanceof ApiError})
         // 지원이 끝난 판이면 새 판을 받아야 한다

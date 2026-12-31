@@ -80,7 +80,8 @@ export class Menu {
   private words(item: Item, options: Options, easy: boolean) {
     return this.picked(item, options)
       .filter(([g, o]) => !usual(g, o) && !declines(g, o))
-      .map(([g, o]) => ({many: !one(g), text: one(g) ? this.word(o, easy) : easy ? o.easyName : o.name}))
+      // ‘없이’, ‘적게’만으로는 무엇이 없는지 모른다. 안 골라도 되는 묶음은 늘 풀어 쓴 이름으로 적는다
+      .map(([g, o]) => ({many: !one(g), text: one(g) ? this.word(o, easy || !g.min) : easy ? o.easyName : o.name}))
   }
   describe(item: Item, options: Options, easy = true): string {
     return this.bowl(item, this.words(item, options, easy).map(w => w.text)).join(' · ') || item.serving || ''

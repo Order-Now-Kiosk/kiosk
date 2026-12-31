@@ -13,13 +13,13 @@ function Plain({onTap = () => {}, children}: {onTap?: (a: string, v?: string) =>
   return <Frame frame={root} className="l3" onTap={onTap}><div className="main">{children}</div></Frame>
 }
 
-/** 메뉴판을 받기 전. 서버에 닿지 않으면 주문할 수 없다고 바로 말한다 */
-function Starting({stuck}: {stuck: boolean}) {
-  return <Plain><div className="done sad">
-    <h1><T>{stuck ? '지금은 여기서\n주문할 수 없어요' : '준비하고 있어요'}</T></h1>
-    {stuck ? <p className="safe"><T>계산대에서 도와드릴게요.</T></p> : <div className="load" aria-hidden="true"><i /><i /><i /></div>}
-  </div></Plain>
-}
+/** 메뉴판을 받기 전. index.html 에 먼저 떠 있던 그림과 같다 */
+const Starting = () => <img className="boot" src="./boot.svg" alt="준비하고 있어요" />
+
+/** 서버에 닿지 않으면 로고로 가리지 않고 주문할 수 없다고 말한다 */
+const Closed = () => <Plain><div className="done sad">
+  <h1><T>{'지금은 여기서\n주문할 수 없어요'}</T></h1><p className="safe"><T>계산대에서 도와드릴게요.</T></p>
+</div></Plain>
 
 /** 점주가 만든 8자리 번호로 이 기기를 매장에 등록한다 */
 function Register({boot, refused, asking}: {boot: Boot; refused: string; asking: boolean}) {
@@ -57,7 +57,7 @@ class Fallen extends Component<{children: ReactNode}, {fallen: boolean}> {
     setTimeout(() => location.reload(), RELOAD_MS)
   }
   override render(): ReactNode {
-    return this.state.fallen ? <Starting stuck /> : this.props.children
+    return this.state.fallen ? <Closed /> : this.props.children
   }
 }
 
@@ -71,7 +71,7 @@ function Running({kiosk}: {kiosk: Kiosk}) {
 export function App({boot}: {boot: Boot}) {
   const b: Booting = useSyncExternalStore(boot.store.subscribe, boot.store.get), {Panel} = b
   return <>
-    {b.step === 'register' ? <Register boot={boot} refused={b.refused} asking={b.asking} /> : b.kiosk ? <Fallen><Running kiosk={b.kiosk} /></Fallen> : <Starting stuck={b.stuck} />}
+    {b.step === 'register' ? <Register boot={boot} refused={b.refused} asking={b.asking} /> : b.kiosk ? <Fallen><Running kiosk={b.kiosk} /></Fallen> : b.stuck ? <Closed /> : <Starting />}
     {Panel && <Panel />}
   </>
 }

@@ -6,6 +6,7 @@ import {extname, join, normalize} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright-core'
 import {createServer as createVite} from 'vite'
+import {brand} from '../src/styles/brand.ts'
 
 const here = fileURLToPath(new URL('..', import.meta.url)), prd = join(here, '../PRD'), out = join(here, 'shots'), only = process.argv[2]
 if (!existsSync(join(prd, 'kiosk.html'))) {
@@ -18,7 +19,9 @@ const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const mock = createServer((req, res) => {
   const file = join(prd, normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)))
   if (!existsSync(file)) return res.writeHead(404).end()
-  res.writeHead(200, {'content-type': TYPES[extname(file)] ?? 'application/octet-stream'}).end(readFileSync(file))
+  // 로고에 맞춰 바꾼 두 색은 시안에도 끼워 놓고 견준다
+  const body = readFileSync(file), text = /\.(css|js|html)$/.test(file)
+  res.writeHead(200, {'content-type': TYPES[extname(file)] ?? 'application/octet-stream'}).end(text ? brand.paint(body.toString()) : body)
 })
 await new Promise(r => mock.listen(5491, '127.0.0.1', r))
 const vite = await createVite({root: here, logLevel: 'error', server: {host: '127.0.0.1', port: 5492, strictPort: true, hmr: false}})

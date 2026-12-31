@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
-import tokens from '../../contracts/order-now.tokens.json'
+import {motion} from '../../contracts/order-now.tokens.json'
 import type {Screen} from '../state/state'
 import {Food} from './parts'
 import {T} from './Text'
@@ -74,7 +74,7 @@ function Fly() {
       {visibility: 'visible', transform: `translate(${a.x}px,${a.y}px) scale(1)`, opacity: 1},
       {visibility: 'visible', transform: `translate(${(a.x + b.x) / 2 + 60}px,${a.y - 140}px) scale(1.12)`, opacity: 1, offset: 0.35},
       {visibility: 'visible', transform: `translate(${b.x + 40}px,${b.y - 40}px) scale(.25)`, opacity: 0.5},
-    ], {duration: tokens.motion.addToCartMs, easing: 'cubic-bezier(.5,0,.3,1)'})
+    ], {duration: motion.addToCartMs, easing: 'cubic-bezier(.5,0,.3,1)'})
     return () => run.cancel()
   }, [flown])
   useEffect(() => {
@@ -89,7 +89,7 @@ export function Pointer() {
   const {s} = useView(), [stuck, setStuck] = useState<unknown>(null), waits = s.level === 4 && !s.dialog && !s.read && !s.busy
   useEffect(() => {
     if (!waits) return
-    const t = setTimeout(() => setStuck(s), tokens.motion.nudgeAfterMs)
+    const t = setTimeout(() => setStuck(s), motion.nudgeAfterMs)
     return () => clearTimeout(t)
   }, [s, waits])
   const tip = waits && stuck === s ? TIP[s.screen] ?? null : null

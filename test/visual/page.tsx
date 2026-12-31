@@ -69,7 +69,7 @@ function show(m: MockState): void {
     draft: m.draft && {itemId: m.draft.item, options: chosen(m.draft), quantity: m.draft.qty, lineId: m.draft.edit ? String(m.draft.edit) : null, part: m.draft.part, back: 'menu'},
     dialog: m.dlg && toDialog(m.dlg), heard: m.heard,
     toast: m.toast && {...(m.toast.item ? {item: {itemId: m.toast.item, options: toOptions(m.toast.sel)}} : {}), title: m.toast.b, text: m.toast.s, sum: m.toast.sum, ...(m.toast.fix ? {fix: '1'} : {}), ...(m.toast.un ? {undo: m.toast.un} : {})},
-    order: m.screen === 'done' ? ({totalWon, fulfillment, ticket: {number: m.no, counter: '2번 창구'}} as State['order']) : null,
+    order: ['done', 'void'].includes(m.screen) ? ({totalWon, fulfillment, ticket: {number: m.no, counter: '2번 창구'}, refund: {status: 'SUCCEEDED'}} as State['order']) : null,
     busy: m.busy, take: m.take === 'end' ? null : m.take, nag: m.nag, cash: m.cash, phone: m.phone, brought: m.brought, help: m.help,
   }
   clock.set({left: 120})

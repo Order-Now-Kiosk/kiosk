@@ -1,6 +1,9 @@
 /* 시안(kiosk.css)에 없던 상태에 쓰는 것만. 색과 크기는 시안의 것을 따른다 */
 @font-face{font-family:Pretendard;font-weight:45 920;font-display:swap;src:url("pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2-variations")}
 
+/* 켜지는 동안. 바탕은 시작 그림(boot.svg)과 같은 색이다 */
+.boot{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#2F45FF}
+
 /* 쓸 수 없는 부품의 단추를 뺀 자리 */
 .quick .solo{grid-column:1/3}
 
