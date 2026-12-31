@@ -633,7 +633,7 @@
           "printed": true
         }
       },
-      "note": "실제 단말기를 붙이면 회사가 정한 항목을 더 찍을 수 있다."
+      "note": "실제 단말기를 붙이면 회사가 정한 항목을 더 찍을 수 있다. 자르기 전에 맨 아래에 Order Now 로고를 찍는다. 그림은 기기 프로그램이 갖고 있다. 폭 384점 프린터는 ticket-logo-384.png, 576점은 ticket-logo-576.png(assets/brand/6_print)."
     },
     {
       "type": "led.set",

@@ -25,7 +25,7 @@ export interface Booting {
   Panel: BridgeSetup['Panel']
 }
 const AGAIN_MS = [1000, 2000, 5000, 10_000]
-/** 이만큼 답이 없으면 켜는 중이라고만 하지 않는다 */
+/** 이만큼 이어지지 않으면 시작 그림을 거두고 주문할 수 없다고 말한다 */
 const LATE_MS = 10_000
 const FIRST_STORE = 'coffee'
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -61,7 +61,6 @@ export class Boot {
           throw e
         }
         console.warn('켜는 중', e)
-        this.store.set({stuck: n > 1 || e instanceof ApiError})
         // 지원이 끝난 판이면 새 판을 받아야 한다
         if (codeOf(e) === 'UPGRADE_REQUIRED') await wait(60_000).then(() => location.reload())
         await wait(AGAIN_MS[Math.min(n, AGAIN_MS.length - 1)]!)

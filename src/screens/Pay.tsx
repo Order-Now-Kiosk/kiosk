@@ -38,7 +38,7 @@ const Reader = () => <svg viewBox="0 0 400 400">
   <rect x="50" y="24" width="300" height="196" rx="26" fill="#2a2e37" /><rect x="82" y="50" width="236" height="76" rx="10" fill="#cfe3ff" />
   <path d="M182 88h36M200 72v32" stroke="#2a2e37" strokeWidth="0" /><rect x="104" y="160" width="192" height="32" rx="16" fill="#000" stroke="#6ef0a1" strokeWidth="6" />
   <g style={{clipPath: 'inset(176px 0 0 0)'}}><rect width="400" height="400" fill="none" /><g className="slot">
-    <rect x="137" y="126" width="126" height="200" rx="14" fill="#4b3fe0" /><rect x="184" y="146" width="32" height="38" rx="6" fill="#f2c65c" />
+    <rect x="137" y="126" width="126" height="200" rx="14" fill="#2f45ff" /><rect x="184" y="146" width="32" height="38" rx="6" fill="#f2c65c" />
     <path d="M156 288h50M156 304h32" stroke="#fff" strokeWidth="7" strokeLinecap="round" opacity=".8" />
   </g></g>
 </svg>

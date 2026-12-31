@@ -25,8 +25,8 @@ function LevelPicture({i, cols, rows}: {i: number; cols: number; rows: number}) 
   const w = (74 - 4 * (cols - 1)) / cols, h = (i > 1 ? 96 : i ? 70 : 78) / rows - 4
   return <svg viewBox="0 0 90 160">
     <rect x="2" y="2" width="86" height="156" rx="8" fill="#fff" stroke="#8a909a" strokeWidth="3" />
-    {[...Array(rows * cols).keys()].map(n => <rect key={n} x={8 + (n % cols) * (w + 4)} y={34 + Math.floor(n / cols) * (h + 4)} width={w} height={h} rx="3" fill="#8f87ee" />)}
-    <rect x="8" y="10" width={i > 1 ? 60 : 74} height={i > 1 ? 16 : 10} rx="3" fill="#cfd3d9" /><rect x="8" y="138" width="74" height="13" rx="3" fill="#4b3fe0" />
+    {[...Array(rows * cols).keys()].map(n => <rect key={n} x={8 + (n % cols) * (w + 4)} y={34 + Math.floor(n / cols) * (h + 4)} width={w} height={h} rx="3" fill="#8a97ff" />)}
+    <rect x="8" y="10" width={i > 1 ? 60 : 74} height={i > 1 ? 16 : 10} rx="3" fill="#cfd3d9" /><rect x="8" y="138" width="74" height="13" rx="3" fill="#2f45ff" />
   </svg>
 }
 

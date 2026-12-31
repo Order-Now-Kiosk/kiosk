@@ -2,13 +2,13 @@
 @font-face{font-family:Pretendard;font-weight:45 920;font-display:swap;src:url("pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2-variations")}
 
 /* 켜지는 동안. 바탕은 시작 그림(boot.svg)과 같은 색이다 */
-.boot{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#2F45FF}
+.boot{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#2f45ff}
 
 /* 쓸 수 없는 부품의 단추를 뺀 자리 */
 .quick .solo{grid-column:1/3}
 
 /* 결제 방법은 카드와 현금 둘 */
-.big.two-ways .r{max-height:480px}.big .r.payc{background:#4b3fe0;color:#fff}.big .r.payc small{color:#e6e4ff}.big .r.payc .ar{color:#fff}.payic.cash svg{stroke:#16181d}
+.big.two-ways .r{max-height:480px}.big .r.payc{background:#2f45ff;color:#fff}.big .r.payc small{color:#e3e7ff}.big .r.payc .ar{color:#fff}.payic.cash svg{stroke:#16181d}
 .pays.two-ways{grid-template-columns:1fr}.pays.two-ways .wide{grid-column:1}.pays .wide.cash{background:var(--card);border:3px solid #c9cdd5;color:var(--ink)}.pays .wide.cash small{color:var(--sub)}
 .l2.low .pays.two-ways .wide{height:260px}
 .dlg .bs .under{font-size:36px;font-weight:600}

@@ -2,7 +2,7 @@
   "version": "0.6",
   "about": "화면 값. 키오스크는 1080×1920 px, 휴대폰은 402×874 pt 기준이다. 시안의 CSS 에서 읽은 값이고 실물 기기에서 확인하기 전이다.",
   "color": {
-    "action": "#4b3fe0",
+    "action": "#2f45ff",
     "onAction": "#ffffff",
     "ink": "#16181d",
     "sub": "#5d636e",
@@ -10,20 +10,21 @@
     "background": "#f3f4f6",
     "surface": "#ffffff",
     "surfaceSoft": "#f1f2f6",
-    "selected": "#edecff",
+    "selected": "#e9ecff",
     "border": "#d3d6dc",
     "disabled": "#c3c7ce",
     "highlight": "#ff5a1f",
     "readFocus": "#ffb800",
     "utility": "#1b1e25",
     "state": {
-      "info": {"background": "#edecff", "ink": "#16181d"},
+      "info": {"background": "#e9ecff", "ink": "#16181d"},
       "success": {"background": "#1fb566", "ink": "#06331b", "text": "#0a6b3c"},
       "warning": {"background": "#fff3d6", "ink": "#16181d"},
       "danger": {"background": "#ffe9e6", "border": "#c62828", "text": "#b3261e", "badge": "#d9363e"},
       "readyTicket": {"background": "#16181d", "ink": "#ffffff", "accent": "#7df0ae"}
     }
   },
+  "logo": {"cobalt": "#2f45ff", "pink": "#ff6fa5", "ink": "#12164a"},
   "highContrast": {
     "background": "#000000",
     "surface": "#000000",
