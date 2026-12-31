@@ -18,7 +18,9 @@ class Camera {
   private readonly watchers = new Set<(state: CameraState) => void>()
   private readonly allowWatchers = new Set<() => void>()
   private users = 0
-  private opening: Promise<HTMLVideoElement> | null = null
+  private opening: Promise<HTMLVideoElement | null> | null = null
+  /** 끌 때마다 하나 는다. 켜는 도중에 꺼졌는지 이것으로 안다 */
+  private turn = 0
   private stream: MediaStream | null = null
   private failure: string | null = null
   private hidden = false
@@ -112,23 +114,34 @@ class Camera {
       if (--this.users === 0) this.off()
     }
     try {
-      return {video: await (this.opening ??= this.on()), release}
+      return {video: await this.open(), release}
     } catch (error) {
       release()
       throw error
     }
   }
 
-  private async on() {
+  /** 켜는 도중에 꺼졌다 다시 켜졌으면 새로 켠 것을 기다린다. */
+  private async open(): Promise<HTMLVideoElement> {
+    for (;;) {
+      const video = await (this.opening ??= this.on())
+      if (video) return video
+      if (!this.allowed || this.state.part !== 'READY') throw new Error('CAMERA_OFF')
+    }
+  }
+
+  /** 켜는 사이에 꺼졌으면 늦게 온 스트림을 바로 끄고 null */
+  private async on(): Promise<HTMLVideoElement | null> {
+    const {turn} = this
     const pick = this.chosen
     const size = {width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 15, max: 30}}
     const get = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({audio: false, video})
     try {
       const front = {...size, facingMode: {ideal: 'user'}}
       const stream = await (pick ? get({...size, deviceId: {exact: pick}}).catch(() => get(front)) : get(front))
-      if (!this.users) {
+      if (turn !== this.turn) {
         stream.getTracks().forEach(t => t.stop())
-        throw new Error('CAMERA_OFF')
+        return null
       }
       this.stream = stream
       stream.getVideoTracks()[0]!.addEventListener('ended', () => {
@@ -137,10 +150,12 @@ class Camera {
       })
       const video = Object.assign(document.createElement('video'), {srcObject: stream, muted: true, playsInline: true})
       await video.play()
+      if (turn !== this.turn) return null
       this.failure = null
       void this.check()
       return video
     } catch (error) {
+      if (turn !== this.turn) return null
       this.off()
       const name = (error as Error).name
       if (name === 'NotAllowedError') this.failure = '카메라 권한 꺼짐'
@@ -154,6 +169,7 @@ class Camera {
   }
 
   private off() {
+    this.turn++
     this.stream?.getTracks().forEach(t => t.stop())
     this.stream = null
     this.opening = null

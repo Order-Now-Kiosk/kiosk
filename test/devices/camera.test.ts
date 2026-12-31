@@ -114,6 +114,30 @@ describe.skipIf(!chrome)('카메라', () => {
     expect(outside).toEqual([])
   }, 60_000)
 
+  it('켜지는 도중에 껐다 켜도 스트림은 하나이고, 이어서 읽고, 놓으면 꺼진다', async () => {
+    const {page} = await open(FAKE, ALLOW, `--use-file-for-fake-video-capture=${join(folder, 'qr.y4m')}`)
+    await page.evaluate(async () => {
+      const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
+      await device.levelAdvisor.available()
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      const slow = [400, 0]
+      navigator.mediaDevices.getUserMedia = async want => {
+        await wait(slow.shift() ?? 0)
+        return real(want)
+      }
+      void device.bridge.send('qr.set', {on: true})
+      await wait(50)
+      device.cameraUse.allow(false)
+      device.cameraUse.allow(true)
+      await device.levelAdvisor.recommend(AbortSignal.timeout(1500))
+    })
+    expect(await live(page)).toBe(1)
+    await page.waitForFunction(() => device.events.some(e => e.type === 'qr.scanned'), null, {timeout: 15_000})
+    await page.evaluate(() => device.bridge.send('qr.set', {on: false}))
+    await page.waitForTimeout(1000)
+    expect(await live(page)).toBe(0)
+  }, 40_000)
+
   it('권한을 거절하면 고장으로 알린다', async () => {
     const {page} = await open(FAKE, '--deny-permission-prompts')
     await page.evaluate(() => device.bridge.send('qr.set', {on: true}).catch(() => null))
