@@ -1,0 +1,1596 @@
+{
+  "about": "키오스크 화면과 기기 프로그램(OrderNow Bridge)이 주고받는 메시지. 기기 프로그램은 같은 PC 에서 돌고 카드 단말기, 프린터, 불빛, NFC, QR코드 읽는 창, 이어폰 잭, 키패드, 마이크를 맡는다. 손님 말을 글과 할 일 목록으로 바꾸는 것도 여기서 한다. 모의 기기도 똑같은 형식을 쓴다. 화면은 상대가 진짜인지 모의인지 몰라야 한다.",
+  "transport": {
+    "url": "ws://127.0.0.1:18444",
+    "protocol": "ordernow.bridge.v1",
+    "auth": "기기 프로그램이 켜질 때 만든 임의 문자열을 화면 실행 인자로 넘기고, 화면은 hello 에 담는다. 다르면 끊는다.",
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "id",
+        "replyTo",
+        "type",
+        "payload"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "replyTo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        }
+      }
+    },
+    "rules": [
+      "화면이 보낸 명령(command)에는 replyTo 가 같은 result 또는 error 가 한 번 온다.",
+      "기기에서 먼저 생긴 일은 event 로 온다. replyTo 는 null 이다.",
+      "같은 id 의 명령이 다시 오면 다시 실행하지 않고 처음 결과를 돌려준다. 단말기 승인은 attemptId 로도 중복을 막는다.",
+      "연결이 끊기면 1초마다 다시 붙는다. 붙으면 화면이 hello 를 보내고 hello.result 로 지금 상태를 받는다.",
+      "기기 프로그램은 승인 결과를 화면에 보내기 전에 자기 저장소에 먼저 적는다. 화면이 꺼져도 terminal.last 로 다시 물을 수 있다."
+    ]
+  },
+  "commands": [
+    {
+      "type": "hello",
+      "dir": "to-bridge",
+      "when": "붙은 직후",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "secret",
+          "appVersion"
+        ],
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "appVersion": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "secret": "b8f1…",
+        "appVersion": "1.0.0"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bridgeVersion",
+            "mock",
+            "terminal",
+            "printer",
+            "nfc",
+            "qr",
+            "headset",
+            "cardInserted",
+            "voice"
+          ],
+          "properties": {
+            "bridgeVersion": {
+              "type": "string"
+            },
+            "mock": {
+              "type": "boolean"
+            },
+            "terminal": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "terminalId",
+                "status",
+                "supportsInquiry",
+                "supportsCancelByReference"
+              ],
+              "properties": {
+                "terminalId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "READY",
+                    "BUSY",
+                    "ERROR",
+                    "NONE"
+                  ]
+                },
+                "supportsInquiry": {
+                  "type": "boolean"
+                },
+                "supportsCancelByReference": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "printer": {
+              "enum": [
+                "READY",
+                "PAPER_LOW",
+                "PAPER_OUT",
+                "ERROR",
+                "NONE"
+              ]
+            },
+            "nfc": {
+              "enum": [
+                "READY",
+                "ERROR",
+                "NONE"
+              ],
+              "description": "휴대폰이 읽는 태그. NONE 은 부품이 없는 기종, ERROR 는 있는데 안 되는 것"
+            },
+            "qr": {
+              "enum": [
+                "READY",
+                "ERROR",
+                "NONE"
+              ],
+              "description": "휴대폰에 뜬 QR코드를 읽는 창. nfc 와 qr 가운데 READY 인 것으로 ‘휴대폰 주문 받기’ 안내를 정한다. 둘 다 아니면 그 단추를 감춘다"
+            },
+            "headset": {
+              "type": "boolean"
+            },
+            "cardInserted": {
+              "type": "boolean"
+            },
+            "voice": {
+              "enum": [
+                "READY",
+                "LOADING",
+                "TOO_SLOW",
+                "ERROR",
+                "NONE"
+              ],
+              "description": "말로 주문. READY 가 아니면 단추를 보이지 않는다"
+            }
+          }
+        },
+        "example": {
+          "bridgeVersion": "1.0.0",
+          "mock": true,
+          "terminal": {
+            "terminalId": "t3",
+            "status": "READY",
+            "supportsInquiry": true,
+            "supportsCancelByReference": true
+          },
+          "printer": "READY",
+          "nfc": "NONE",
+          "qr": "READY",
+          "headset": false,
+          "cardInserted": false,
+          "voice": "READY"
+        }
+      }
+    },
+    {
+      "type": "terminal.request",
+      "dir": "to-bridge",
+      "when": "결제 방법 화면이 열리고 서버가 결제 시도를 만든 뒤. 손님이 ‘카드’를 누르지 않고 바로 꽂아도 읽는다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attemptId",
+          "orderId",
+          "amountWon",
+          "timeoutSec"
+        ],
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "amountWon": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "timeoutSec": {
+            "type": "integer"
+          }
+        }
+      },
+      "example": {
+        "attemptId": "att_01KDT4QZ8M0000000000000001",
+        "orderId": "ord_01KDT4QZ8M0000000000000009",
+        "amountWon": 4000,
+        "timeoutSec": 120
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "waiting"
+          ],
+          "properties": {
+            "waiting": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "waiting": true
+        }
+      },
+      "note": "결과는 terminal.finished 이벤트로 온다. 보내기 전에 화면은 attemptId 를 기기에 저장한다. 결제 방법 화면에서는 120초, 카드 화면에서는 60초를 기다린다. ‘카드’를 누르면 시도는 그대로 두고 화면만 바꾸며, 그때부터 화면이 60초를 센 뒤 terminal.cancel 을 보낸다."
+    },
+    {
+      "type": "terminal.cancel",
+      "dir": "to-bridge",
+      "when": "카드를 읽기 전에 그만둘 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attemptId"
+        ],
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "attemptId": "att_01KDT4QZ8M0000000000000001"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cancelled",
+            "alreadyRead"
+          ],
+          "properties": {
+            "cancelled": {
+              "type": "boolean"
+            },
+            "alreadyRead": {
+              "type": "boolean"
+            }
+          }
+        },
+        "example": {
+          "cancelled": true,
+          "alreadyRead": false
+        }
+      },
+      "note": "alreadyRead 가 true 면 취소되지 않은 것이다. 결과를 기다린다."
+    },
+    {
+      "type": "terminal.last",
+      "dir": "to-bridge",
+      "when": "켜졌을 때 끝맺지 못한 결제가 있거나 결과를 못 받았을 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attemptId"
+        ],
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "attemptId": "att_01KDT4QZ8M0000000000000001"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "found",
+            "finished",
+            "confirmedNone"
+          ],
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "finished": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "confirmedNone": {
+              "type": "boolean"
+            }
+          }
+        },
+        "example": {
+          "found": false,
+          "finished": null,
+          "confirmedNone": false
+        }
+      },
+      "note": "찾으면 finished 는 terminal.finished 의 payload 와 같은 모양이다. found:false 는 이 기기가 모른다는 뜻이고 돈이 안 나갔다는 뜻이 아니다. 단말기 회사가 그런 거래가 없다고 확정했을 때만 confirmedNone 이 true 이고, 그때만 서버에 NOT_FOUND 를 올린다. 다른 손님이 결제하는 중이면 BUSY 이고 끝난 뒤 다시 묻는다."
+    },
+    {
+      "type": "terminal.refund",
+      "dir": "to-bridge",
+      "when": "서버가 refund.changed(PENDING)를 보냈을 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "refundId",
+          "terminalTxId",
+          "approvalNo",
+          "approvedOn",
+          "amountWon"
+        ],
+        "properties": {
+          "refundId": {
+            "type": "string"
+          },
+          "terminalTxId": {
+            "type": "string"
+          },
+          "approvalNo": {
+            "type": "string"
+          },
+          "approvedOn": {
+            "type": "string"
+          },
+          "amountWon": {
+            "type": "integer"
+          }
+        }
+      },
+      "example": {
+        "refundId": "ref_01KDT4QZ8M0000000000000001",
+        "terminalTxId": "T3-000182",
+        "approvalNo": "30012345",
+        "approvedOn": "2026-12-31",
+        "amountWon": 4000
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "refunded",
+            "terminalTxId",
+            "needsCard"
+          ],
+          "properties": {
+            "refunded": {
+              "type": "boolean"
+            },
+            "terminalTxId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "needsCard": {
+              "type": "boolean"
+            }
+          }
+        },
+        "example": {
+          "refunded": true,
+          "terminalTxId": "T3-000183",
+          "needsCard": false
+        }
+      },
+      "note": "취소할 때 카드가 다시 필요한지는 단말기 회사마다 다르다. 모의 기기는 카드 없이 취소한다."
+    },
+    {
+      "type": "printer.ticket",
+      "dir": "to-bridge",
+      "when": "매장이 주문을 받았고 꽂힌 카드가 없을 때. 주문마다 한 번",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "number",
+          "storeName",
+          "counter",
+          "fulfillmentLabel",
+          "lines",
+          "totalWon",
+          "printedAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 101,
+            "maximum": 999
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "counter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fulfillmentLabel": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "detail",
+                "quantity"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "totalWon": {
+            "type": "integer"
+          },
+          "printedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "orderId": "ord_01KDT4QZ8M0000000000000009",
+        "number": 128,
+        "storeName": "모은커피 시청점",
+        "counter": "2번 창구",
+        "fulfillmentLabel": "포장",
+        "lines": [
+          {
+            "label": "아메리카노",
+            "detail": "차갑게 · 큰 컵",
+            "quantity": 1
+          }
+        ],
+        "totalWon": 4000,
+        "printedAt": "2026-12-31 12:00"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "printed"
+          ],
+          "properties": {
+            "printed": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "printed": true
+        }
+      },
+      "note": "같은 orderId 로 다시 보내면 ‘다시 뽑음’을 찍는다. 번호는 같다."
+    },
+    {
+      "type": "printer.receipt",
+      "dir": "to-bridge",
+      "when": "printer.ticket 바로 뒤. 서버의 getReceipt 답을 그대로 넘긴다. 같은 종이에 이어 찍고 마지막에 한 번 자른다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "storeName",
+          "businessNo",
+          "lines",
+          "totalWon",
+          "supplyWon",
+          "vatWon",
+          "cardName",
+          "maskedPan",
+          "approvalNo",
+          "approvedAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "businessNo": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "quantity",
+                "amountWon"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "amountWon": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "totalWon": {
+            "type": "integer"
+          },
+          "supplyWon": {
+            "type": "integer"
+          },
+          "vatWon": {
+            "type": "integer"
+          },
+          "cardName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maskedPan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvalNo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "example": {
+        "orderId": "ord_01KDT4QZ8M0000000000000009",
+        "storeName": "모은커피 시청점",
+        "businessNo": "000-00-00000",
+        "lines": [
+          {
+            "label": "아메리카노",
+            "quantity": 1,
+            "amountWon": 4000
+          }
+        ],
+        "totalWon": 4000,
+        "supplyWon": 3636,
+        "vatWon": 364,
+        "cardName": "체험카드",
+        "maskedPan": "1234-56**-****-7890",
+        "approvalNo": "30012345",
+        "approvedAt": "2026-12-31 12:00"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "printed"
+          ],
+          "properties": {
+            "printed": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "printed": true
+        }
+      },
+      "note": "실제 단말기를 붙이면 회사가 정한 항목을 더 찍을 수 있다."
+    },
+    {
+      "type": "led.set",
+      "dir": "to-bridge",
+      "when": "손댈 곳이 바뀔 때. 불은 한 번에 한 곳만 켠다.",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target",
+          "mode"
+        ],
+        "properties": {
+          "target": {
+            "enum": [
+              "NFC",
+              "QR",
+              "CARD",
+              "PAPER",
+              "NONE"
+            ]
+          },
+          "mode": {
+            "enum": [
+              "OFF",
+              "SOLID",
+              "PULSE"
+            ]
+          }
+        }
+      },
+      "example": {
+        "target": "CARD",
+        "mode": "PULSE"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "type": "nfc.set",
+      "dir": "to-bridge",
+      "when": "첫 화면일 때 50초마다, 한 번 쓴 뒤. nfc 가 READY 일 때만 부른다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "example": {
+        "url": "https://ordernow.example/k/dev_01KDT4QZ8M0000000000000003?c=q3Vd7mXn0aKf2TzPLr8YwA"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "null 이면 태그를 비운다. 다른 손님이 주문하는 동안에는 비워 둔다."
+    },
+    {
+      "type": "qr.set",
+      "dir": "to-bridge",
+      "when": "QR코드 읽는 창을 켜거나 끌 때. 카드 화면과 결제 중에는 끄고 나머지 화면에서는 켠다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        }
+      },
+      "example": {
+        "on": true
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "qr 이 READY 일 때만 부른다. 읽는 빛이 늘 켜져 있으면 손님이 카드 넣는 곳으로 착각한다."
+    },
+    {
+      "type": "sound.play",
+      "dir": "to-bridge",
+      "when": "귀로 자리를 찾게 할 때 (소리로 주문)",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target",
+          "repeatMs"
+        ],
+        "properties": {
+          "target": {
+            "enum": [
+              "CARD",
+              "PAPER"
+            ]
+          },
+          "repeatMs": {
+            "type": "integer"
+          }
+        }
+      },
+      "example": {
+        "target": "CARD",
+        "repeatMs": 2200
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "그 자리의 작은 스피커에서 낸다. 없으면 이어폰으로 낸다. repeatMs 0 이면 멈춘다."
+    },
+    {
+      "type": "voice.prepare",
+      "dir": "to-bridge",
+      "when": "켜졌을 때, 메뉴판이나 모델의 판이 바뀌었을 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "catalogVersion",
+          "catalog",
+          "stt",
+          "nlu"
+        ],
+        "properties": {
+          "catalogVersion": {
+            "type": "integer"
+          },
+          "catalog": {
+            "type": "object",
+            "description": "openapi 의 Catalog 그대로. 힌트와 메뉴 이름 대조에 쓴다"
+          },
+          "stt": {
+            "enum": [
+              "DEVICE",
+              "DEVICE_SMALL",
+              "CLOUD"
+            ]
+          },
+          "nlu": {
+            "enum": [
+              "DEVICE",
+              "CLOUD"
+            ]
+          }
+        }
+      },
+      "example": {
+        "catalogVersion": 18,
+        "catalog": {
+          "storeId": "coffee"
+        },
+        "stt": "DEVICE",
+        "nlu": "DEVICE"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "selfTestMs",
+            "stt",
+            "nlu"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "READY",
+                "TOO_SLOW",
+                "ERROR"
+              ]
+            },
+            "selfTestMs": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "stt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "nlu": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "example": {
+          "state": "READY",
+          "selfTestMs": 640,
+          "stt": "cohere-2.0-int8",
+          "nlu": "ax-voice-3"
+        }
+      },
+      "note": "voice-hints.json 과 메뉴판으로 힌트 목록을 만들고, 3초짜리 시험 녹음을 받아 적어 본다. 1.5초를 넘기면 TOO_SLOW 다."
+    },
+    {
+      "type": "voice.start",
+      "dir": "to-bridge",
+      "when": "손님이 ‘말로 주문’을 눌렀을 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "silenceMs",
+          "maxMs"
+        ],
+        "properties": {
+          "silenceMs": {
+            "type": "integer",
+            "description": "이만큼 조용하면 말이 끝난 것으로 본다"
+          },
+          "maxMs": {
+            "type": "integer"
+          }
+        }
+      },
+      "example": {
+        "silenceMs": 800,
+        "maxMs": 15000
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "한마디가 끝날 때마다 voice.heard 를 보내고 계속 듣는다. 안내 음성을 내는 동안은 듣지 않는다."
+    },
+    {
+      "type": "voice.stop",
+      "dir": "to-bridge",
+      "when": "그만 말할 때, 카드 화면으로 갈 때, 첫 화면으로 갈 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      },
+      "example": {},
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "마이크를 끄고 받아 둔 소리와 글을 지운다."
+    },
+    {
+      "type": "voice.interpret",
+      "dir": "to-bridge",
+      "when": "voice.heard 를 받은 바로 뒤. nlu 가 DEVICE 일 때만",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utteranceId",
+          "text",
+          "context"
+        ],
+        "properties": {
+          "utteranceId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "context": {
+            "type": "object",
+            "description": "screen, cart, lastChange, focus, pending. 화면이 지금 보이는 것을 넘긴다"
+          }
+        }
+      },
+      "example": {
+        "utteranceId": "utt_01KDT4QZ8M0000000000000042",
+        "text": "아이스 아메리카노 큰 거 하나 줘",
+        "context": {
+          "screen": "MENU",
+          "cart": {
+            "lines": []
+          },
+          "lastChange": null,
+          "focus": null,
+          "pending": null
+        }
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ops",
+            "ms"
+          ],
+          "properties": {
+            "ops": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "description": "voice.schema.json 의 ops"
+            },
+            "ms": {
+              "type": "integer"
+            }
+          }
+        },
+        "example": {
+          "ops": [
+            {
+              "op": "ADD",
+              "itemId": "ame",
+              "name": "아메리카노",
+              "quantity": 1,
+              "choices": [
+                {
+                  "groupId": "temp",
+                  "optionIds": [
+                    "ice"
+                  ],
+                  "said": "아이스"
+                },
+                {
+                  "groupId": "size",
+                  "optionIds": [
+                    "l"
+                  ],
+                  "said": "큰 거"
+                }
+              ],
+              "unsupported": [],
+              "said": "아이스 아메리카노 큰 거 하나 줘"
+            }
+          ],
+          "ms": 14
+        }
+      },
+      "note": "화면은 받은 ops 를 고치지 않고 resolveVoice 에 싣는다."
+    },
+    {
+      "type": "app.alive",
+      "dir": "to-bridge",
+      "when": "10초마다. 30초 동안 안 오면 기기 프로그램이 화면을 스스로 다시 켠다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "screen"
+        ],
+        "properties": {
+          "screen": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "screen": "menu"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "type": "app.restart",
+      "dir": "to-bridge",
+      "when": "서버가 device.command(RESTART)를 보냈을 때",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              "STAFF",
+              "UPDATE"
+            ]
+          }
+        }
+      },
+      "example": {
+        "reason": "STAFF"
+      },
+      "result": {
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok"
+          ],
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          }
+        },
+        "example": {
+          "ok": true
+        }
+      },
+      "note": "화면 프로그램만 다시 켠다. 켜지면 hello 뒤에 끝맺지 못한 결제를 terminal.last 로 먼저 묻는다."
+    }
+  ],
+  "events": [
+    {
+      "type": "terminal.card",
+      "dir": "to-screen",
+      "when": "카드가 들어왔거나 나갔다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "attemptId"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "INSERTED",
+              "TAPPED",
+              "REMOVED"
+            ]
+          },
+          "attemptId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "example": {
+        "state": "INSERTED",
+        "attemptId": "att_01KDT4QZ8M0000000000000001"
+      },
+      "note": "INSERTED·TAPPED 를 받으면 서버에 CARD_READ 를 올린다. REMOVED 뒤에 종이 번호표를 뽑는다."
+    },
+    {
+      "type": "terminal.finished",
+      "dir": "to-screen",
+      "when": "승인 요청이 끝났다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attemptId",
+          "result",
+          "amountWon",
+          "terminalId",
+          "terminalTxId",
+          "approvalNo",
+          "approvedAt",
+          "cardName",
+          "maskedPan",
+          "declineCode"
+        ],
+        "properties": {
+          "attemptId": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "APPROVED",
+              "DECLINED",
+              "TIMEOUT",
+              "CANCELLED",
+              "NO_RESULT"
+            ]
+          },
+          "amountWon": {
+            "type": "integer"
+          },
+          "terminalId": {
+            "type": "string"
+          },
+          "terminalTxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvalNo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cardName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maskedPan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "example": {
+        "attemptId": "att_01KDT4QZ8M0000000000000001",
+        "result": "APPROVED",
+        "amountWon": 4000,
+        "terminalId": "t3",
+        "terminalTxId": "T3-000182",
+        "approvalNo": "30012345",
+        "approvedAt": "2026-12-31T03:00:12.000Z",
+        "cardName": "체험카드",
+        "maskedPan": "1234-56**-****-7890",
+        "declineCode": null
+      },
+      "note": "NO_RESULT 는 카드를 읽었지만 회사에서 답이 없는 것이다. 화면은 다시 결제하게 하지 않는다."
+    },
+    {
+      "type": "printer.status",
+      "dir": "to-screen",
+      "when": "종이가 모자라거나 떨어졌다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "READY",
+              "PAPER_LOW",
+              "PAPER_OUT",
+              "ERROR"
+            ]
+          }
+        }
+      },
+      "example": {
+        "status": "PAPER_LOW"
+      }
+    },
+    {
+      "type": "printer.taken",
+      "dir": "to-screen",
+      "when": "손님이 번호표를 뽑아 갔다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "orderId": "ord_01KDT4QZ8M0000000000000009"
+      },
+      "note": "센서가 없는 프린터면 오지 않는다. 그때는 뽑은 뒤 15초를 센다."
+    },
+    {
+      "type": "headset.changed",
+      "dir": "to-screen",
+      "when": "이어폰을 꽂거나 뺐다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "connected"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "example": {
+        "connected": true
+      }
+    },
+    {
+      "type": "keypad.pressed",
+      "dir": "to-screen",
+      "when": "키패드를 눌렀다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "enum": [
+              "UP",
+              "DOWN",
+              "OK",
+              "BACK",
+              "AGAIN",
+              "STAFF"
+            ]
+          }
+        }
+      },
+      "example": {
+        "key": "OK"
+      }
+    },
+    {
+      "type": "nfc.touched",
+      "dir": "to-screen",
+      "when": "휴대폰이 닿았다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      },
+      "example": {},
+      "note": "태그 부품이 알려 줄 때만 온다. 인계는 서버의 handoff.pending 으로 확인한다."
+    },
+    {
+      "type": "qr.scanned",
+      "dir": "to-screen",
+      "when": "손님이 댄 QR코드를 읽었다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "example": {
+        "text": "ON1/coffee/q3Vd7mXn0aKf2TzPLr8YwA"
+      },
+      "note": "읽은 글을 그대로 준다. 뜻은 화면이 가린다. 같은 글이 3초 안에 다시 읽히면 한 번만 보낸다. 우리 앱의 것이 아닌 글도 있으므로 기록에 남기지 않는다."
+    },
+    {
+      "type": "device.problem",
+      "dir": "to-screen",
+      "when": "기기에 문제가 생겼거나 풀렸다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part",
+          "ok",
+          "detail"
+        ],
+        "properties": {
+          "part": {
+            "enum": [
+              "TERMINAL",
+              "PRINTER",
+              "NFC",
+              "QR",
+              "KEYPAD",
+              "HEADSET",
+              "MIC"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "example": {
+        "part": "TERMINAL",
+        "ok": false,
+        "detail": "응답 없음"
+      },
+      "note": "NFC 나 QR 이 바뀌면 ‘휴대폰 주문 받기’ 안내를 남은 방법으로 바로 바꾼다. 어느 부품이든 바뀌면 다음 60초를 기다리지 않고 reportHealth 를 보낸다."
+    },
+    {
+      "type": "voice.state",
+      "dir": "to-screen",
+      "when": "듣는 상태가 바뀌었다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "enum": [
+              "LISTENING",
+              "HEARING",
+              "WRITING",
+              "OFF"
+            ]
+          }
+        }
+      },
+      "example": {
+        "state": "HEARING"
+      },
+      "note": "HEARING 은 말소리가 들리는 중, WRITING 은 받아 적는 중. 화면의 ‘듣고 있어요’를 이것으로 바꾼다."
+    },
+    {
+      "type": "voice.heard",
+      "dir": "to-screen",
+      "when": "한마디를 다 받아 적었다",
+      "payload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "utteranceId",
+          "text",
+          "rawText",
+          "similar",
+          "sttMs",
+          "audioWavBase64"
+        ],
+        "properties": {
+          "utteranceId": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "메뉴 이름까지 바로잡은 글"
+          },
+          "rawText": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "바로잡기 전. 화면에만 두고 서버로 보내지 않는다"
+          },
+          "similar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "voice.mjs fixNames 의 ask"
+          },
+          "sttMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "audioWavBase64": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "stt 가 CLOUD 일 때만. 16kHz 모노. 나머지는 늘 null"
+          }
+        }
+      },
+      "example": {
+        "utteranceId": "utt_01KDT4QZ8M0000000000000042",
+        "text": "아이스 아메리카노 큰 거 하나 줘",
+        "rawText": "아이스 아메리카노 큰 거 하나 줘.",
+        "similar": null,
+        "sttMs": 420,
+        "audioWavBase64": null
+      },
+      "note": "사람 말소리가 아니면 보내지 않는다."
+    }
+  ],
+  "errors": [
+    {
+      "code": "BAD_MESSAGE",
+      "when": "형식이 다르다",
+      "screen": "기록만 남긴다"
+    },
+    {
+      "code": "NOT_READY",
+      "when": "부품이 연결되지 않았다",
+      "screen": "카드면 “지금은 카드를 쓸 수 없어요. 직원을 불러 드릴까요?”"
+    },
+    {
+      "code": "BUSY",
+      "when": "다른 결제가 진행 중이다",
+      "screen": "먼저 있던 시도를 terminal.last 로 확인한다"
+    },
+    {
+      "code": "PAPER_OUT",
+      "when": "종이가 없다",
+      "screen": "번호를 화면에 크게 보이고 “번호를 기억하거나 사진을 찍어 주세요.” 직원 화면에 알린다"
+    },
+    {
+      "code": "UNSUPPORTED",
+      "when": "이 기종에 없는 기능이다",
+      "screen": "그 단추를 감춘다"
+    },
+    {
+      "code": "VOICE_NOT_READY",
+      "when": "모델이 아직 켜지지 않았거나 마이크가 없다",
+      "screen": "‘말로 주문’ 단추를 감춘다"
+    }
+  ],
+  "errorExample": {
+    "v": 1,
+    "id": "b18",
+    "replyTo": "k42",
+    "type": "error",
+    "payload": {
+      "code": "NOT_READY",
+      "detail": "terminal"
+    }
+  },
+  "mock": {
+    "about": "모의 기기가 할 수 있어야 하는 일. 시험은 이 이름으로 장면을 고른다.",
+    "scenes": [
+      "APPROVE",
+      "DECLINE",
+      "NO_RESULT_THEN_APPROVED",
+      "NO_RESULT_THEN_NOT_FOUND",
+      "CARD_LEFT_IN",
+      "PAPER_OUT",
+      "NFC_ONLY",
+      "QR_ONLY",
+      "QR_SCAN",
+      "NFC_ERROR",
+      "HEADSET_UNPLUGGED",
+      "DISCONNECT_AFTER_APPROVE",
+      "VOICE_SCRIPT",
+      "VOICE_TOO_SLOW"
+    ]
+  }
+}

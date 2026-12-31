@@ -1,0 +1,33 @@
+{
+  "name": "order-now-kiosk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:https": "vite --host 0.0.0.0 --mode https",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bridge:mock": "node bridge/mock.mjs"
+  },
+  "dependencies": {
+    "react": "19.3",
+    "react-dom": "19.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3",
+    "@types/react-dom": "19.3",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@vitejs/plugin-react": "6.4",
+    "playwright-core": "^1.66.1",
+    "typescript": "7.1",
+    "vite": "8.4",
+    "vitest": "4.1"
+  }
+}
