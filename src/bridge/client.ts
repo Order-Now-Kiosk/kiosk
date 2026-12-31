@@ -13,7 +13,7 @@ const RETRY_MS = 1000
 const REPLY_MS = 10_000
 const LONG_REPLY_MS: Partial<Record<CommandType, number>> = {'voice.prepare': 120_000, 'terminal.refund': 90_000}
 
-interface Waiting {envelope: Envelope; resolve(value: unknown): void; reject(error: BridgeError): void; timer: ReturnType<typeof setTimeout>}
+interface Waiting {envelope: Envelope; answer: Promise<unknown>; resolve(value: unknown): void; reject(error: BridgeError): void; timer: ReturnType<typeof setTimeout>}
 
 /** 진짜 기기 프로그램과 모의 기기가 함께 쓰는 연결. 끊기면 1초마다 다시 붙고, 답을 못 받은 명령은 같은 id 로 다시 보낸다. */
 export class BridgeClient implements Bridge {
@@ -64,14 +64,16 @@ export class BridgeClient implements Bridge {
     else this.line?.send(JSON.stringify(w.envelope))
   }
 
-  send<T extends CommandType>(type: T, payload: Payload<T>): Promise<Result<T>> {
-    return new Promise((resolve, reject) => {
-      const envelope: Envelope = {v: 1, id: `k_${ulid()}`, replyTo: null, type, payload: payload as Record<string, unknown>}
-      const timer = setTimeout(() => this.fail(envelope.id, w), LONG_REPLY_MS[type] ?? REPLY_MS)
-      const w: Waiting = {envelope, resolve: resolve as (value: unknown) => void, reject, timer}
-      this.waiting.set(envelope.id, w)
-      if (this.hello || type === 'hello') this.post(w)
-    })
+  send<T extends CommandType>(type: T, payload: Payload<T>, id = `k_${ulid()}`): Promise<Result<T>> {
+    const sent = this.waiting.get(id)
+    if (sent) return sent.answer as Promise<Result<T>>
+    const envelope: Envelope = {v: 1, id, replyTo: null, type, payload: payload as Record<string, unknown>}
+    const timer = setTimeout(() => this.fail(id, w), LONG_REPLY_MS[type] ?? REPLY_MS)
+    const w = {envelope, timer} as Waiting
+    w.answer = new Promise((resolve, reject) => Object.assign(w, {resolve, reject}))
+    this.waiting.set(id, w)
+    if (this.hello || type === 'hello') this.post(w)
+    return w.answer as Promise<Result<T>>
   }
 
   onEvent(listener: (event: BridgeEvent) => void) {

@@ -25,7 +25,11 @@ export class BridgeError extends Error {
 export interface Bridge {
   start(): void
   stop(): void
-  send<T extends CommandType>(type: T, payload: Payload<T>): Promise<Result<T>>
+  /**
+   * id 는 화면이 다시 켜진 뒤에도 같은 명령인지 물어야 할 때만 정한다. 같은 id 면 기기는 다시 하지 않고 처음 답을 준다.
+   * 처음 답이 오류였으면 그 오류가 온다. 새로 하려면 새 id 로 보낸다.
+   */
+  send<T extends CommandType>(type: T, payload: Payload<T>, id?: string): Promise<Result<T>>
   onEvent(listener: (event: BridgeEvent) => void): () => void
   /** 지금 상태로 바로 한 번 부르고, 바뀔 때마다 부른다. 끊겨 있으면 null. */
   onHello(listener: (hello: Hello | null) => void): () => void

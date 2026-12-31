@@ -468,6 +468,42 @@ describe('결제 장면', () => {
 })
 
 describe('종이와 부품 장면', () => {
+  describe('번호를 정해 보낸 명령', () => {
+    /** 새로 찍은 종이의 수를 센다 */
+    const count = (program: Program) => {
+      let n = 0, before = program.state.paper
+      program.watch(() => {
+        const now = program.state.paper
+        if (now !== before && now.length) n++
+        before = now
+      })
+      return () => n
+    }
+
+    it('답을 받기 전에 화면이 다시 켜져 또 보내도 한 장만 찍는다', async () => {
+      const {client, program} = setup(), sheets = count(program)
+      await wait(10)
+      void client.send('printer.ticket', ticket, 'prt_1').catch(() => {})
+      client.stop()
+      const next = new BridgeClient(openInside(program), null)
+      bridges.push({client: next, program})
+      next.start()
+      await wait(10)
+      const again = next.send('printer.ticket', ticket, 'prt_1')
+      await wait(5)
+      expect(await again).toEqual({printed: true})
+      expect(sheets()).toBe(1)
+    })
+
+    it('답을 기다리는 중에 같은 번호로 또 보내면 한 번만 하고 둘 다 답을 받는다', async () => {
+      const {client, program} = setup(), sheets = count(program)
+      const both = [client.send('printer.ticket', ticket, 'prt_1'), client.send('printer.ticket', ticket, 'prt_1')]
+      await wait(20)
+      expect(await Promise.all(both)).toEqual([{printed: true}, {printed: true}])
+      expect(sheets()).toBe(1)
+    })
+  })
+
   it('PAPER_OUT: 뽑지 못하고, 종이를 넣으면 뽑는다. 두 번째는 다시 뽑음', async () => {
     const {client, program, hello, of} = setup('PAPER_OUT')
     await wait(10)
