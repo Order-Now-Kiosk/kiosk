@@ -156,6 +156,8 @@ export const cleared = (s: State): Partial<State> => ({
 })
 
 export const easy = (s: State) => s.level > 1
+/** 메뉴는 ‘크게’부터, 선택지는 ‘편안하게’부터 쉬운 이름으로 부른다 */
+export const nameOf = (s: State, i: {name: string; easyName: string}) => (s.level > 2 ? i.easyName : i.name)
 export const slow = (s: State) => s.level === 4
 export const firstScreen = (s: State): Screen => (s.level > 2 ? 'kinds' : 'menu')
 /** 서버와 끊겨서 가리는 화면인지. 이미 결제한 화면은 가리지 않는다 */

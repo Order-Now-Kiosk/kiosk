@@ -1,7 +1,7 @@
 import {ApiError, newKey} from '../api'
 import type {Cart, CartLine, CartStep, Selection} from '../api/schema'
 import type {Kiosk} from './kiosk'
-import {easy, holding, slow, type Draft, type Undo} from './state'
+import {easy, holding, nameOf, slow, type Draft, type Undo} from './state'
 import {count, howMany, josa, won} from './words'
 
 export type Source = 'TOUCH' | 'KEYPAD' | 'VOICE'
@@ -94,7 +94,7 @@ export class CartDesk {
     k.set({flown: {itemId: one.itemId, options: one.options}})
     const many = selections.length > 1, n = selections.reduce((a, l) => a + l.quantity, 0)
     const price = won(selections.reduce((a, l) => a + menu.unitPrice(menu.item(l.itemId) ?? item, l.options) * l.quantity, 0))
-    const name = (id: string) => (easy(k.s) ? menu.item(id)?.easyName : menu.item(id)?.name) ?? ''
+    const name = (id: string) => nameOf(k.s, menu.item(id) ?? item)
     const undo: Undo = {actionId: done.actionId, kind: 'add', amount: many ? '방금 담은 것' : howMany(n, item), itemId: many ? null : item.itemId, before: ''}
     k.set({undo})
     const names = [...new Set(selections.map(l => l.itemId))].map(name).join(', ')
@@ -155,7 +155,7 @@ export class CartDesk {
     const {k} = this, l = k.s.cart.lines.find(x => x.lineId === lineId)
     if (!l) return
     const done = await this.send(cart => (cart.lines.some(x => x.lineId === lineId) ? {op: 'REMOVE', lineId} : null))
-    if (done) this.dropped(`${josa(easy(k.s) ? l.easyName : l.name, '을', '를')} 뺐어요`, done.actionId)
+    if (done) this.dropped(`${josa(nameOf(k.s, l), '을', '를')} 뺐어요`, done.actionId)
   }
   async clear(): Promise<void> {
     if (!this.k.s.cart.lines.length) return
@@ -196,7 +196,7 @@ export class CartDesk {
     const {menu} = k, {sold} = s, d = s.draft && menu.item(s.draft.itemId)
     if (d && menu.soldOut(sold, d)) {
       k.set({draft: null, dialog: null, screen: slow(s) ? 'kinds' : 'menu'})
-      k.flash({title: `${josa(easy(s) ? d.easyName : d.name, '이', '가')} 방금 다 팔렸어요`, text: '다른 메뉴를 골라 주세요'})
+      k.flash({title: `${josa(nameOf(s, d), '이', '가')} 방금 다 팔렸어요`, text: '다른 메뉴를 골라 주세요'})
     } else if (d && s.draft) k.set({draft: {...s.draft, options: menu.without(d, s.draft.options, sold).options}})
 
     const gone = s.cart.lines.filter(l => !menu.item(l.itemId) || menu.soldOut(sold, l))
@@ -234,7 +234,7 @@ export class CartDesk {
     return true
   }
   private askAgain(l: CartLine, group: string, option: string): void {
-    const {k} = this, what = josa(option, '이', '가'), text = `${easy(k.s) ? l.easyName : l.name}의 ${josa(group, '을', '를')} 다시 골라 주세요. 나머지는 그대로 있어요.`
+    const {k} = this, what = josa(option, '이', '가'), text = `${nameOf(k.s, l)}의 ${josa(group, '을', '를')} 다시 골라 주세요. 나머지는 그대로 있어요.`
     k.set({
       order: null, undo: null, toast: null, screen: slow(k.s) ? 'more' : 'review',
       dialog: {k: 'msg', title: `${what}\n방금 다 팔렸어요`, text, no: '이 메뉴 빼기', onNo: {a: 'del', v: l.lineId}, yes: '다시 고르기', onYes: {a: 'refix', v: l.lineId}},

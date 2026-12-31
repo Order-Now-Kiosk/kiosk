@@ -11,7 +11,7 @@ import {Menu} from './menu'
 import {Payments} from './payment'
 import {Refunds} from './refund'
 import {Staff} from './staff'
-import {canPhone, cleared, easy, firstScreen, holding, isCut, NO_CART, slow, START, type Draft, type Level, type Screen, type State, type Toast} from './state'
+import {canPhone, cleared, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, type Draft, type Level, type Screen, type State, type Toast} from './state'
 import {Store} from './store'
 import {josa, won} from './words'
 
@@ -592,7 +592,7 @@ export class Kiosk {
     so: v => {
       const i = this.menu.item(v)
       if (!i) return
-      const name = josa(easy(this.s) ? i.easyName : i.name, '은', '는')
+      const name = josa(nameOf(this.s, i), '은', '는')
       this.flash({title: `${name} 오늘 다 팔렸어요`, text: '다른 메뉴를 골라 주세요'}, 3500)
       this.say(`${name} 오늘 다 팔렸어요.`)
     },

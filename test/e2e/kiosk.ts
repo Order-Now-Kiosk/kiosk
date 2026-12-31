@@ -1,4 +1,4 @@
-import {chromium, type Browser, type BrowserContext, type Page} from 'playwright-core'
+import {chromium, type Browser, type BrowserContext, type Page, type WebSocketRoute} from 'playwright-core'
 import {expect, inject, onTestFailed} from 'vitest'
 import tokens from '../../contracts/order-now.tokens.json'
 import catalogs from './catalogs'
@@ -25,6 +25,8 @@ export class Kiosk {
   readonly storeId: StoreId
   /** 페이지가 남긴 오류. 시험이 끝날 때 비어 있어야 한다 */
   readonly errors: string[] = []
+  private readonly sockets = new Set<WebSocketRoute>()
+  private isCut = false
   private constructor(context: BrowserContext, page: Page, storeId: StoreId) {
     this.context = context
     this.page = page
@@ -34,11 +36,31 @@ export class Kiosk {
   }
   static async open(storeId: StoreId = 'coffee', {clock = false, parts = {}}: {clock?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
     const context = await browser!.newContext({viewport: {width: 1700, height: 1920}})
+    context.setDefaultTimeout(15_000)
     if (clock) await context.clock.install()
+    // 헤드리스 크롬에는 우리말 목소리가 없다. 무엇을 읽게 했는지만 적어 둔다
+    await context.addInitScript(() => {
+      const aloud: string[] = []
+      class Utterance {
+        onend?: () => void
+        readonly text: string
+        constructor(text: string) {
+          this.text = text
+        }
+      }
+      const speak = (u: Utterance) => void (aloud.push(u.text), setTimeout(() => u.onend?.(), 20))
+      Object.assign(window, {aloud, SpeechSynthesisUtterance: Utterance})
+      Object.defineProperty(window, 'speechSynthesis', {value: {getVoices: () => [{lang: 'ko-KR', localService: true}], speak, cancel() {}, speaking: false, addEventListener() {}}})
+    })
     const k = new Kiosk(context, await context.newPage(), storeId)
     onTestFailed(async () => {
       await k.page.screenshot({path: `/tmp/ordernow-e2e-${Date.now()}.png`}).catch(() => {})
       console.log(await k.text().catch(() => ''), k.errors)
+    })
+    await context.routeWebSocket(/\/v1\/stores\/.*\/events/, ws => {
+      if (k.isCut) return void ws.close()
+      ws.connectToServer()
+      k.sockets.add(ws)
     })
     await k.load()
     for (const [part, state] of Object.entries(parts)) await k.part(part, state)
@@ -51,6 +73,26 @@ export class Kiosk {
   async close(): Promise<void> {
     await this.context.close()
     expect(this.errors).toEqual([])
+  }
+
+  /** 인터넷을 끊는다. 크롬은 열려 있던 소켓까지 끊지는 않아서 따로 닫는다 */
+  async cut(): Promise<void> {
+    this.isCut = true
+    await this.context.setOffline(true)
+    for (const ws of this.sockets) await ws.close({code: 1001})
+    this.sockets.clear()
+  }
+  async mend(): Promise<void> {
+    this.isCut = false
+    await this.context.setOffline(false)
+  }
+
+  /** 시간을 빨리 돌린다. 서버의 답이 끼어들 수 있게 조금씩 간다 */
+  async pass(sec: number): Promise<void> {
+    for (let n = 0; n < sec; n += 2) {
+      await this.page.clock.runFor(Math.min(2, sec - n) * 1000)
+      await wait(40)
+    }
   }
 
   // ── 화면 ──
@@ -69,7 +111,9 @@ export class Kiosk {
     for (const t of texts) expect(now).not.toContain(t)
   }
   button(a: string, v?: string | number) {
-    return this.k.locator(`[data-a="${a}"]${v === undefined ? '' : `[data-v="${v}"]`}`).first()
+    // 창이 떠 있으면 뒤의 화면은 눌리지 않는다
+    const me = `[data-a="${a}"]${v === undefined ? '' : `[data-v="${v}"]`}`
+    return this.page.locator(`#k:not(:has(.dlg)) ${me}, #k .dlg ${me}`).first()
   }
   async has(a: string, v?: string | number): Promise<boolean> {
     return (await this.button(a, v).count()) > 0
@@ -158,7 +202,7 @@ export class Kiosk {
     await this.panel.getByLabel('다음 결제').selectOption(scene)
   }
   async part(title: string, state: string): Promise<void> {
-    await this.panel.getByLabel(title, {exact: true}).selectOption(state)
+    await this.panel.locator('label', {hasText: new RegExp(`^${title}`)}).locator('select').selectOption(state)
   }
   private async tell(label: string, text: string): Promise<void> {
     await this.panel.getByRole('textbox', {name: label}).fill(text)
@@ -171,6 +215,11 @@ export class Kiosk {
   }
   async lights(): Promise<string> {
     return this.panel.innerText()
+  }
+
+  /** 이어폰으로 들린 말 */
+  async heardAloud(): Promise<string[]> {
+    return this.page.evaluate(() => (window as unknown as {aloud: string[]}).aloud)
   }
 
   // ── 서버 ──

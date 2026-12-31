@@ -290,6 +290,13 @@ export class Payments {
   private declined(): void {
     const {k} = this
     this.stop('result', 'long')
+    if (!k.s.cart.lines.length) {
+      // 다시 켜진 뒤라 담은 메뉴가 남아 있지 않다
+      const title = '결제가 안 됐어요', text = '돈은 나가지 않았어요. 처음부터 다시 골라 주세요.'
+      k.reset('RESTART')
+      k.set({dialog: {k: 'msg', title, text, no: '확인'}})
+      return k.say(`${title}. ${text}`)
+    }
     k.set({screen: 'fail', busy: false, unknown: false, waitedLong: false, dialog: null, toast: null, take: this.cardIn ? 'card' : null, nag: false})
     k.say('이 카드로는 결제가 안 됐어요. 돈은 나가지 않았어요.')
     this.cardLeft()
@@ -415,18 +422,18 @@ export class Payments {
   /** 지난번에 끝맺지 못한 결제부터 확인한다. 새 손님은 그다음이다 */
   async resume(left: Entry[]): Promise<void> {
     const {k} = this, paid = await k.db.get<{orderId: string; at: number; phone: boolean; cash: boolean}>(k.api.keyOf('paid'))
-    await this.settleOld()
     const open = left.find(e => e.read && !e.done), orderId = open?.orderId ?? (paid && Date.now() - paid.at < RECENT_MS ? paid.orderId : null)
-    if (!orderId) return
-    const order = await k.api.order(orderId).catch(() => null)
-    if (!order || order.status === 'CANCELLED' || order.status === 'PICKED_UP') return
-    k.set({order, screen: 'late', unknown: !!open, phone: paid?.phone ?? false, cash: paid?.cash ?? false, take: this.cardIn ? 'card' : null})
-    if (open) {
-      this.live = open
-      this.waiting()
-      void this.chase(open)
-    } else if (order.ticket) this.accepted(order)
-    else this.approved(orderId)
+    const order = orderId ? await k.api.order(orderId).catch(() => null) : null
+    if (order && order.status !== 'CANCELLED' && order.status !== 'PICKED_UP') {
+      // 화면을 먼저 되살린다. 단말기가 바로 답하면 그 손님에게 이어서 알려야 한다
+      k.set({order, screen: 'late', unknown: !!open, phone: paid?.phone ?? false, cash: paid?.cash ?? false, take: this.cardIn ? 'card' : null})
+      if (order.ticket) this.accepted(order)
+      else if (open) {
+        this.live = open
+        this.waiting()
+      } else this.approved(order.orderId)
+    }
+    await this.settleOld()
   }
   /** 기기 프로그램이 다시 붙었다. 끊긴 사이의 일을 바로 묻는다 */
   async settleOld(): Promise<void> {
