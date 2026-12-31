@@ -36,11 +36,21 @@ export function iframeBridge(base: string, file: string): Transport {
       socket?.close(m.code ?? 1006)
     }
   })
+  // 이 서버는 화면 안에서 돌지만, 인터넷 너머에 있는 것처럼 끊긴다
+  const away = () => !navigator.onLine
+  addEventListener('offline', () => {
+    for (const [id, socket] of [...sockets]) {
+      sockets.delete(id)
+      post({id, kind: 'close', code: 1000, reason: ''})
+      socket.close(1006)
+    }
+  })
   frame.onload = () => frame.contentWindow?.postMessage({ordernow: 1, kind: 'hello'}, url.origin)
   document.body.append(frame)
 
   return {
     request: ({method, path, headers, body}) => new Promise((resolve, reject) => {
+      if (away()) return reject(new NoAnswer('offline'))
       const id = `r${++count}`, timer = setTimeout(() => {
         waiting.delete(id)
         reject(new NoAnswer('다리'))
@@ -53,6 +63,10 @@ export function iframeBridge(base: string, file: string): Transport {
     }),
     open(path, protocols, events) {
       const id = `s${++count}`
+      if (away()) {
+        setTimeout(() => events.close(1006))
+        return {send: () => {}, close: () => {}}
+      }
       sockets.set(id, events)
       post({id, kind: 'open', path, protocols})
       return {

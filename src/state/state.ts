@@ -147,12 +147,12 @@ export const START: State = {
   order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 }
 
-/** 다음 손님을 위해 지우는 것. 직원 부르기는 직원이 끝낼 때까지 남는다 */
+/** 다음 손님을 위해 지우는 것. 직원을 부른 것은 직원 화면에만 남는다 */
 export const cleared = (s: State): Partial<State> => ({
   screen: 'idle', level: s.read ? 4 : s.base, low: false, contrast: false, cameraOn: true,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
   dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
-  order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false,
+  order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 })
 
 export const easy = (s: State) => s.level > 1

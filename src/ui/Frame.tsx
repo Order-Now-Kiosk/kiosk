@@ -1,4 +1,4 @@
-import {canTalk, type Screen} from '../state/state'
+import {canTalk} from '../state/state'
 import {placeOf} from '../state/words'
 import {Btn, Icon, type IconName} from './parts'
 import {T} from './Text'
@@ -16,7 +16,7 @@ export function Util({end}: {end?: boolean}) {
   return <div className="util">
     <Tool a="home" icon="home" label="처음으로" />
     <Tool a="levels" icon="text" label="글자 크기" />
-    {canTalk(s) && <Tool a="mic" icon="mic" label="말로 주문" />}
+    {canTalk(s) && <Tool a="mic" icon="mic" label="말로 주문" on={s.hearing !== 'OFF'} />}
     {low}
     {s.level < 3 && <Tool a="hc" icon="eye" label="검은 바탕" on={s.contrast} />}
     {call}
@@ -42,10 +42,4 @@ export function usePlace(): string {
 }
 export function Top({a, label = '이전'}: {a: string; label?: string}) {
   return <div className="top3"><Btn a={a} className="ghost back">{`← ${label}`}</Btn><span className="st"><T>{usePlace()}</T></span></div>
-}
-
-/** 도움을 청했을 때 직원에게 보이는, 하던 일 */
-export const STEP: Record<Screen, string> = {
-  idle: '첫 화면', kinds: '메뉴 고르기', menu: '메뉴 고르기', option: '메뉴 고르기', more: '주문 확인', review: '주문 확인',
-  pay: '결제', card: '결제', cash: '결제', fail: '결제', late: '결제', void: '취소', done: '번호 확인',
 }

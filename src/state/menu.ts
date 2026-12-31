@@ -132,7 +132,7 @@ export class Menu {
     if (one(g)) return names[0] ?? g.easyName
     return same.length > 1 ? same.map(n => n.slice(0, -tail!.length - 1)).join(' · ') + ' ' + tail : names.slice(0, 2).join(' · ')
   }
-  soldOut(sold: ReadonlySet<string>, item: Item): boolean {
+  soldOut(sold: ReadonlySet<string>, item: {itemId: string}): boolean {
     return sold.has('item:' + item.itemId)
   }
   /** 꼭 골라야 하는데 비었거나, 고른 뒤에 품절된 묶음 */
@@ -145,6 +145,17 @@ export class Menu {
   /** 고른 뒤에 품절된 묶음과 그 선택지 */
   gone(sold: ReadonlySet<string>, item: Item, options: Options): Array<[OptionGroup, Option]> {
     return this.picked(item, options).filter(([g, o]) => sold.has(`option:${g.groupId}:${o.optionId}`))
+  }
+  /** 안 골라도 되는 것 가운데 품절된 것만 뺀 선택 */
+  without(item: Item, options: Options, sold: ReadonlySet<string>): {options: Options; lost: Option[]} {
+    const lost = this.gone(sold, item, options).filter(([g]) => !g.min)
+    const left = Object.fromEntries(Object.entries(options).map(([id, ids]) => [id, ids.filter(x => !lost.some(([g, o]) => g.groupId === id && o.optionId === x))]))
+    return {options: Object.fromEntries(Object.entries(left).filter(([, ids]) => ids.length)), lost: lost.map(([, o]) => o)}
+  }
+  /** ‘큰 컵 한 잔’의 앞말 */
+  sizeOf(item: Item, options: Options): string {
+    const size = this.picked(item, options).find(([, o]) => isSize(o))
+    return size ? size[1].easyName + ' ' : ''
   }
   photos(item: Item, options: Options): Photo[] {
     return photoLayers(this.catalog, item.itemId, this.filled(item, options)) as Photo[]

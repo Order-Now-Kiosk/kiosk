@@ -69,5 +69,5 @@ export function Offline() {
 
 export function Voided() {
   const {s} = useView()
-  return <><div className="done sad"><h1><T>주문이 취소됐어요</T></h1><p className="safe"><T>{`낸 돈 ${won(amount(s))}은\n돌려 드렸어요.`}</T></p><p><T>{'다시 주문하시려면\n처음 화면에서 골라 주세요.'}</T></p></div><Finish /><Util end /></>
+  return <><div className="done sad"><h1><T>주문이 취소됐어요</T></h1><p className="safe"><T>{`낸 돈 ${won(amount(s))}은\n${s.order?.refund?.status === 'SUCCEEDED' ? '돌려 드렸어요.' : '직원이 돌려 드릴게요.'}`}</T></p><p><T>{'다시 주문하시려면\n처음 화면에서 골라 주세요.'}</T></p></div><Finish /><Util end /></>
 }

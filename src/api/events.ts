@@ -65,7 +65,7 @@ export class Feed {
     this.changed = changed
   }
   private get at() {
-    return `seq|${this.api.base}|${this.api.identity.current!.deviceId}`
+    return this.api.keyOf('seq')
   }
   async start(): Promise<void> {
     if (this.running) return
@@ -77,6 +77,16 @@ export class Feed {
     this.running = false
     clearTimeout(this.retry)
     this.drop()
+  }
+  /** 인터넷이 바뀌었다고 한다. 정말 닿는지 바로 확인한다 */
+  check(): void {
+    if (!this.open) return this.hurry()
+    this.api.link.down()
+    this.beat()
+  }
+  private beat(): void {
+    this.socket?.send('ping')
+    this.pong ??= setTimeout(() => this.lose(), PONG_MS)
   }
   /** 기다리지 않고 바로 다시 붙어 본다 */
   hurry(): void {
@@ -95,8 +105,7 @@ export class Feed {
           this.api.link.up()
           this.changed(true)
           this.ping = setInterval(() => {
-            socket.send('ping')
-            this.pong ??= setTimeout(() => this.lose(), PONG_MS)
+            this.beat()
             void this.api.identity.token().then(accessToken => mine() && socket.send(JSON.stringify({type: 'auth', accessToken})), () => {})
           }, PING_MS)
         },

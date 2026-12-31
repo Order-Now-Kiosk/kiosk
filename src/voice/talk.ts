@@ -1,0 +1,195 @@
+import {codeOf, newKey} from '../api'
+import type {HealthAnswer, VoiceContext, VoiceOps, VoiceResult, VoiceThen} from '../api/schema'
+import type {BridgeEvents} from '../bridge/messages'
+import type {Kiosk} from '../state/kiosk'
+import {canTalk, type Screen} from '../state/state'
+
+const SILENCE_MS = 800
+const MOST_MS = 15_000
+/** 말이 끝나고 이만큼 지나면 기다리지 않는다. 늦게 온 답은 버린다 */
+const ANSWER_MS = 4000
+/** 이만큼 아무 말이 없으면 그만 듣는다 */
+const QUIET_MS = 30_000
+const SCREEN: Partial<Record<Screen, VoiceContext['screen']>> = {idle: 'IDLE', kinds: 'KINDS', menu: 'MENU', option: 'OPTION', more: 'MORE', review: 'REVIEW', pay: 'PAY', fail: 'PAY', cash: 'CASH', done: 'DONE'}
+type Heard = Pick<BridgeEvents['voice.heard'], 'utteranceId' | 'text' | 'similar'>
+
+/** 말로 주문. 받아쓰기는 기기가, 무엇을 할지는 서버가 정한다. 여기서는 말뜻을 짐작하지 않는다 */
+export class Talk {
+  on = false
+  models: HealthAnswer['voice'] | null = null
+  private latest = ''
+  private working = false
+  private readonly done = new Set<string>()
+  /** 함께 말한 나머지. 앞의 일이 끝난 뒤 차례로 보인다 */
+  private rest: VoiceThen = []
+  private quiet: ReturnType<typeof setTimeout> | undefined
+  private readonly k: Kiosk
+  constructor(k: Kiosk) {
+    this.k = k
+  }
+  async start(): Promise<void> {
+    const {k} = this
+    if (!canTalk(k.s)) return
+    k.set({heard: '', dialog: {k: 'mic'}, toast: null, point: null})
+    if (this.on) return
+    this.on = true
+    this.awake()
+    void k.open()
+    try {
+      await k.bridge.send('voice.start', {silenceMs: SILENCE_MS, maxMs: MOST_MS})
+    } catch {
+      this.stop()
+      k.flash({title: '지금은 말로 주문할 수 없어요', text: '화면에서 골라 주세요'})
+    }
+  }
+  stop(): void {
+    clearTimeout(this.quiet)
+    this.latest = ''
+    this.rest = []
+    if (!this.on) return
+    this.on = false
+    const {k} = this
+    void k.bridge.send('voice.stop', {}).catch(() => {})
+    k.set({hearing: 'OFF', heard: '', ...(k.s.dialog?.k === 'mic' ? {dialog: null} : {})})
+    if (k.s.screen === 'idle') k.dropSession()
+  }
+  private awake(): void {
+    clearTimeout(this.quiet)
+    this.quiet = setTimeout(() => this.stop(), QUIET_MS)
+  }
+  state({state}: BridgeEvents['voice.state']): void {
+    if (this.on && !this.working) this.k.set({hearing: state})
+    if (state === 'HEARING') this.awake()
+  }
+  /** 화면의 예문을 눌렀다. 그 말을 한 것과 똑같이 다룬다 */
+  example(text: string): void {
+    void this.heard({utteranceId: newKey('utt'), text, similar: null})
+  }
+
+  async heard({utteranceId, text, similar}: Heard): Promise<void> {
+    const {k} = this, {visit} = k
+    if (!this.on || this.done.has(utteranceId)) return
+    this.done.add(utteranceId)
+    this.awake()
+    k.clock.touched()
+    if (!text) return this.failed(null)
+    const fresh = () => visit === k.visit && this.latest === utteranceId
+    this.latest = utteranceId
+    this.working = true
+    k.set({heard: text, hearing: 'WRITING', toast: null, point: null})
+    try {
+      const r = await this.within(this.resolve({utteranceId, text, similar}))
+      // 그 사이에 손님이 직접 바꿨거나 새로 말했으면 따르지 않는다
+      if (fresh() && r.expectedRevision === k.s.cart.revision) await this.follow(r)
+    } catch (e) {
+      if (fresh()) this.failed(e)
+    } finally {
+      if (fresh()) this.latest = ''
+      this.working = false
+      if (this.on) k.set({hearing: 'LISTENING'})
+    }
+  }
+  private within<T>(job: Promise<T>): Promise<T> {
+    return Promise.race([job, new Promise<never>((_, no) => setTimeout(() => no(new Error('VOICE_TIMEOUT')), ANSWER_MS))])
+  }
+  private async resolve({utteranceId, text, similar}: Heard): Promise<VoiceResult> {
+    const {k, models} = this, session = await k.open()
+    if (!session) throw new Error('세션 없음')
+    const {s} = k, d = s.dialog, device = models?.nlu === 'DEVICE'
+    const about = {
+      screen: SCREEN[s.screen] ?? 'MENU',
+      focus: s.draft && {itemId: s.draft.itemId, options: s.draft.options},
+      pending: d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : null,
+      lastChange: s.cart.lastChange,
+    }
+    const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, cart: s.cart}})).ops as VoiceOps) : null
+    return k.api.resolveVoice({
+      sessionId: session.sessionId, cartId: s.cart.cartId, expectedRevision: s.cart.revision, utteranceId, catalogVersion: k.menu.catalog.catalogVersion,
+      ...about, text: text!, similar: similar ?? null, ops, stt: models?.stt ?? null, nlu: device ? (models.modelVersion ?? 'DEVICE') : null,
+    })
+  }
+  private failed(e: unknown): void {
+    const {k} = this
+    if (k.s.dialog?.k === 'mic') k.set({dialog: null})
+    if (codeOf(e) === 'VOICE_UNAVAILABLE') {
+      this.stop()
+      k.set({hardware: {...k.s.hardware, voice: false}})
+      return k.sorry(e)
+    }
+    k.set({heard: ''})
+    k.flash({title: '잘 못 들었어요', text: '화면에서 골라 주세요'})
+    k.say('잘 못 들었어요. 화면에서 골라 주세요.')
+  }
+
+  /** 되물은 것에 눌러서 답했다. 말로 답한 것과 같은 결과가 나온다 */
+  async answer(body: {optionId?: string; accepted?: boolean}): Promise<void> {
+    const {k} = this, d = k.s.dialog, {visit} = k
+    if (this.working || (d?.k !== 'ask' && d?.k !== 'alt')) return
+    this.working = true
+    try {
+      const r = await k.api.answerVoice(d.q.questionId, body)
+      if (visit === k.visit) await this.follow(r)
+    } catch (e) {
+      if (visit !== k.visit) return
+      k.set({dialog: null, heard: ''})
+      k.sorry(e)
+    } finally {
+      this.working = false
+    }
+  }
+  /** 창을 닫았다. 함께 말한 것이 남았으면 이어서 보인다 */
+  next(): void {
+    const t = this.rest.shift()
+    if (t) this.side(t, '')
+  }
+
+  private async follow(r: VoiceResult): Promise<void> {
+    const {k} = this
+    k.source = 'VOICE'
+    if ('then' in r && r.then) this.rest = [...r.then]
+    switch (r.next) {
+      case 'ADD':
+        if (await k.cart.add(r.lines.map(l => l.selection), {actionId: r.actionId, spoken: true})) this.next()
+        return
+      case 'CHANGE':
+        if (await k.cart.change(r.commands, r.label, r.actionId)) {
+          k.say(r.speak)
+          this.next()
+        }
+        return
+      case 'UNDO':
+        return void (await k.cart.undo(r.undoOf, r.actionId))
+      case 'ASK':
+      case 'OFFER':
+        k.set({dialog: r.next === 'ASK' ? {k: 'ask', q: r} : {k: 'alt', q: r}, heard: r.heardText, toast: null})
+        return k.say(r.speak)
+      default:
+        return this.side(r, r.heardText)
+    }
+  }
+  /** 담은 메뉴를 바꾸지 않는 것들 */
+  private side(r: VoiceThen[number] | Extract<VoiceResult, {next: 'TELL' | 'POINT' | 'OPEN_PAYMENT' | 'STAFF' | 'RETRY'}>, heard: string): void {
+    const {k} = this
+    switch (r.next) {
+      case 'TELL':
+      case 'RETRY': {
+        const tell = r.next === 'TELL' && 'items' in r ? r : null
+        k.set({heard, toast: null, dialog: {
+          k: 'info', title: r.title ?? r.speak, text: r.text ?? '', items: tell?.items ?? [], add: tell?.addable ?? null,
+          staff: 'staffSuggested' in r && !!r.staffSuggested, asked: heard, back: null,
+        }})
+        break
+      }
+      case 'POINT':
+        k.set({dialog: null, heard: '', point: r.target === 'PAY_BUTTON' ? '여기를 누르세요' : null})
+        if (r.target !== 'PAY_BUTTON') k.flash({title: r.speak})
+        break
+      case 'OPEN_PAYMENT':
+        k.set({dialog: null, heard: ''})
+        return k.act({REVIEW: 'review', PAY: 'pay', CARD: 'card', CASH: 'cash'}[r.screen ?? 'PAY'], undefined, 'VOICE')
+      case 'STAFF':
+        return k.act('staff', 'askedText' in r ? r.askedText : undefined, 'VOICE')
+    }
+    k.say(r.speak)
+  }
+}

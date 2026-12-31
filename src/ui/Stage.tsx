@@ -39,7 +39,7 @@ const signature = (s: State) => {
 }
 
 /** 1080×1920 화면 틀을 창 크기에 맞춰 줄인다 */
-export function Frame({className, style, low, onTap, children, frame}: {className: string; style?: CSSProperties; low?: string; onTap: (a: string, v?: string) => void; children: ReactNode; frame: React.RefObject<HTMLDivElement | null>}) {
+export function Frame({className, style, low, onTap, children, frame}: {className: string; style?: CSSProperties; low?: string | undefined; onTap: (a: string, v?: string) => void; children: ReactNode; frame: React.RefObject<HTMLDivElement | null>}) {
   useLayoutEffect(() => {
     const fit = () => {
       const w = document.documentElement.clientWidth, h = window.innerHeight, s = Math.min(w / 1080, h / 1920)

@@ -86,6 +86,10 @@ export class Api {
   private post<T>(path: string, body: unknown, key: string): Promise<T> {
     return this.call('POST', path, {body, key})
   }
+  /** 이 서버의 이 기기 것만 가려 적는 이름 */
+  keyOf(name: string): string {
+    return `${name}|${this.base}|${this.device.deviceId}`
+  }
   private get device() {
     return this.identity.current!
   }
@@ -118,8 +122,8 @@ export class Api {
 
   connectRef = () => this.post<ConnectRef>(`/v1/devices/${this.device.deviceId}/connect-refs`, undefined, newKey('ref'))
   handoff = (id: string) => this.call<Handoff>('GET', `/v1/handoffs/${id}`)
-  claimHandoff = (id: string, sessionId: string, connectRef: string) => this.post<Handoff>(`/v1/handoffs/${id}/claim`, {sessionId, connectRef}, newKey('hof'))
-  claimCode = (sessionId: string, code: string) => this.post<Handoff>('/v1/handoff-codes/claim', {sessionId, code}, newKey('hof'))
+  claimHandoff = (id: string, sessionId: string, connectRef: string, key: string) => this.post<Handoff>(`/v1/handoffs/${id}/claim`, {sessionId, connectRef}, key)
+  claimCode = (sessionId: string, code: string, key: string) => this.post<Handoff>('/v1/handoff-codes/claim', {sessionId, code}, key)
   declineHandoff = (id: string) => this.post<Handoff>(`/v1/handoffs/${id}/decline`, {reason: 'DEVICE_BUSY'}, newKey('hof'))
 
   resolveVoice = (body: VoiceContext) => this.call<VoiceResult>('POST', '/v1/voice/resolve', {body})
