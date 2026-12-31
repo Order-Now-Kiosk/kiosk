@@ -42,7 +42,7 @@ export class CartDesk {
         k.set({cart, order: null, undo: null, changed: k.s.changed.filter(d => cart.lines.some(l => l.lineId === d.lineId))})
         return {cart, before, actionId}
       } catch (e) {
-        if (visit === k.visit) await this.failed(e)
+        if (visit === k.visit) await this.failed(e, step)
         return null
       }
     }).catch(e => (console.error('담은 메뉴', e), null)).finally(() => this.waiting--)
@@ -53,7 +53,17 @@ export class CartDesk {
     this.line = next.catch(() => {})
     return next
   }
-  private async failed(e: unknown): Promise<void> {
+  /** 서버의 말은 20개를 두고 적은 것이다. 그보다 적게 담는 메뉴면 그 수를 말한다 */
+  private full(step: Step): boolean {
+    const {k} = this, ids = (step.op === 'MANY' ? step.commands : [step]).flatMap(c => (c.op === 'ADD' ? c.lines : k.s.cart.lines.filter(l => 'lineId' in c && l.lineId === c.lineId)).map(l => l.itemId))
+    const item = ids.flatMap(id => k.menu.item(id) ?? []).sort((a, b) => a.maxQuantity - b.maxQuantity)[0]
+    if (!item || item.maxQuantity >= 20) return false
+    const title = `${josa(nameOf(k.s, item), '은', '는')} ${item.maxQuantity}${item.unit || '개'}까지 담을 수 있어요`
+    k.flash({title})
+    k.say(title)
+    return true
+  }
+  private async failed(e: unknown, step: Step): Promise<void> {
     const {k} = this, code = e instanceof ApiError ? e.code : ''
     if (EXPIRED.has(code)) return k.expired()
     if (code === 'CART_CHANGED') return this.reload()
@@ -61,6 +71,7 @@ export class CartDesk {
       k.sorry(e)
       return k.reloadStock()
     }
+    if (code === 'QUANTITY_LIMIT' && this.full(step)) return
     const group = code === 'OPTION_REQUIRED' && (e as ApiError).body.errors?.map(x => x.field.split('.').at(-1)!)[0]
     if (group && k.s.draft) k.look(group)
     k.sorry(e)
