@@ -495,6 +495,48 @@ describe('종이와 부품 장면', () => {
       expect(sheets()).toBe(1)
     })
 
+    it('기기까지 다시 켜져도 같은 번호면 다시 찍지 않고, 새 번호면 다시 뽑음이다', async () => {
+      const saved: Disk = {now: null}, first = setup('APPROVE', saved)
+      await wait(10)
+      void first.client.send('printer.ticket', ticket, 'prt_1')
+      await wait(5)
+      const {client, program} = setup('APPROVE', saved), sheets = count(program)
+      await wait(10)
+      const again = client.send('printer.ticket', ticket, 'prt_1')
+      await wait(5)
+      expect([await again, sheets()]).toEqual([{printed: true}, 0])
+      void client.send('printer.ticket', ticket, 'prt_2')
+      await wait(5)
+      expect(program.state.paper).toMatchObject([{kind: 'ticket', again: true}])
+    })
+
+    it('종이가 없어 못 찍은 것은 기기가 다시 켜진 뒤 같은 번호로 찍는다', async () => {
+      const saved: Disk = {now: null}, first = setup('PAPER_OUT', saved)
+      await wait(10)
+      const failed = first.client.send('printer.ticket', ticket, 'prt_1').catch(e => e.code)
+      await wait(5)
+      expect(await failed).toBe('PAPER_OUT')
+      const {client, program} = setup('APPROVE', saved), sheets = count(program)
+      await wait(10)
+      void client.send('printer.ticket', ticket, 'prt_1')
+      await wait(5)
+      expect(sheets()).toBe(1)
+    })
+
+    it('마지막 50장만 기억하고, 적지 못해도 번호표는 나온다', async () => {
+      const {client, program, saved} = setup(), sheets = count(program)
+      await wait(10)
+      for (let n = 0; n < 60; n++) void client.send('printer.ticket', {...(ticket as object), orderId: `ord_${n}`} as never, `prt_${n}`)
+      await wait(5)
+      expect(Object.keys(saved.now!.tickets)).toEqual(Array.from({length: 50}, (_, n) => `prt_${n + 10}`))
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      saved.full = true
+      const last = client.send('printer.ticket', ticket, 'prt_60')
+      await wait(5)
+      expect([await last, sheets()]).toEqual([{printed: true}, 61])
+      vi.restoreAllMocks()
+    })
+
     it('답을 기다리는 중에 같은 번호로 또 보내면 한 번만 하고 둘 다 답을 받는다', async () => {
       const {client, program} = setup(), sheets = count(program)
       const both = [client.send('printer.ticket', ticket, 'prt_1'), client.send('printer.ticket', ticket, 'prt_1')]

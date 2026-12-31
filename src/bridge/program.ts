@@ -18,6 +18,8 @@ export type Print =
 export interface Saved {
   attempts: Record<string, {amountWon: number; finished: Finished | null; confirmedNone: boolean}>
   refunds: Record<string, Result<'terminal.refund'>>
+  /** 찍은 번호표. 명령의 번호 → 주문 */
+  tickets: Record<string, string>
 }
 /** save 는 적지 못하면 던진다 */
 export interface Memory {load(): Saved | null; save(saved: Saved): void}
@@ -72,6 +74,10 @@ const SCANNED = ['https://example.com/', 'ON1/other/AAAAAAAAAAAAAAAAAAAAAA', 'ON
 
 /** 명령의 답이 나간 뒤에 */
 const soon = (fn: () => void) => void setTimeout(fn, 0)
+
+/** 맨 뒤에 넣고, 끝없이 쌓이지 않게 마지막 50개만 남긴다 */
+const latest = <T>(all: Record<string, T>, key: string, value: T): Record<string, T> =>
+  Object.fromEntries([...Object.entries(all).filter(([old]) => old !== key).slice(-49), [key, value]])
 
 export class DeviceError extends Error {
   readonly code: BridgeErrorCode
@@ -130,7 +136,6 @@ export class Program {
   private readonly watchers = new Set<() => void>()
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly seen = new Map<string, number>()
-  private readonly printed = new Set<string>()
   private line: {send(text: string): void; drop(): void; known: boolean} | null = null
   private count = 0
   /** 꽂혀 있는 카드가 지금 손님이 이 결제를 위해 꽂은 것인가. 화면과 이어져 있고 카드를 부르는 불이 켜진 동안 꽂은 것만이다 */
@@ -148,7 +153,7 @@ export class Program {
     this.mock = mock
     this.memory = memory
     this.host = host
-    this.saved = memory.load() ?? {attempts: {}, refunds: {}}
+    this.saved = {attempts: {}, refunds: {}, tickets: {}, ...memory.load()}
   }
 
   // ── 잇기 ──
@@ -203,8 +208,8 @@ export class Program {
       if (wrong) throw new DeviceError('BAD_MESSAGE', wrong)
       const refused = !this.mock && pretended(message.type)
       if (refused) throw new DeviceError(refused, 'mock')
-      const run = this.commands[message.type as CommandType] as (p: unknown) => object | Promise<object>
-      return this.wrap('result', await run(message.payload), message.id)
+      const run = this.commands[message.type as CommandType] as (p: unknown, id: string) => object | Promise<object>
+      return this.wrap('result', await run(message.payload, message.id), message.id)
     } catch (error) {
       if (!(error instanceof DeviceError)) throw error
       return this.wrap('error', {code: error.code, detail: error.detail}, message.id)
@@ -330,8 +335,7 @@ export class Program {
   }
 
   private remember(attemptId: string, amountWon: number, finished: Finished | null, confirmedNone = false): boolean {
-    const {[attemptId]: _, ...others} = this.saved.attempts
-    return this.write({...this.saved, attempts: Object.fromEntries([...Object.entries(others).slice(-49), [attemptId, {amountWon, finished, confirmedNone}]])})
+    return this.write({...this.saved, attempts: latest(this.saved.attempts, attemptId, {amountWon, finished, confirmedNone})})
   }
 
   /** 지난 시도. 카드를 읽을 때 결과를 먼저 적으므로, 끝이 적히지 않은 것은 읽지 않고 거둔 것이다 */
@@ -504,7 +508,7 @@ export class Program {
 
   // ── 화면이 보내는 명령 ──
 
-  private readonly commands: {[T in CommandType]: (payload: Payload<T>) => Result<T> | Promise<Result<T>>} = {
+  private readonly commands: {[T in CommandType]: (payload: Payload<T>, id: string) => Result<T> | Promise<Result<T>>} = {
     hello: () => this.hello(),
 
     'terminal.request': ({attemptId, amountWon, timeoutSec}) => {
@@ -571,9 +575,12 @@ export class Program {
       return done
     },
 
-    'printer.ticket': body => {
-      const done = this.print({kind: 'ticket', again: this.printed.has(body.orderId), body})
-      this.printed.add(body.orderId)
+    'printer.ticket': (body, id) => {
+      const {tickets} = this.saved
+      // 기기까지 다시 켜진 뒤에 같은 명령이 또 왔다. 두 장 찍지 않는다.
+      if (tickets[id]) return {printed: true}
+      const done = this.print({kind: 'ticket', again: Object.values(tickets).includes(body.orderId), body})
+      this.write({...this.saved, tickets: latest(tickets, id, body.orderId)})
       return done
     },
     'printer.receipt': body => this.print({kind: 'receipt', body}),
