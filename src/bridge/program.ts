@@ -1,0 +1,566 @@
+// 모의 기기 프로그램. 화면 안의 모의 기기(local.ts)와 Node 프로그램(bridge/mock.mjs)이 이 파일을 함께 쓴다.
+// Node 가 그대로 읽을 수 있게, 값을 가져오는 줄에는 확장자를 붙인다.
+import contract from '../../contracts/device-bridge.json' with {type: 'json'}
+import {ulid} from './ulid.ts'
+import {correct, interpret} from './words.ts'
+import type {BridgeErrorCode, BridgeEvents, MockScene} from './messages'
+import type {CommandType, Hello, Payload, Result} from './types'
+
+export interface Envelope {v: 1; id: string; replyTo: string | null; type: string; payload: Record<string, unknown>}
+export type Finished = BridgeEvents['terminal.finished']
+export type Part = 'READY' | 'ERROR' | 'NONE'
+export type Key = BridgeEvents['keypad.pressed']['key']
+export type Print =
+  | {kind: 'ticket'; again: boolean; body: Payload<'printer.ticket'>}
+  | {kind: 'receipt'; body: Payload<'printer.receipt'>}
+
+/** 단말기가 적어 두는 것. 카드번호는 가린 것만 있다. */
+export interface Saved {
+  attempts: Record<string, {amountWon: number; finished: Finished | null; confirmedNone: boolean}>
+  refunds: Record<string, Result<'terminal.refund'>>
+}
+export interface Memory {load(): Saved | null; save(saved: Saved): void}
+
+/** 진짜 부품이 있을 때 이어 붙이는 자리. 없으면 모의로만 돈다. */
+export interface Host {
+  qr?(on: boolean): void
+  nfc?(url: string | null): void
+  restart?(): void
+  voiceStart?(options: Payload<'voice.start'>): void
+  voiceStop?(): void
+}
+
+export interface State {
+  scene: MockScene
+  /** 이 장면을 한 번만 쓰고 승인으로 돌아간다 */
+  once: boolean
+  /** 사람 손 없이 카드를 꽂고 빼고 번호표를 가져간다 */
+  auto: boolean
+  card: 'OUT' | 'IN'
+  payment: {attemptId: string; amountWon: number; reading: boolean} | null
+  printer: 'READY' | 'PAPER_LOW' | 'PAPER_OUT'
+  headset: boolean
+  /** 실제로 알아낸 부품과, 있는 척·없는 척 */
+  real: {NFC: Part; QR: Part}
+  pretend: {NFC: Part | null; QR: Part | null}
+  led: Payload<'led.set'>
+  sound: Payload<'sound.play'> | null
+  nfcUrl: string | null
+  qrOn: boolean
+  voice: 'OFF' | 'LISTENING' | 'HEARING' | 'WRITING'
+  /** 마지막 주문의 종이. 번호표와 영수증이 한 장이다 */
+  paper: Print[]
+}
+
+export const SCENES = contract.mock.scenes as MockScene[]
+const VERSION = '1.0.0'
+const TERMINAL = 't3'
+const READ_MS = 1600
+const SAME_QR_MS = 3000
+const SLOW_STT_MS = 2600
+const SPOKEN = ['아이스 아메리카노 큰 거 하나 줘', '방금 거 취소해 줘', '직원 불러 주세요']
+const SCANNED = ['https://example.com/', 'ON1/other/AAAAAAAAAAAAAAAAAAAAAA', 'ON1/coffee/q3Vd7mXn0aKf2TzPLr8YwA']
+
+/** 명령의 답이 나간 뒤에 */
+const soon = (fn: () => void) => void setTimeout(fn, 0)
+
+export class DeviceError extends Error {
+  readonly code: BridgeErrorCode
+  readonly detail: string | null
+  constructor(code: BridgeErrorCode, detail: string | null = null) {
+    super(code)
+    this.code = code
+    this.detail = detail
+  }
+}
+
+interface Schema {
+  type?: string | string[]
+  const?: unknown
+  enum?: unknown[]
+  required?: string[]
+  properties?: Record<string, Schema>
+  additionalProperties?: boolean
+  items?: Schema
+  minimum?: number
+  maximum?: number
+}
+const kind = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : Number.isInteger(v) ? 'integer' : typeof v)
+/** 계약의 모양과 다르면 어디가 다른지, 맞으면 null. 계약이 쓰는 낱말만 안다. */
+export function mismatch(schema: Schema, value: unknown, at = 'payload'): string | null {
+  if ('const' in schema && value !== schema.const) return at
+  if (schema.enum && !schema.enum.includes(value)) return at
+  if (schema.type) {
+    const types = [schema.type].flat()
+    if (!types.includes(kind(value)) && !(types.includes('number') && typeof value === 'number')) return at
+  }
+  if (typeof value === 'number' && (value < (schema.minimum ?? -Infinity) || value > (schema.maximum ?? Infinity))) return at
+  if (Array.isArray(value)) return value.map((v, i) => (schema.items ? mismatch(schema.items, v, `${at}[${i}]`) : null)).find(Boolean) ?? null
+  if (kind(value) !== 'object') return null
+  const object = value as Record<string, unknown>
+  const missing = schema.required?.find(key => !(key in object))
+  if (missing) return `${at}.${missing}`
+  for (const [key, v] of Object.entries(object)) {
+    const next = schema.properties?.[key]
+    if (!next && schema.additionalProperties === false) return `${at}.${key}`
+    const wrong = next && mismatch(next, v, `${at}.${key}`)
+    if (wrong) return wrong
+  }
+  return null
+}
+const COMMANDS = new Map(contract.commands.map(c => [c.type, c.payload as unknown as Schema]))
+
+export class Program {
+  state: State = {
+    scene: 'APPROVE', once: false, auto: false, card: 'OUT', payment: null, printer: 'READY', headset: false,
+    real: {NFC: 'READY', QR: 'READY'}, pretend: {NFC: null, QR: null},
+    led: {target: 'NONE', mode: 'OFF'}, sound: null, nfcUrl: null, qrOn: false, voice: 'OFF', paper: [],
+  }
+  private saved: Saved
+  private readonly answers = new Map<string, Promise<Envelope>>()
+  private readonly watchers = new Set<() => void>()
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly seen = new Map<string, number>()
+  private readonly printed = new Set<string>()
+  private line: {send(text: string): void; drop(): void; known: boolean} | null = null
+  private count = 0
+  private cardUsed = false
+  private catalog: Record<string, unknown> | null = null
+  private script = {qr: 0, voice: 0}
+  private readonly secret: string | null
+  private readonly memory: Memory
+  private readonly host: Host
+
+  constructor({secret = null, memory, host = {}}: {secret?: string | null; memory: Memory; host?: Host}) {
+    this.secret = secret
+    this.memory = memory
+    this.host = host
+    this.saved = memory.load() ?? {attempts: {}, refunds: {}}
+    // 카드를 기다리다 꺼졌으면 읽은 카드가 없다. 단말기가 거둔 것으로 적는다.
+    for (const [attemptId, a] of Object.entries(this.saved.attempts))
+      if (!a.finished && !a.confirmedNone) a.finished = this.outcome(attemptId, a.amountWon, 'CANCELLED')
+  }
+
+  // ── 잇기 ──
+
+  /** 화면 하나가 붙는다. 앞의 연결은 끊는다. */
+  connect(send: (text: string) => void, drop: () => void) {
+    this.line?.drop()
+    const line = {send, drop, known: false}
+    this.line = line
+    return {
+      receive: (text: string) => void this.receive(line, text),
+      closed: () => {
+        if (this.line === line) this.line = null
+      },
+    }
+  }
+
+  private async receive(line: NonNullable<Program['line']>, text: string) {
+    let message: Envelope
+    try {
+      message = JSON.parse(text)
+      if (mismatch(contract.transport.envelope as Schema, message, '')) throw new Error()
+    } catch {
+      return line.send(JSON.stringify(this.wrap('error', {code: 'BAD_MESSAGE', detail: 'envelope'}, null)))
+    }
+    if (message.type === 'hello' && !mismatch(COMMANDS.get('hello')!, message.payload)) {
+      if (this.secret && message.payload.secret !== this.secret) return line.drop()
+      line.known = true
+    }
+    if (!line.known) return line.drop()
+    // 같은 id 는 다시 하지 않고 처음 답을 돌려준다.
+    let answer = this.answers.get(message.id)
+    if (!answer) {
+      answer = this.answer(message)
+      this.answers.set(message.id, answer)
+      if (this.answers.size > 500) this.answers.delete(this.answers.keys().next().value!)
+    }
+    const reply = await answer
+    if (this.line === line) line.send(JSON.stringify(reply))
+  }
+
+  private async answer(message: Envelope): Promise<Envelope> {
+    try {
+      const schema = COMMANDS.get(message.type)
+      if (!schema) throw new DeviceError('UNSUPPORTED', message.type)
+      const wrong = mismatch(schema, message.payload)
+      if (wrong) throw new DeviceError('BAD_MESSAGE', wrong)
+      const run = this.commands[message.type as CommandType] as (p: unknown) => object | Promise<object>
+      return this.wrap('result', await run(message.payload), message.id)
+    } catch (error) {
+      if (!(error instanceof DeviceError)) throw error
+      return this.wrap('error', {code: error.code, detail: error.detail}, message.id)
+    }
+  }
+
+  private wrap(type: string, payload: object, replyTo: string | null): Envelope {
+    return {v: 1, id: `b${++this.count}`, replyTo, type, payload: payload as Record<string, unknown>}
+  }
+
+  private emit<K extends keyof BridgeEvents>(type: K, payload: BridgeEvents[K]) {
+    if (this.line?.known) this.line.send(JSON.stringify(this.wrap(type, payload, null)))
+  }
+
+  // ── 상태 ──
+
+  watch(listener: () => void) {
+    this.watchers.add(listener)
+    return () => void this.watchers.delete(listener)
+  }
+
+  private set(patch: Partial<State>) {
+    this.state = {...this.state, ...patch}
+    this.watchers.forEach(fn => fn())
+  }
+
+  private later(name: string, ms: number, fn: () => void) {
+    this.stopTimer(name)
+    this.timers.set(name, setTimeout(fn, ms))
+  }
+
+  private stopTimer(name: string) {
+    clearTimeout(this.timers.get(name))
+    this.timers.delete(name)
+  }
+
+  close() {
+    this.timers.forEach(clearTimeout)
+    this.timers.clear()
+  }
+
+  part(name: 'NFC' | 'QR'): Part {
+    return this.state.pretend[name] ?? this.state.real[name]
+  }
+
+  private change(name: 'NFC' | 'QR', patch: Partial<State>, detail: string | null) {
+    const before = this.part(name)
+    this.set(patch)
+    const now = this.part(name)
+    if (now !== before) this.emit('device.problem', {part: name, ok: now === 'READY', detail: now === 'READY' ? null : detail})
+  }
+
+  /** 실제로 알아낸 부품 상태 */
+  found(name: 'NFC' | 'QR', part: Part, detail: string | null = null) {
+    this.change(name, {real: {...this.state.real, [name]: part}}, detail)
+  }
+
+  pretend(name: 'NFC' | 'QR', part: Part | null) {
+    this.change(name, {pretend: {...this.state.pretend, [name]: part}}, part === 'ERROR' ? '응답 없음' : '부품 없음')
+  }
+
+  private hello(): Hello {
+    const {scene, payment, printer, headset, card} = this.state
+    return {
+      bridgeVersion: VERSION,
+      mock: true,
+      terminal: {terminalId: TERMINAL, status: payment ? 'BUSY' : 'READY', supportsInquiry: true, supportsCancelByReference: true},
+      printer,
+      nfc: this.part('NFC'),
+      qr: this.part('QR'),
+      headset,
+      cardInserted: card === 'IN',
+      voice: scene === 'VOICE_TOO_SLOW' ? 'TOO_SLOW' : 'READY',
+    }
+  }
+
+  // ── 장면 ──
+
+  setScene(scene: MockScene, once = false) {
+    for (const name of ['scene', 'scene2']) this.stopTimer(name)
+    this.script = {qr: 0, voice: 0}
+    this.set({scene, once})
+    this.setPaper(scene === 'PAPER_OUT' ? 'PAPER_OUT' : 'READY')
+    this.setHeadset(scene === 'HEADSET_UNPLUGGED')
+    const only = scene === 'NFC_ONLY' ? 'NFC' : scene === 'QR_ONLY' ? 'QR' : null
+    this.pretend('NFC', only ? (only === 'NFC' ? 'READY' : 'NONE') : scene === 'NFC_ERROR' ? 'READY' : null)
+    this.pretend('QR', only ? (only === 'QR' ? 'READY' : 'NONE') : scene === 'QR_SCAN' ? 'READY' : null)
+    if (scene === 'NFC_ERROR') {
+      this.later('scene', 3000, () => this.pretend('NFC', 'ERROR'))
+      this.later('scene2', 9000, () => this.pretend('NFC', 'READY'))
+    }
+    if (scene === 'HEADSET_UNPLUGGED') this.later('scene', 6000, () => this.setHeadset(false))
+    if (scene === 'QR_SCAN' && this.state.qrOn) this.scanNext()
+  }
+
+  setAuto(auto: boolean) {
+    this.set({auto})
+  }
+
+  private scanNext() {
+    this.later('scene', 1500, () => {
+      if (this.state.scene !== 'QR_SCAN' || !this.state.qrOn) return
+      const text = SCANNED[this.script.qr++]
+      if (!text) return
+      this.scan(text)
+      this.scanNext()
+    })
+  }
+
+  // ── 카드 단말기 ──
+
+  private remember(attemptId: string, amountWon: number, finished: Finished | null, confirmedNone = false) {
+    delete this.saved.attempts[attemptId]
+    this.saved.attempts[attemptId] = {amountWon, finished, confirmedNone}
+    for (const old of Object.keys(this.saved.attempts).slice(0, -50)) delete this.saved.attempts[old]
+    this.memory.save(this.saved)
+  }
+
+  private outcome(attemptId: string, amountWon: number, result: Finished['result'], declineCode: string | null = null): Finished {
+    const approved = result === 'APPROVED'
+    const no = String(Date.now()).slice(-9)
+    return {
+      attemptId, result, amountWon, terminalId: TERMINAL,
+      terminalTxId: approved ? `T3-${no}` : null,
+      approvalNo: approved ? no.slice(-8) : null,
+      approvedAt: approved ? new Date().toISOString() : null,
+      cardName: approved ? '체험카드' : null,
+      maskedPan: approved ? '1234-56**-****-7890' : null,
+      declineCode,
+    }
+  }
+
+  private finish(finished: Finished) {
+    for (const name of ['wait', 'read']) this.stopTimer(name)
+    this.set({payment: null, ...(this.state.once ? {scene: 'APPROVE', once: false} : {})})
+    this.emit('terminal.finished', finished)
+  }
+
+  insertCard(tapped = false) {
+    if (this.state.card === 'IN') return
+    if (!tapped) this.set({card: 'IN'})
+    this.cardUsed = false
+    this.emit('terminal.card', {state: tapped ? 'TAPPED' : 'INSERTED', attemptId: this.state.payment?.attemptId ?? null})
+    this.read()
+  }
+
+  removeCard() {
+    if (this.state.card === 'OUT') return
+    const {payment} = this.state
+    this.set({card: 'OUT'})
+    this.emit('terminal.card', {state: 'REMOVED', attemptId: payment?.attemptId ?? null})
+    if (!payment?.reading) return
+    const finished = this.outcome(payment.attemptId, payment.amountWon, 'DECLINED', 'CARD_REMOVED')
+    this.remember(payment.attemptId, payment.amountWon, finished)
+    this.finish(finished)
+  }
+
+  /** 카드를 읽는다. 결과를 먼저 적어 두므로 도중에 화면이 꺼져도 terminal.last 로 알 수 있다. */
+  private read() {
+    const {payment, scene} = this.state
+    if (!payment || payment.reading) return
+    this.cardUsed = true
+    this.stopTimer('wait')
+    this.set({payment: {...payment, reading: true}})
+    const {attemptId, amountWon} = payment
+    const make = (result: Finished['result'], code?: string) => this.outcome(attemptId, amountWon, result, code)
+    const silent = scene === 'NO_RESULT_THEN_APPROVED' || scene === 'NO_RESULT_THEN_NOT_FOUND'
+    const truth = scene === 'DECLINE' ? make('DECLINED', 'DECLINED_BY_ISSUER') : scene === 'NO_RESULT_THEN_NOT_FOUND' ? null : make('APPROVED')
+    this.remember(attemptId, amountWon, truth, !truth)
+    this.later('read', READ_MS, () => {
+      const cut = scene === 'DISCONNECT_AFTER_APPROVE' ? this.line : null
+      if (cut) this.line = null
+      this.finish(silent || !truth ? make('NO_RESULT') : truth)
+      cut?.drop()
+      if (this.state.auto && scene !== 'CARD_LEFT_IN') this.later('auto', 2000, () => this.removeCard())
+    })
+  }
+
+  // ── 종이, 이어폰, 키패드, 휴대폰 ──
+
+  setPaper(printer: State['printer']) {
+    if (printer === this.state.printer) return
+    this.set({printer})
+    this.emit('printer.status', {status: printer})
+  }
+
+  takePaper() {
+    const ticket = this.state.paper.find(p => p.kind === 'ticket')
+    this.set({paper: []})
+    if (ticket) this.emit('printer.taken', {orderId: ticket.body.orderId})
+  }
+
+  private print(paper: Print) {
+    if (this.state.printer === 'PAPER_OUT') throw new DeviceError('PAPER_OUT')
+    const same = paper.kind === 'receipt' && this.state.paper[0]?.body.orderId === paper.body.orderId
+    this.set({paper: same ? [...this.state.paper, paper] : [paper]})
+    if (this.state.auto) this.later('paper', 4000, () => this.takePaper())
+    return {printed: true as const}
+  }
+
+  setHeadset(connected: boolean) {
+    if (connected === this.state.headset) return
+    this.set({headset: connected})
+    this.emit('headset.changed', {connected})
+  }
+
+  press(key: Key) {
+    this.emit('keypad.pressed', {key})
+  }
+
+  touchPhone() {
+    if (this.part('NFC') === 'READY') this.emit('nfc.touched', {})
+  }
+
+  /** 읽은 글을 그대로 준다. 같은 글은 3초 넘게 안 보이다가 다시 보일 때만 또 준다. */
+  scan(text: string): boolean {
+    if (!this.state.qrOn || this.part('QR') !== 'READY') return false
+    this.pass(text)
+    return true
+  }
+
+  /** NFC 로 밀어 넣은 글(더미 서버 규약)도 읽은 QR코드와 똑같이 다룬다. */
+  pass(text: string) {
+    const now = Date.now()
+    for (const [old, at] of this.seen) if (now - at >= SAME_QR_MS) this.seen.delete(old)
+    const again = this.seen.has(text)
+    this.seen.set(text, now)
+    if (!again) this.emit('qr.scanned', {text})
+  }
+
+  // ── 말 ──
+
+  hearing(state: 'LISTENING' | 'HEARING' | 'WRITING') {
+    if (this.state.voice === 'OFF' || this.state.voice === state) return
+    this.set({voice: state})
+    this.emit('voice.state', {state})
+  }
+
+  /** 한마디를 받아 적었다. 메뉴 이름을 메뉴판에 맞춰 바로잡아 보낸다. */
+  hear(rawText: string, sttMs: number) {
+    if (this.state.voice === 'OFF' || !rawText.trim()) return
+    this.hearing('WRITING')
+    const {text, similar} = correct(rawText, this.catalog)
+    this.emit('voice.heard', {utteranceId: `utt_${ulid()}`, text, rawText, similar, sttMs, audioWavBase64: null})
+    this.hearing('LISTENING')
+  }
+
+  private listenOff() {
+    this.stopTimer('voice')
+    this.host.voiceStop?.()
+    if (this.state.voice === 'OFF') return
+    this.set({voice: 'OFF'})
+    this.emit('voice.state', {state: 'OFF'})
+  }
+
+  private speakNext() {
+    this.later('voice', 1500, () => {
+      const text = SPOKEN[this.script.voice++]
+      if (!text) return
+      this.hearing('HEARING')
+      this.later('voice', 1200, () => {
+        this.hear(text, 420)
+        this.speakNext()
+      })
+    })
+  }
+
+  // ── 화면이 보내는 명령 ──
+
+  private readonly commands: {[T in CommandType]: (payload: Payload<T>) => Result<T> | Promise<Result<T>>} = {
+    hello: () => this.hello(),
+
+    'terminal.request': ({attemptId, amountWon, timeoutSec}) => {
+      const known = this.saved.attempts[attemptId]
+      const {payment, card} = this.state
+      if (payment && payment.attemptId !== attemptId) throw new DeviceError('BUSY', 'terminal')
+      if (payment) return {waiting: true}
+      // 이미 끝난 시도면 다시 승인하지 않고 그 결과를 한 번 더 알린다.
+      if (known) {
+        const again = known.finished ?? this.outcome(attemptId, amountWon, 'NO_RESULT')
+        soon(() => this.emit('terminal.finished', again))
+        return {waiting: true}
+      }
+      this.remember(attemptId, amountWon, null)
+      this.set({payment: {attemptId, amountWon, reading: false}})
+      this.later('wait', timeoutSec * 1000, () => {
+        const finished = this.outcome(attemptId, amountWon, 'TIMEOUT')
+        this.remember(attemptId, amountWon, finished)
+        this.finish(finished)
+      })
+      // 먼저 꽂아 둔 카드는 바로 읽는다. 이미 한 번 읽은 카드는 뺐다가 다시 꽂아야 읽는다.
+      if (card === 'IN' && !this.cardUsed) this.later('read', 300, () => this.read())
+      else if (this.state.auto && card === 'OUT') this.later('auto', 2500, () => this.insertCard())
+      return {waiting: true}
+    },
+
+    'terminal.cancel': ({attemptId}) => {
+      const {payment} = this.state
+      if (payment?.attemptId !== attemptId) {
+        // 이미 끝난 시도다. 카드를 읽고 끝났는지만 알려 준다.
+        const known = this.saved.attempts[attemptId]
+        const unread = !known || known.finished?.result === 'CANCELLED' || known.finished?.result === 'TIMEOUT'
+        return {cancelled: unread, alreadyRead: !unread}
+      }
+      if (payment.reading) return {cancelled: false, alreadyRead: true}
+      this.stopTimer('auto')
+      const finished = this.outcome(attemptId, payment.amountWon, 'CANCELLED')
+      this.remember(attemptId, payment.amountWon, finished)
+      soon(() => this.finish(finished))
+      return {cancelled: true, alreadyRead: false}
+    },
+
+    'terminal.last': ({attemptId}) => {
+      const {payment} = this.state
+      if (payment && payment.attemptId !== attemptId) throw new DeviceError('BUSY', 'terminal')
+      const known = payment ? null : this.saved.attempts[attemptId]
+      return {found: !!known?.finished, finished: (known?.finished as Record<string, unknown> | undefined) ?? null, confirmedNone: known?.confirmedNone ?? false}
+    },
+
+    'terminal.refund': ({refundId}) => {
+      if (this.state.payment) throw new DeviceError('BUSY', 'terminal')
+      this.saved.refunds[refundId] ??= {refunded: true, terminalTxId: `T3-${String(Date.now()).slice(-9)}`, needsCard: false}
+      this.memory.save(this.saved)
+      return this.saved.refunds[refundId]
+    },
+
+    'printer.ticket': body => {
+      const done = this.print({kind: 'ticket', again: this.printed.has(body.orderId), body})
+      this.printed.add(body.orderId)
+      return done
+    },
+    'printer.receipt': body => this.print({kind: 'receipt', body}),
+
+    'led.set': led => (this.set({led}), {ok: true}),
+    'sound.play': sound => (this.set({sound: sound.repeatMs ? sound : null}), {ok: true}),
+
+    'nfc.set': ({url}) => {
+      if (this.part('NFC') === 'NONE') throw new DeviceError('UNSUPPORTED', 'nfc')
+      this.set({nfcUrl: url})
+      this.host.nfc?.(url)
+      return {ok: true}
+    },
+    'qr.set': ({on}) => {
+      if (this.part('QR') === 'NONE') throw new DeviceError('UNSUPPORTED', 'qr')
+      this.set({qrOn: on})
+      this.host.qr?.(on)
+      if (on && this.state.scene === 'QR_SCAN') this.scanNext()
+      return {ok: true}
+    },
+
+    'voice.prepare': ({catalog}) => {
+      this.catalog = catalog
+      const slow = this.state.scene === 'VOICE_TOO_SLOW'
+      return {state: slow ? 'TOO_SLOW' : 'READY', selfTestMs: slow ? SLOW_STT_MS : 420, stt: 'mock-stt', nlu: 'mock-nlu'}
+    },
+    'voice.start': options => {
+      if (this.state.scene === 'VOICE_TOO_SLOW') throw new DeviceError('VOICE_NOT_READY')
+      this.set({voice: 'LISTENING'})
+      soon(() => this.emit('voice.state', {state: 'LISTENING'}))
+      if (this.state.scene === 'VOICE_SCRIPT') this.speakNext()
+      else this.host.voiceStart?.(options)
+      return {ok: true}
+    },
+    'voice.stop': () => (this.listenOff(), {ok: true}),
+    'voice.interpret': ({text, context}) => {
+      const from = performance.now()
+      return {ops: interpret(text, context, this.catalog), ms: Math.round(performance.now() - from)}
+    },
+
+    'app.alive': () => ({ok: true}),
+    'app.restart': () => {
+      setTimeout(() => this.host.restart?.(), 100)
+      return {ok: true}
+    },
+  }
+}

@@ -1,0 +1,64 @@
+import {camera} from '../devices/camera'
+import {qrReader} from '../devices/qr'
+import type {OpenLine} from './client'
+import {fromNative, native, tellNative} from './native'
+import {Program} from './program'
+import type {Memory} from './program'
+import type {BridgeOptions} from './types'
+
+const KEY = 'ordernow.mock-terminal'
+const memory: Memory = {
+  load: () => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    } catch {
+      return null
+    }
+  },
+  save: saved => localStorage.setItem(KEY, JSON.stringify(saved)),
+}
+
+/** 화면 안의 모의 기기. 단말기·종이·불빛은 모의이고, 카메라 QR코드와 NFC 는 있으면 진짜를 쓴다. */
+export function openLocal({handoffPush}: BridgeOptions): {open: OpenLine; program: Program} {
+  const scan = qrReader(text => program.scan(text))
+  const program = new Program({
+    memory,
+    host: {
+      qr: scan,
+      nfc: url => tellNative({type: 'nfc.set', url, push: handoffPush}),
+      restart: () => location.reload(),
+    },
+  })
+
+  // 브라우저의 Web NFC 는 태그를 읽고 쓰기만 하고 스스로 태그가 되지는 못한다. 껍데기가 없으면 NFC 는 없는 것이다.
+  program.found('NFC', 'NONE', '브라우저는 태그가 될 수 없음')
+  const nfc = new Promise<void>(done => {
+    if (!native) return done()
+    fromNative(message => {
+      if (message.type === 'nfc.touched') program.touchPhone()
+      else if (message.type === 'nfc.pushed') program.pass(message.text)
+      else {
+        program.found('NFC', message.nfc, message.detail)
+        done()
+      }
+    })
+    tellNative({type: 'hello'})
+    setTimeout(done, 2000)
+  })
+  camera.watch(({part, detail}) => program.found('QR', part, detail))
+  const parts = Promise.all([camera.ready(), nfc])
+
+  const open: OpenLine = events => {
+    let ended = false
+    const end = () => {
+      if (ended) return
+      ended = true
+      link.closed()
+      setTimeout(events.closed, 0)
+    }
+    const link = program.connect(text => setTimeout(() => ended || events.message(text), 0), end)
+    void parts.then(() => ended || events.opened())
+    return {send: text => link.receive(text), close: end}
+  }
+  return {open, program}
+}
