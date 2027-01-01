@@ -2,6 +2,9 @@
 
 매장에 세워 두는 주문 화면입니다. 세로 화면(1080×1920)에 맞춰 만들었고, 브라우저와 안드로이드에서 같은 화면이 돕니다. 글자 크기와 묻는 방법이 다른 네 가지 화면(기본, 편안하게, 크게, 천천히)이 있고, 카메라나 말, 휴대폰 없이 누르기만 해도 주문이 끝납니다.
 
+- **브라우저로 보기**: https://order-now-kiosk.github.io/kiosk/
+- **안드로이드 앱**: [order-now-kiosk.apk](https://github.com/Order-Now-Kiosk/kiosk/releases/latest/download/order-now-kiosk.apk) (안드로이드 10부터)
+
 돈은 오가지 않습니다. 지금은 [더미 서버](https://github.com/Order-Now-Kiosk/dummy-api)와 화면 안의 모의 기기로 돌고, 매장 세 곳은 지어낸 곳입니다.
 
 ## 실행
@@ -16,6 +19,19 @@ npm run build        # dist/ 에 만든다. 어느 폴더에 올려도 된다
 처음 켜면 더미 서버에 스스로 등록하고 커피집을 엽니다. 다른 매장은 주소에 `?store=burger`나 `?store=korean`을 붙입니다. 창이 넓으면 오른쪽에 모의 기기 조작판이 뜨고, 여기서 카드를 넣고 뺍니다.
 
 안드로이드 앱은 `dist/`를 그대로 싣습니다. 만드는 방법은 [기기 연결](docs/devices.md)에 있습니다.
+
+## 배포
+
+main에 올리면 GitHub Actions가 시험하고, 통과하면 웹을 github.io에 올립니다.
+
+APK는 버전을 올렸을 때만 Release에 올라갑니다. 버전은 `package.json`에만 적혀 있고 안드로이드 앱도 이것을 씁니다.
+
+```sh
+npm version patch --no-git-tag-version    # 1.0.0 → 1.0.1
+git commit -am "1.0.1" && git push         # 시험이 끝나면 v1.0.1 이 생긴다
+```
+
+서명 키는 저장소 비밀값 `KEYSTORE`(PKCS12를 base64로)와 `KEYSTORE_PASSWORD`에 있고, 키 이름은 `ordernow`입니다. 키가 바뀌면 이미 깐 앱 위에 새 앱을 깔 수 없습니다.
 
 ## 서버 주소 바꾸기
 
@@ -55,6 +71,7 @@ npm test                                  # 상태 흐름, 통신, 모의 기기
 npm run e2e                               # 크롬으로 손님처럼 주문한다. 공개 더미 서버에 붙는다
 E2E_API=node npm run e2e                  # 옆 폴더의 dummy-api 를 띄워 같은 것을 한다
 E2E_API=https://… npm run e2e             # 다른 서버
+E2E_APP=https://order-now-kiosk.github.io/kiosk/ npm run e2e    # 올려 둔 화면을 본다
 node tools/compare.mjs                    # 시안과 픽셀 견주기. 시안(../PRD)이 있을 때만 돈다
 ```
 

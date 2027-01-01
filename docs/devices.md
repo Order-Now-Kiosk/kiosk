@@ -154,7 +154,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - 안드로이드 17부터는 같은 와이파이 안의 서버에 붙을 때 ‘근처 기기’ 허락이 필요하다. 그런 주소를 저장할 때 묻는다.
 - **저절로 뜨기**: 앱을 기기의 홈으로 고르는 방법이다. 켜고 기기 설정에서 홈 앱으로 고르면, 전원이 들어올 때 이 앱이 뜬다.
 - **소리로 읽기**: 웹뷰에는 읽는 기능이 없어 기기의 읽기를 쓴다. 우리말 목소리가 없는 기기면 `speaker.ready()`가 false다.
-- 스토어에 올릴 앱은 `assembleRelease`로 만들고 서명한다. 서명 키는 저장소에 넣지 않는다.
+- 배포용 앱은 `assembleRelease`로 만든다. `android/keystore.properties`에 `storeFile`, `storePassword`, `keyAlias`, `keyPassword`를 적으면 그 키로, 없으면 개발 키로 서명한다. 이 파일과 키는 git이 무시한다. Release 에 올리는 일은 GitHub Actions 가 한다(README 의 ‘배포’).
 
 ## 확인한 것과 못 한 것
 
