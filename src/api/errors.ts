@@ -15,7 +15,8 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.code = code
     this.status = status
-    this.screen = KNOWN.get(code)!.screen
+    /* 메뉴마다 다른 개수는 담는 곳이 메뉴 이름과 함께 말한다(cart.ts). 여기서는 계약이 정한 가장 큰 수다 */
+    this.screen = KNOWN.get(code)!.screen.replace('{maxQuantity}', '20')
     this.body = b
   }
 }

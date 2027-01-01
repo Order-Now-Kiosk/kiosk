@@ -17,11 +17,12 @@ export interface BridgeCommands {
         supportsCancelByReference: boolean
       }
       printer: "READY" | "PAPER_LOW" | "PAPER_OUT" | "ERROR" | "NONE"
-      /** 휴대폰이 읽는 태그. NONE 은 부품이 없는 기종, ERROR 는 있는데 안 되는 것 */
+      /** 휴대폰이 읽는 태그. NONE 은 부품이 없는 기종, ERROR 는 있는데 안 되는 것(꺼져 있는 것도). 브라우저는 태그가 될 수 없어 늘 NONE 이다 */
       nfc: "READY" | "ERROR" | "NONE"
-      /** 휴대폰에 뜬 QR코드를 읽는 창. nfc 와 qr 가운데 READY 인 것으로 ‘휴대폰 주문 받기’ 안내를 정한다. 둘 다 아니면 그 단추를 감춘다 */
+      /** 휴대폰에 뜬 QR코드를 읽는 창이나 카메라. READY 는 쓸 수 있다(카메라 허락을 아직 묻지 않은 것도 READY 다), ERROR 는 허락을 거절했거나 다른 프로그램이 쓰고 있다, NONE 은 부품이 없거나 보안 연결(https, localhost)이 아니다. nfc 와 qr 가운데 READY 인 것으로 ‘휴대폰 주문 받기’ 안내를 정한다. 둘 다 아니면 그 단추를 감춘다 */
       qr: "READY" | "ERROR" | "NONE"
       headset: boolean
+      /** 꽂혀 있다는 것만 알려 준다. 누구 카드인지 모르므로 이것만 보고 결제로 치지 않는다 */
       cardInserted: boolean
       /** 말로 주문. READY 가 아니면 단추를 보이지 않는다 */
       voice: "READY" | "LOADING" | "TOO_SLOW" | "ERROR" | "NONE"
@@ -137,7 +138,7 @@ export interface BridgeCommands {
       ok: true
     }
   }
-  /** QR코드 읽는 창을 켜거나 끌 때. 카드 화면과 결제 중에는 끄고 나머지 화면에서는 켠다 */
+  /** QR코드 읽는 창이나 카메라를 켜거나 끌 때. 카드 화면과 결제 중에는 끄고 나머지 화면에서는 켠다 */
   "qr.set": {
     payload: {
       on: boolean

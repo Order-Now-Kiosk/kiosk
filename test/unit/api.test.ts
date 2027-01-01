@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import contract from '../../contracts/errors.json'
 import {Api, ApiError, createApi, Feed, newKey, NoAnswer, type ServerEvent} from '../../src/api'
 import type {SocketEvents} from '../../src/api/transport'
 import {memoryDb} from '../fakes/devices'
@@ -71,6 +72,11 @@ describe('다시 보내기', () => {
     expect(e).toBeInstanceOf(ApiError)
     expect(e).toMatchObject({code: 'STORE_CLOSED', screen: expect.stringMatching(/./)})
     expect(server.count(START)).toBe(1)
+  })
+  it('화면에 보일 말에 채우지 않은 칸이 남지 않는다', () => {
+    const screens = contract.errors.map(e => new ApiError(e.http, {code: e.code}).screen)
+    expect(screens.filter(t => /[{}]/.test(t))).toEqual([])
+    expect(new ApiError(422, {code: 'QUANTITY_LIMIT'}).screen).toBe('한 번에 20개까지 담을 수 있어요.')
   })
   it('잠깐 쉬라고 하면 그만큼 쉬고 한 번 더 한다', async () => {
     const {api, server} = await device()

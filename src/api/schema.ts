@@ -105,6 +105,7 @@ export type Item = {
   tag: string | null
   /** true 면 수량 단추를 숨긴다. 전골처럼 인원으로 양을 고르는 상품 */
   hideQuantity: boolean
+  /** 한 줄에 담을 수 있는 개수. 넘으면 QUANTITY_LIMIT. 화면은 이 수에서 ＋를 끈다 */
   maxQuantity: number
   /** 기본 사진. Catalog.photos 의 번호. 없으면 사진 자리에 이름만 크게 쓴다 */
   photoId: string | null
@@ -228,7 +229,7 @@ export type Layout = {
   }>
 }
 
-/** 이 기기에서 지금 새 주문을 받는지. 서버가 한 곳에서 정하고 StoreSummary.open, startSession, createOrder 도 같은 답을 쓴다. 위에서부터 먼저 맞는 것이 까닭이다. STORE_PAUSED 매장을 멈췄다(settings.paused), CLOSED_DATE 따로 정한 쉬는 날(closedDates), OUT_OF_HOURS 영업시간 밖(hours), DEVICE_PAUSED 이 키오스크만 멈췄다. 날짜와 시간은 지점 시각대로 본다. DEVICE_PAUSED 는 그 키오스크의 startSession 만 막는다 */
+/** 이 기기에서 지금 새 주문을 받는지. 서버가 한 곳에서 정하고 StoreSummary.open, startSession, createOrder 도 같은 답을 쓴다. 위에서부터 먼저 맞는 것이 까닭이다. STORE_PAUSED 매장을 멈췄다(settings.paused), CLOSED_DATE 따로 정한 쉬는 날(closedDates), OUT_OF_HOURS 영업시간 밖(hours), DEVICE_PAUSED 이 키오스크만 멈췄다. 날짜와 시간은 한국 시각(Asia/Seoul)으로 본다. DEVICE_PAUSED 는 그 키오스크의 startSession 만 막는다 */
 export type Accepting = {
   open: boolean
   reason: "STORE_PAUSED" | "CLOSED_DATE" | "OUT_OF_HOURS" | "DEVICE_PAUSED" | null
