@@ -5,8 +5,6 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- 받아쓰기 모델(0.5GB)을 데이터 요금이 드는 통신으로 저절로 받지 않으려고 본다 -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.NFC" />
     <!-- 안드로이드 17부터 같은 망 안의 서버에 붙을 때 필요하다. 그런 주소를 넣었을 때만 묻는다. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />

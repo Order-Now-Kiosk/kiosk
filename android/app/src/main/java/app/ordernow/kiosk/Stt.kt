@@ -6,7 +6,6 @@ import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
 import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
 import android.os.Build
 import android.util.Log
 import java.io.File
@@ -72,18 +71,13 @@ class Stt(private val context: Context, private val send: (type: String, values:
 
     private fun tell() = send("stt.state", arrayOf("step" to state.step, "percent" to state.percent, "detail" to state.detail))
 
-    /** 화면이 떴다. 받아 둔 것이 있거나 돈이 드는 통신(데이터)이 아니면 바로 켠다 */
-    fun hello() {
-        if (state.step == "ABSENT") {
-            if (!able()) state = State("NONE", detail = "메모리가 모자란 기기예요")
-            else if (PARTS.all(::have) || !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered) return get()
-        }
-        tell()
-    }
-
-    /** 모델을 받고 켠다 */
+    /** 모델을 받고 켠다. 조작판에서 Cohere 를 고른 때에만 부른다 */
     fun get() {
         if (state.step != "ABSENT" && state.step != "ERROR") return tell()
+        if (!able()) {
+            state = State("NONE", detail = "메모리가 모자란 기기예요")
+            return
+        }
         state = State("LOADING")
         work.execute(::open)
     }

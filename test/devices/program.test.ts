@@ -674,14 +674,14 @@ describe('모의 기기를 쓰지 않을 때', () => {
 
   /** 진짜 받아쓰기. after 는 모델을 켠 뒤의 상태 */
   const hearing = (after: 'READY' | 'TOO_SLOW' | 'ERROR') => {
-    const model = {step: 'ABSENT' as 'ABSENT' | typeof after, selfTestMs: null as number | null, name: null as string | null}
+    const model = {step: 'LOADING' as 'LOADING' | typeof after, selfTestMs: null as number | null, name: null as string | null}
     const calls: unknown[] = []
     const host: Host = {
       voice: () => model,
-      voicePrepare: async (_, stt) => {
-        calls.push(stt)
+      voicePrepare: async menu => {
+        calls.push((menu as typeof coffee).storeId)
         await new Promise(done => setTimeout(done, 3000))
-        Object.assign(model, after === 'ERROR' ? {step: after} : {step: after, selfTestMs: after === 'READY' ? 400 : 2300, name: 'cohere-2.0-nano-q4f16'})
+        Object.assign(model, after === 'ERROR' ? {step: after} : {step: after, selfTestMs: after === 'READY' ? 400 : 2300, name: 'tinyasr-ko'})
       },
       voiceStart: (silenceMs, maxMs) => calls.push([silenceMs, maxMs]),
       voiceStop: () => calls.push('stop'),
@@ -699,7 +699,7 @@ describe('모의 기기를 쓰지 않을 때', () => {
     await wait(2000)
     expect(hello()?.voice).toBe('LOADING')
     await wait(1100)
-    expect(await ready).toEqual({state: 'READY', selfTestMs: 400, stt: 'cohere-2.0-nano-q4f16', nlu: null})
+    expect(await ready).toEqual({state: 'READY', selfTestMs: 400, stt: 'tinyasr-ko', nlu: null})
     expect(hello()?.voice).toBe('READY')
     void client.send('voice.start', {silenceMs: 800, maxMs: 15_000})
     await wait(10)
@@ -708,7 +708,7 @@ describe('모의 기기를 쓰지 않을 때', () => {
     expect(of('voice.heard')[0]).toMatchObject({text: '아메리카노 하나 주세요.', sttMs: 250})
     void client.send('voice.stop', {})
     await wait(10)
-    expect(calls).toEqual(['DEVICE', [800, 15_000], 'stop'])
+    expect(calls).toEqual([coffee.storeId, [800, 15_000], 'stop'])
   })
   it('느린 기기이거나 모델을 못 켰으면 말로 주문을 쓰지 않는다', async () => {
     for (const after of ['TOO_SLOW', 'ERROR'] as const) {

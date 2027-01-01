@@ -9,8 +9,8 @@ const START = 0.5
 const KEEP = 0.35
 /** 첫소리가 잘리지 않게 앞뒤로 더 붙인다 */
 const AROUND_MS = 300
-/** 말하는 동안 이만큼마다 지금까지의 소리를 내보낸다 */
-const PART_MS = 320
+/** 말하는 동안 이만큼마다 지금까지의 소리를 내보낸다. 받아쓰기가 이보다 느리면 가장 새것만 적는다(listen.ts) */
+const PART_MS = 96
 /** 이보다 짧으면 기침이나 부딪히는 소리다 */
 const LEAST_MS = 160
 

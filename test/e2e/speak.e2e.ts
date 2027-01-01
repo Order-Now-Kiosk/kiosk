@@ -1,4 +1,5 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest'
+import {fileURLToPath} from 'node:url'
 import {Kiosk, launch, quit, won, type StoreId} from './kiosk'
 
 beforeAll(launch)
@@ -31,7 +32,7 @@ describe('말로 주문', () => {
     await k.close()
   })
   it('AC-05m: 창 대신 도움 막대 위에 한 줄이 생기고, 말하는 동안 글이 늘어난다. 보이던 메뉴 수는 그대로다', async () => {
-    const k = await Kiosk.open()
+    const k = await Kiosk.open('coffee', {waking: true})
     await k.start(1)
     await k.add('ame')
     const cards = () => k.k.locator('#grid [data-a="item"]').count(), before = await cards()
@@ -66,6 +67,27 @@ describe('말로 주문', () => {
     await k.sees('듣고 있어요')
     await k.hear('차갑게요')
     await k.holds(1, 5000)
+    await k.close()
+  })
+  it('마이크로 들은 진짜 소리를 들어 있는 모델이 받아 적고, 말하는 동안 글이 늘어난다', async () => {
+    const k = await Kiosk.open('coffee', {mic: fileURLToPath(new URL('../../public/models/hear-test.wav', import.meta.url))})
+    await k.start(1)
+    await expect.poll(() => k.page.getByText('진짜 목소리: 됨').count(), {timeout: 30_000}).toBe(1)
+    await k.page.evaluate(() => {
+      const seen: string[] = []
+      Object.assign(window, {seen})
+      new MutationObserver(() => {
+        const t = document.querySelector('.ear p')?.textContent ?? ''
+        if (t && t !== seen.at(-1)) seen.push(t)
+      }).observe(document.querySelector('#k')!, {subtree: true, childList: true, characterData: true})
+    })
+    await k.tap('mic')
+    const read = async () => (await k.page.evaluate('seen')) as string[]
+    await expect.poll(async () => (await read()).join('\n'), {timeout: 20_000}).toMatch(/에어로스미스는 투어 콘서트/)
+    const seen = await read(), grew = seen.filter(t => '에어로스미스는 투어 콘서트'.startsWith(t.trim()))
+    expect(grew.length).toBeGreaterThan(2)
+    await k.sees('듣고 있어요')
+    expect(await k.k.locator('.dlg').count()).toBe(0)
     await k.close()
   })
   it('첫 화면에서 바로 말해도 된다', async () => {

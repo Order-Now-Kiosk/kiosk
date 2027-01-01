@@ -10,7 +10,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 let browser: Browser | undefined
-export const launch = async () => void (browser = await chromium.launch({channel: 'chrome'}))
+export const launch = async () => void (browser = await chromium.launch({channel: 'chrome', args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required']}))
 export const quit = async () => void (await browser?.close())
 
 interface Answer {
@@ -34,7 +34,7 @@ export class Kiosk {
     page.on('pageerror', e => this.errors.push(e.stack ?? e.message))
     page.on('console', m => m.type() === 'error' && !/Failed to load resource|WebSocket connection/.test(m.text()) && this.errors.push(m.text()))
   }
-  static async open(storeId: StoreId = 'coffee', {clock = false, still = false, parts = {}}: {clock?: boolean; still?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
+  static async open(storeId: StoreId = 'coffee', {clock = false, still = false, mic, waking = false, parts = {}}: {clock?: boolean; still?: boolean; /** 마이크로 들려줄 소리 파일 */ mic?: string; /** 받아쓰기 모델이 아직 켜지는 중 */ waking?: boolean; parts?: Partial<Record<'NFC' | 'QR코드', string>>} = {}): Promise<Kiosk> {
     const context = await browser!.newContext({viewport: {width: 1700, height: 1920}, reducedMotion: still ? 'reduce' : 'no-preference'})
     context.setDefaultTimeout(15_000)
     if (clock) await context.clock.install()
@@ -52,6 +52,22 @@ export class Kiosk {
       Object.assign(window, {aloud, SpeechSynthesisUtterance: Utterance})
       Object.defineProperty(window, 'speechSynthesis', {value: {getVoices: () => [{lang: 'ko-KR', localService: true}], speak, cancel() {}, speaking: false, addEventListener() {}}})
     })
+    if (waking) await context.route('**/ko.tiny', () => {})
+    if (mic) await context.route('**/__mic.wav', route => route.fulfill({path: mic, contentType: 'audio/wav'}))
+    // 이 컴퓨터의 진짜 마이크는 열지 않는다. 허락을 기다리는 동안 크롬의 소리가 모두 멈춰 뒤의 시험까지 틀린다
+    await context.addInitScript(given => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      navigator.mediaDevices.getUserMedia = async want => {
+        if (!want?.audio) return real(want)
+        if (!given) return new Promise(() => {})
+        const sound = new AudioContext(), out = sound.createMediaStreamDestination()
+        const said = new AudioBufferSourceNode(sound, {buffer: await sound.decodeAudioData(await (await fetch('/__mic.wav')).arrayBuffer())})
+        said.connect(out)
+        said.start(sound.currentTime + 1)
+        Object.assign(window, {said}) // 붙들어 두지 않으면 소리가 나기 전에 치워진다
+        return out.stream
+      }
+    }, !!mic)
     const k = new Kiosk(context, await context.newPage(), storeId)
     onTestFailed(async () => {
       await k.page.screenshot({path: `/tmp/ordernow-e2e-${Date.now()}.png`}).catch(() => {})

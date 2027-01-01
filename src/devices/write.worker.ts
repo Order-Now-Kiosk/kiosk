@@ -7,8 +7,9 @@ import {score, write as writeDown} from './decode'
 import type {Decoder} from './decode'
 import {grow, likely} from './hints'
 import type {Branch} from './hints'
-import {choose, Near, swap} from './near'
+import {choose, COHERE, Near, swap} from './near'
 import type {Guess, Word} from './near'
+import {serve, tell} from './serve'
 
 export interface ModelFiles {id: string; revision: string}
 export type Engine = {device: 'webgpu'; dtype: 'q4f16' | 'q4'} | {device: 'wasm'; dtype: 'q4'} | {device: 'native'}
@@ -16,14 +17,17 @@ export type Engine = {device: 'webgpu'; dtype: 'q4f16' | 'q4'} | {device: 'wasm'
 export interface Lesson {words: string[]; boost: number; near: {words: Word[]; known: string[]}}
 export type ToWriter =
   | {type: 'load'; files: ModelFiles; engine: Engine}
+  /** 함께 들어 있는 모델(tiny.worker.ts) */
+  | {type: 'open'; model: string}
   | {type: 'hints'; lesson: Lesson}
   /** glance 는 말하는 동안 얼른 적어 보는 것. 다시 견주지 않고, 더 급한 것이 오면 그만둔다 */
   | {type: 'write'; sound: Float32Array; glance: boolean}
   | {type: 'read'; tokens: number[]}
 export interface Answers {
   load: null
-  /** 낱말마다 글자 조각의 번호 */
-  hints: number[][]
+  open: null
+  /** 낱말마다 글자 조각의 번호. 기기 프로그램에 넘길 것이 없으면 null */
+  hints: number[][] | null
   /** 직접 돌렸으면 글, 기기 프로그램이 돌릴 것이면 소리의 모양 */
   write: string | {frames: number; features: Float32Array; prompt: number[]}
   /** 적은 글과, 소리가 비슷해서 다시 견줘 볼 것. tries 는 그렇게 적었을 때의 조각들 */
@@ -134,23 +138,17 @@ async function write(sound: Float32Array, glance: boolean): Promise<Answers['wri
 function learn({words, boost, near: {words: names, known}}: Lesson): number[][] {
   const phrases = [...new Set(words.flatMap(w => [w, ` ${w}`]))].map(split)
   hints = {root: grow(phrases), boost}
-  near = new Near(names, known)
+  near = new Near(names, known, COHERE)
   return phrases
 }
 
-const tell = (message: FromWriter) => self.postMessage(message)
-
-let turn: Promise<unknown> = Promise.resolve()
-self.onmessage = ({data: {id, message}}: MessageEvent<{id: number; message: ToWriter}>) => {
+serve((message: Exclude<ToWriter, {type: 'open'}>) => {
+  switch (message.type) {
+    case 'load': return load(message)
+    case 'hints': return learn(message.lesson)
+    case 'write': return write(message.sound.length < RATE / 10 ? new Float32Array(RATE / 10) : message.sound, message.glance)
+    case 'read': return read(message.tokens)
+  }
+}, message => {
   if (message.type === 'write') urgent = !message.glance
-  turn = turn
-    .then((): Answers[keyof Answers] | Promise<Answers[keyof Answers]> => {
-      switch (message.type) {
-        case 'load': return load(message)
-        case 'hints': return learn(message.lesson)
-        case 'write': return write(message.sound.length < RATE / 10 ? new Float32Array(RATE / 10) : message.sound, message.glance)
-        case 'read': return read(message.tokens)
-      }
-    })
-    .then(value => tell({type: 'answer', id, value}), error => tell({type: 'failed', id, detail: String(error)}))
-}
+})

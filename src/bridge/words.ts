@@ -41,9 +41,12 @@ export function examples(catalog: Record<string, unknown>): string[] {
   return a && b ? [`${a.name} 하나 줘`, `${b.name} 얼마예요?`] : []
 }
 
+// 받아쓰기는 말끝이 올라가면 물음표를 붙인다. 개수나 ‘주세요’로 끝난 말은 묻는 말이 아니라 주문이다. “아아 하나요?”
+const ORDERED = new RegExp(`((하나|둘|셋|넷|(${Object.values(hints.numbers).flat().join('|')})\\s*(${hints.units.join('|')}))(이?요)?|주세요|줘요?|할게요)\\?$`)
+
 export function correct(rawText: string, catalog: Catalog): {text: string; similar: string | null} {
   if (!catalog) return {text: rawText, similar: null}
-  const {text, ask} = fixNames(rawText, {seed: catalog, hints})
+  const {text, ask} = fixNames(rawText.trim().replace(ORDERED, '$1.'), {seed: catalog, hints})
   return {text, similar: ask}
 }
 

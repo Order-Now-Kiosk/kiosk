@@ -1,6 +1,7 @@
 import {speaker} from './speaker'
 import type {FromEar, ToEar} from './ear.worker'
 import {FRAME, RATE} from './cut'
+import {steady} from './steady'
 import {writer} from './writer'
 
 export interface Ear {
@@ -71,6 +72,7 @@ export function listener(ear: Ear) {
   /** 말하는 동안 받아 적을 소리. 밀리면 가장 새것만 적는다 */
   let next: Float32Array | null = null
   let following = false
+  let calm = steady()
   /** 말이 멈춘 사이에 미리 받아 적은 것. 그대로 끝나면 이것을 쓴다 */
   let early: {length: number; text: Promise<string>} | null = null
 
@@ -87,13 +89,15 @@ export function listener(ear: Ear) {
       const sound = next, mine = speech
       next = null
       const text = await writer.glance(sound).catch(() => '')
-      if (mine === speech && text) ear.partial(text)
+      if (mine !== speech || !text) continue
+      const sure = calm(text)
+      if (sure) ear.partial(sure)
     }
     following = false
   }
   function part({sound, rest}: Extract<FromEar, {type: 'part'}>) {
     if (!rest) {
-      if (!writer.quick) return
+      if (!writer.quick(sound)) return
       next = sound
       return void follow()
     }
@@ -110,6 +114,7 @@ export function listener(ear: Ear) {
     const ready = early
     speech++
     next = early = null
+    calm = steady()
     if (message.type === 'began') return ear.hearing('HEARING')
     if (message.type === 'noise') return ear.hearing('LISTENING')
     const from = performance.now()

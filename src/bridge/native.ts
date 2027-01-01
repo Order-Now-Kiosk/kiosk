@@ -23,7 +23,6 @@ export type ToNative =
   | {type: 'speech.hello'}
   | {type: 'speech.say'; id: number; text: string}
   | {type: 'speech.hush'}
-  | {type: 'stt.hello'}
   /** 받아쓰기 모델을 받고 켠다 */
   | {type: 'stt.get'}
   | {type: 'stt.hints'; phrases: number[][]; boost: number}

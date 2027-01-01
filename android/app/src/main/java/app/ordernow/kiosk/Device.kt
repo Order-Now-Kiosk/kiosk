@@ -53,8 +53,7 @@ object Device : WebViewCompat.WebMessageListener {
             }
             "speech.say" -> speech?.say(body.getInt("id"), body.getString("text"))
             "speech.hush" -> speech?.hush()
-            "stt.hello" -> (stt ?: Stt(view.context.applicationContext) { type, values -> send(type, *values) }.also { stt = it }).hello()
-            "stt.get" -> stt?.get()
+            "stt.get" -> (stt ?: Stt(view.context.applicationContext) { type, values -> send(type, *values) }.also { stt = it }).get()
             "stt.hints" -> stt?.hints(body.getJSONArray("phrases").let { all -> List(all.length()) { all.getJSONArray(it).ints() } }, body.getDouble("boost").toFloat())
             "stt.write" -> {
                 val bytes = Base64.decode(body.getString("features"), Base64.DEFAULT)

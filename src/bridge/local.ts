@@ -39,10 +39,10 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
       nfc: url => tellNative({type: 'nfc.set', url, push: handoffPush}),
       restart: () => location.reload(),
       voice: () => writer.state,
-      voicePrepare: async (catalog, stt) => {
+      voicePrepare: async catalog => {
         writer.teach({...hintWords(catalog), near: nearWords(catalog)})
-        // 흉내 낼 수 있으면 모델을 기다리지 않는다. 받을지는 조작판에서 고른다.
-        if (!mock) await writer.load(stt === 'DEVICE' && writer.state.choices.big ? 'big' : 'small')
+        // 흉내 낼 수 있으면 모델이 켜지기를 기다리지 않는다.
+        if (!mock) await writer.load()
       },
       voiceStart: ear.start,
       voiceStop: ear.stop,

@@ -30,8 +30,8 @@ export interface Host {
   nfc?(url: string | null): void
   restart?(): void
   /** 진짜 받아쓰기의 지금 상태 */
-  voice?(): {step: 'NONE' | 'ABSENT' | 'LOADING' | 'READY' | 'TOO_SLOW' | 'ERROR'; selfTestMs: number | null; name: string | null}
-  voicePrepare?(catalog: Record<string, unknown>, stt: Payload<'voice.prepare'>['stt']): Promise<void>
+  voice?(): {step: 'NONE' | 'LOADING' | 'READY' | 'TOO_SLOW' | 'ERROR'; selfTestMs: number | null; name: string | null}
+  voicePrepare?(catalog: Record<string, unknown>): Promise<void>
   voiceStart?(silenceMs: number, maxMs: number): void
   voiceStop?(): void
 }
@@ -297,7 +297,7 @@ export class Program {
   /** 흉내를 빼고, 진짜 받아쓰기가 되는가 */
   private ears(): Hello['voice'] {
     const step = this.host.voice?.().step ?? 'NONE'
-    return this.state.mic ? 'ERROR' : step === 'ABSENT' ? 'LOADING' : step
+    return this.state.mic ? 'ERROR' : step
   }
 
   // ── 장면 ──
@@ -646,9 +646,9 @@ export class Program {
       return {ok: true}
     },
 
-    'voice.prepare': async ({catalog, stt}) => {
+    'voice.prepare': async ({catalog}) => {
       this.catalog = catalog
-      const wait = this.host.voicePrepare?.(catalog, stt), slow = this.state.scene === 'VOICE_TOO_SLOW'
+      const wait = this.host.voicePrepare?.(catalog), slow = this.state.scene === 'VOICE_TOO_SLOW'
       if (!this.mock) await wait
       const real = this.host.voice?.()
       if (!this.mock) {

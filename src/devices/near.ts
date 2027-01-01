@@ -13,11 +13,18 @@ export interface Guess {
   least: number
 }
 
-// 연습 녹음으로 고른 값(docs/devices.md ‘말로 주문’). 소리가 다를수록 덜 봐준다.
-const BONUS: Record<Kind, number> = {menu: 11, option: 11, count: 9, say: 0}
-const SLOPE = 35
-/** 소리가 이보다 다르면 들어 보지도 않는다 */
-const FAR = 0.3
+/** 얼마나 봐줄지. 모델마다 연습 녹음으로 골랐다(docs/devices.md ‘말로 주문’) */
+export interface Lean {
+  bonus: Record<Kind, number>
+  /** 소리가 다를수록 이만큼 덜 봐준다 */
+  slope: number
+  /** 소리가 이보다 다르면 들어 보지도 않는다 */
+  most: number
+  /** 같은 홀소리가 이어질 때 하나로 들은 것의 차이. “아아”를 “아”로 */
+  echo: number
+}
+export const COHERE: Lean = {bonus: {menu: 11, option: 11, count: 9, say: 0}, slope: 35, most: 0.3, echo: 1}
+export const TINY: Lean = {bonus: {menu: 10, option: 8, count: 4, say: 4}, slope: 10, most: 0.4, echo: 0.3}
 
 const FIRST = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
 const MIDDLE = 'ㅏㅔㅑㅖㅓㅔㅕㅖㅗㅘㅞㅞㅛㅜㅝㅞㅟㅠㅡㅣㅣ'
@@ -66,13 +73,14 @@ export function sound(text: string): string {
 const CLOSE = new Set(['ㄱㅋ', 'ㄱㄲ', 'ㄲㅋ', 'ㄷㅌ', 'ㄷㄸ', 'ㄸㅌ', 'ㅂㅍ', 'ㅂㅃ', 'ㅃㅍ', 'ㅈㅊ', 'ㅈㅉ', 'ㅉㅊ', 'ㅅㅆ', 'ㅓㅗ', 'ㅡㅜ', 'ㅓㅡ', 'ㅔㅖ', 'ㅏㅑ', 'ㅓㅕ', 'ㅗㅛ', 'ㅜㅠ', 'ㅝㅓ', 'ㅝㅗ', 'ㅘㅏ', 'ㅟㅣ', 'ㅞㅔ', 'ㄴㅇ', 'ㄴㅁ', 'ㅁㅇ', 'ㅛㅝ'].flatMap(p => [p, p[1]! + p[0]!]))
 
 /** a 를 b 로 들을 만큼 다른가. 바꾸거나 넣거나 뺀 소리를 a 의 길이로 나눈다 */
-export function far(a: string, b: string): number {
+export function far(a: string, b: string, echo = 1): number {
   let row = Array.from({length: b.length + 1}, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
     const now = [i]
+    const gone = a[i - 1] === a[i - 2] ? echo : 1
     for (let j = 1; j <= b.length; j++) {
       const swap = a[i - 1] === b[j - 1] ? 0 : CLOSE.has(a[i - 1]! + b[j - 1]!) ? 0.4 : 1
-      now[j] = Math.min(row[j]! + 1, now[j - 1]! + 1, row[j - 1]! + swap)
+      now[j] = Math.min(row[j]! + gone, now[j - 1]! + 1, row[j - 1]! + swap)
     }
     row = now
   }
@@ -99,8 +107,10 @@ const STUCK = /^(은|는|이|가|을|를|도|만|요|로|으로|랑|하고|에|�
 export class Near {
   private readonly words: Array<Word & {bare: string; sound: string}>
   private readonly known: string[]
+  private readonly lean: Lean
   /** known 은 메뉴판의 말은 아니지만 아는 말. 들은 그대로 둔다 */
-  constructor(words: Word[], known: string[]) {
+  constructor(words: Word[], known: string[], lean: Lean) {
+    this.lean = lean
     const seen = new Set<string>()
     this.words = words.flatMap(w => {
       const b = bare(w.text)
@@ -121,7 +131,8 @@ export class Near {
       for (const w of list) for (let i = all.indexOf(w); i >= 0; i = all.indexOf(w, i + 1)) on.fill(1, i, i + w.length)
       return on
     }
-    const known = marks(this.known), order = marks(this.words.map(w => w.bare))
+    const known = marks(this.known), order = marks(this.words.map(w => w.bare)), after = marks(this.words.filter(w => w.kind !== 'menu').map(w => w.bare))
+    const {bonus, slope, most, echo} = this.lean
     const best = new Map<string, Guess & {gap: number}>()
     at.forEach((start, a) => {
       if (!start.head) return
@@ -133,10 +144,14 @@ export class Near {
         if (this.words.some(k => k.kind !== 'say' && old.includes(k.bare) && !w.bare.includes(k.bare))) continue
         // 선택과 개수는 짧아서 아무 말에나 비슷하다. 주문하는 말이 함께 있을 때만 본다(“단풍 구경 가자”)
         if ((w.kind === 'option' || w.kind === 'count') && all.length > n + 1 && !order.some((on, i) => on && (i < a || i >= a + n))) continue
-        const gap = far(w.sound, sound(old))
-        if (gap > FAR) continue
+        // “파 좀 빼 주세요”는 파전이 아니다
+        if (n > 1 && end.head && end.last && text[end.i] === '좀') continue
+        // 한 글자는 뒤에 주문하는 말이 바로 이어질 때만 본다. “아 하나 주세요”는 되고 “아 진짜 오래 걸리네”는 안 된다
+        if (n === 1 && !after[a + 1] && !STUCK.test(text.slice(end.i + 1))) continue
+        const gap = far(w.sound, sound(old), echo)
+        if (gap > most) continue
         const tail = text.slice(end.i + 1), {cut, add} = particle(old, w.text, tail)
-        const guess = {from: start.i, to: end.i + 1 + cut, put: w.text + add + (cut || end.last || STUCK.test(tail) ? '' : ' '), least: SLOPE * gap - BONUS[w.kind], gap}
+        const guess = {from: start.i, to: end.i + 1 + cut, put: w.text + add + (cut || end.last || STUCK.test(tail) ? '' : ' '), least: slope * gap - bonus[w.kind], gap}
         const key = `${guess.from} ${guess.to} ${guess.put}`, other = best.get(key)
         if (!other || guess.least < other.least) best.set(key, guess)
       }
