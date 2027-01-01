@@ -37,12 +37,16 @@ function Body({d}: {d: D}): ReactNode {
       </>
     }
     case 'info': {
-      const items = d.items.flatMap(id => menu.item(id) ?? []), add = d.add && !d.staff && !d.back ? menu.item(d.add.itemId) : undefined, pick = items.length > 1
+      const items = d.items.flatMap(id => menu.item(id) ?? []), add = d.add && !d.staff && !d.back ? menu.item(d.add.itemId) : undefined, lines = d.lines.flatMap(id => s.cart.lines.find(l => l.lineId === id) ?? []), pick = !lines.length && items.length > 1
       return <>
         {heard}<h2><T>{d.title}</T></h2>{d.text && <p><T>{d.text}</T></p>}
         {pick && <div className="ex pk3">{items.slice(0, 6).map(i => <Btn key={i.itemId} a="infopick" v={i.itemId}><Art item={i} /><b><T>{i.easyName}</T></b><span className="price">{priceText(i.priceWon, menu.varies(i), 4)}</span></Btn>)}</div>}
+        {lines.length > 0 && <div className="ex pk3">{lines.slice(-6).map(l => {
+          const of = menu.item(l.itemId), how = of && menu.describe(of, l.options)
+          return of && <Btn key={l.lineId} a="askans" v={l.lineId}><Art item={of} options={l.options} /><b><T>{of.easyName}</T></b>{how && <small><T>{how}</T></small>}<span className="price">{howMany(l.quantity, of)}</span></Btn>
+        })}</div>}
         {!pick && add && <div className="off"><Art item={add} options={d.add!.options} /><div><b><T>{add.easyName}</T></b><span className="price">{priceText(add.priceWon, menu.varies(add), 4)}</span></div></div>}
-        <div className={`bs ${d.staff || (add && !pick) ? 'h' : ''}`}><Btn a="close" className="ghost">{d.staff ? '괜찮아요' : '알겠어요'}</Btn>
+        <div className={`bs ${d.staff || (add && !pick) ? 'h' : ''}`}><Btn a="close" className="ghost">{d.staff ? '괜찮아요' : lines.length ? '그대로 둘게요' : '알겠어요'}</Btn>
           {d.staff ? <Btn a="staff" className="cta">직원 부르기</Btn> : add && !pick && <Btn a="infoadd" className="cta">이걸로 담을게요</Btn>}</div>
       </>
     }

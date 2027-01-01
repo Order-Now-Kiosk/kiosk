@@ -29,7 +29,11 @@ export interface Act {
 export type Dialog =
   | {k: 'ask'; q: VoiceAsk}
   | {k: 'alt'; q: VoiceOffer}
-  | {k: 'info'; title: string; text: string; items: string[]; add: {itemId: string; options: Options; quantity: number} | null; staff: boolean; asked: string; back: Dialog | null}
+  | {k: 'info'; title: string; text: string; items: string[]; add: {itemId: string; options: Options; quantity: number} | null; staff: boolean; asked: string; back: Dialog | null
+    /** 이어서 하는 말을 알아듣는 데 쓰는 번호. 없으면 그냥 알림이다 */
+    question: string | null
+    /** “어떤 메뉴를 뺄까요?”일 때 고를 수 있는 담은 줄 */
+    lines: string[]}
   | {k: 'levels'}
   | {k: 'dine'; then: 'pay' | 'card' | null}
   | {k: 'cash'}

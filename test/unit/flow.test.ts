@@ -305,6 +305,38 @@ describe('말로 주문', () => {
     await settle()
     expect([k.s.hardware.voice, k.s.cart.itemCount]).toEqual([true, 1])
   })
+  const tell = (utteranceId: string, revision: number, more: object): VoiceResult => ({next: 'TELL', utteranceId, heardText: '', expectedRevision: revision, speak: '', title: '아메리카노는 3,500원이에요', text: '', items: [], addable: null, staffSuggested: false, ...more} as unknown as VoiceResult)
+  it('알림에 이어서 한 말은 그 알림의 번호와 함께 보내고, 해석기에는 묻는 것이 없다고 알린다', async () => {
+    const server = new FakeServer(), bridge = new FakeBridge(), question = `qst_${ulid()}`
+    server.models = {stt: 'DEVICE', nlu: 'DEVICE', modelVersion: 'm1', modelUrl: null, modelSha256: null}
+    bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'tiny', nlu: 'm1'})
+    bridge.on['voice.interpret'] = () => ({ops: []})
+    const {k} = await openShop({server, bridge})
+    k.act('start', 'DINE_IN')
+    await settle()
+    k.act('mic')
+    const first = heard('아메리카노 얼마예요')
+    server.next.set(RESOLVE, async () => ({status: 200, body: tell(first.utteranceId, k.s.cart.revision, {questionId: question, addable: AME})}))
+    await k.talk.heard(first)
+    expect(k.s.dialog).toMatchObject({k: 'info', question, lines: []})
+    await k.talk.heard(heard('그거 두 개 주세요'))
+    const {body} = server.sent(RESOLVE).at(-1)!, told = bridge.sent.filter(m => m.type === 'voice.interpret').at(-1)!
+    expect(body).toMatchObject({pending: {questionId: question, groupId: null, optionIds: []}})
+    expect(told.payload).toMatchObject({context: {pending: null}})
+  })
+  it('“네”와 “알겠어요”는 서버에 묻지 않고 알림을 닫는다. 직원을 부르겠느냐는 창에서는 “네”로 닫지 않는다', async () => {
+    const {k, server} = await openShop()
+    k.act('start', 'DINE_IN')
+    await settle()
+    k.act('mic')
+    const info = {k: 'info', title: '알림', text: '', items: [], add: null, staff: false, asked: '', back: null, question: null, lines: []} as const
+    for (const [text, staff, closes] of [['네', false, true], ['알겠어요.', false, true], ['아니요', true, true], ['네', true, false]] as const) {
+      const before = server.count(RESOLVE)
+      k.set({dialog: {...info, items: [], lines: [], staff}})
+      await k.talk.heard(heard(text))
+      expect([text, !k.s.dialog, server.count(RESOLVE) - before]).toEqual([text, closes, closes ? 0 : 1])
+    }
+  })
   it('서버에는 글만 가고 목소리는 가지 않는다', async () => {
     const {k, server} = await openShop()
     k.act('start', 'DINE_IN')

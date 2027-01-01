@@ -338,7 +338,7 @@ paths:
       tags: ["말로 주문"]
       operationId: answerVoiceQuestion
       summary: 되물은 것에 눌러서 답하기
-      description: "ASK 는 optionId, OFFER 는 accepted 를 보낸다. ASK 에서 그 메뉴를 안 담으려면 accepted:false. 물음은 한 번에 하나이고, 장바구니가 바뀌었거나 이미 답했으면 RETRY(STALE_QUESTION)."
+      description: "ASK 는 optionId, OFFER 는 accepted 를 보낸다. ASK 에서 그 메뉴를 안 담으려면 accepted:false. “어떤 메뉴를 뺄까요?”(TELL 의 lineIds)에서 줄을 누르면 optionId 에 그 lineId 를 보낸다. 값을 알려 준 알림은 누르는 답이 없고, ‘담기’는 addable 을 그대로 담는다. 물음은 한 번에 하나이고, 장바구니가 바뀌었거나 이미 답했으면 RETRY(STALE_QUESTION)."
       x-roles: ["DEVICE_KIOSK"]
       x-req: ["AC-05c", "AC-06a", "AC-06b"]
       x-errors: ["NOT_FOUND", "SESSION_EXPIRED", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
@@ -4295,7 +4295,7 @@ components:
           properties: {"itemId": {"type": "string"}, "options": {"$ref": "#/components/schemas/Options"}}
         pending:
           type: ["object", "null"]
-          description: 지금 떠 있는 물음
+          description: "지금 떠 있는 물음. TELL 에 questionId 가 있었으면 알림이 떠 있는 동안 그것도 넣는다. 그때 groupId 는 null, optionIds 는 []"
           additionalProperties: false
           required: ["questionId", "groupId", "optionIds"]
           properties:
@@ -4433,6 +4433,8 @@ components:
             text: {"type": "string"}
             items: {"type": "array", "items": {"type": "string"}, "description": "같이 보여 줄 상품"}
             addable: {"oneOf": [{"$ref": "#/components/schemas/Selection"}, {"type": "null"}]}
+            questionId: {"type": "string", "pattern": "^qst_[0-9A-HJKMNP-TV-Z]{26}$", "description": "이 알림에 이어서 말할 수 있으면 있다. 알림이 떠 있는 동안 하는 말의 pending 에 groupId null, optionIds [] 과 함께 넣는다. “그거 하나 주세요”, “콜라요”를 알아듣는 데 쓴다"}
+            lineIds: {"type": "array", "items": {"type": "string", "pattern": "^lin_[0-9A-HJKMNP-TV-Z]{26}$"}, "description": "“어떤 메뉴를 뺄까요?”일 때 고를 수 있는 담은 줄. 같은 메뉴가 두 줄일 수 있으니 고른 것과 개수까지 보인다. 누르면 answerVoiceQuestion 에 optionId 로 보낸다"}
             staffSuggested: {"type": "boolean", "description": "true 면 ‘직원 부르기’를 함께 보인다"}
             then: {"$ref": "#/components/schemas/VoiceThen"}
         - type: object

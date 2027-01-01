@@ -40,7 +40,7 @@ export interface MockState {
   sold: string[]
   cart: Array<[string, Record<string, string | string[]>, number]>
   draft: {item: string; sel: Record<string, string | string[]>; chosen: string[] | null; qty: number; edit: number; part: boolean} | null
-  dlg: {k: string; title: string; text: string; no: string; yes: string; soft: boolean; time: boolean; help: boolean; staff: boolean; note: string; item: string; sel: Record<string, string | string[]>; qty: number; group: string; known: string[]; line: number} | null
+  dlg: {k: string; title: string; text: string; no: string; yes: string; soft: boolean; time: boolean; help: boolean; staff: boolean; note: string; item: string; sel: Record<string, string | string[]>; qty: number; group: string; known: string[]; lines: number[]; line: number} | null
   toast: {item: string; sel: Record<string, string | string[]>; b: string; s: string; sum: string; fix: boolean; un: string} | null
 }
 
@@ -86,7 +86,7 @@ function show(m: MockState): void {
         return {k: 'ask', q: {question: g.question ?? '', easyName: [item!.easyName, ...known].join(' · '), options: g.options.map(o => ({...o, soldOut: false}))} as unknown as Extract<VoiceResult, {next: 'ASK'}>}
       }
       case 'alt': return {k: 'alt', q: {title: d.title, difference: d.note, line: {selection: {itemId: d.item, options, quantity: d.qty}, label: item!.easyName, detail: menu.describe(item!, options), lineAmountWon: menu.unitPrice(item!, options) * d.qty}} as unknown as Extract<VoiceResult, {next: 'OFFER'}>}
-      case 'info': return {k: 'info', title: d.title, text: d.text, items: [], add: item ? {itemId: d.item, options, quantity: d.qty} : null, staff: d.staff, asked: '', back: null}
+      case 'info': return {k: 'info', title: d.title, text: d.text, items: [], add: item ? {itemId: d.item, options, quantity: d.qty} : null, staff: d.staff, asked: '', back: null, question: null, lines: d.lines.map(String)}
       case 'howmany': return {k: 'howmany', lineId: String(d.line)}
       case 'dine': return {k: 'dine', then: null}
       case 'msg': return {k: 'msg', title: d.title, text: d.text, no: d.no || '닫기', ...(d.yes ? {yes: d.yes} : {}), soft: d.soft, time: d.time, help: d.help}

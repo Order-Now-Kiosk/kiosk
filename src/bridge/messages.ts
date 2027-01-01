@@ -163,6 +163,7 @@ export interface BridgeCommands {
       catalogVersion: number
       /** openapi 의 Catalog 그대로. 힌트와 메뉴 이름 대조에 쓴다 */
       catalog: Record<string, unknown>
+      /** DEVICE 는 기기에 들어 있는 TinyASR. 기기에 들어 있는 모델 하나뿐이면 이 값을 보지 않아도 된다. DEVICE_SMALL 은 쓰지 않는다 */
       stt: "DEVICE" | "DEVICE_SMALL" | "CLOUD"
       nlu: "DEVICE" | "CLOUD"
     }

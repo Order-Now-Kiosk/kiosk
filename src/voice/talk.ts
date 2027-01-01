@@ -11,6 +11,8 @@ const SILENCE_MS = 800
 const MOST_MS = 15_000
 /** 말이 끝나고 이만큼 지나면 기다리지 않는다. 늦게 온 답은 버린다 */
 const ANSWER_MS = 4000
+/** 알리는 창을 닫는 말. “아니요”처럼 그만두는 말(voice-hints.json)로도 닫는다 */
+const SEEN = ['알겠어요', '알겠습니다', '알았어요', '그대로 둘게요', '닫아 주세요']
 /** 이만큼 아무 말이 없으면 그만 듣는다 */
 const QUIET_MS = 30_000
 const SCREEN: Partial<Record<Screen, VoiceContext['screen']>> = {idle: 'IDLE', kinds: 'KINDS', menu: 'MENU', option: 'OPTION', more: 'MORE', review: 'REVIEW', pay: 'PAY', fail: 'PAY', cash: 'CASH', done: 'DONE'}
@@ -88,8 +90,10 @@ export class Talk {
     if (!this.on || this.done.has(utteranceId)) return
     this.done.add(utteranceId)
     if (!text) return
-    const d = k.s.dialog
-    if (d?.k === 'msg' && d.time && hints.short.yes.some(w => plain(w) === plain(text))) return k.act('close', undefined, 'VOICE')
+    if (this.seen(text)) {
+      k.act('close', undefined, 'VOICE')
+      return this.show(text)
+    }
     const fresh = () => visit === k.visit && this.latest === utteranceId
     this.latest = utteranceId
     this.working = true
@@ -118,20 +122,28 @@ export class Talk {
       if (this.on) k.set({hearing: 'LISTENING'})
     }
   }
+  /** 창의 ‘알겠어요’, ‘네’를 말로 누른 것인가 */
+  private seen(text: string): boolean {
+    const d = this.k.s.dialog, {yes, no} = hints.short, is = (words: string[]) => words.some(w => plain(w) === plain(text))
+    if (d?.k === 'msg') return !!d.time && is(yes)
+    // 담거나 직원을 부르겠느냐는 단추가 함께 있으면 “네”가 무엇에 한 대답인지 알 수 없다
+    return d?.k === 'info' && (is([...SEEN, ...no]) || (!d.staff && !d.add && !d.items.length && !d.lines.length && is(yes)))
+  }
   private within<T>(job: Promise<T>): Promise<T> {
     return Promise.race([job, new Promise<never>((_, no) => setTimeout(() => no(new Error('VOICE_TIMEOUT')), ANSWER_MS))])
   }
   private async resolve({utteranceId, text, similar}: Heard): Promise<VoiceResult> {
     const {k, models} = this, session = await k.open()
     if (!session) throw new Error('세션 없음')
-    const {s} = k, d = s.dialog, device = models?.nlu === 'DEVICE'
+    const {s} = k, d = s.dialog, device = models?.nlu === 'DEVICE', told = d?.k === 'info' ? d.question : null
     const about = {
       screen: SCREEN[s.screen] ?? 'MENU',
       focus: s.draft && {itemId: s.draft.itemId, options: s.draft.options},
-      pending: d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : null,
+      pending: d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : told ? {questionId: told, groupId: null, optionIds: []} : null,
       lastChange: s.cart.lastChange,
     }
-    const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, cart: s.cart}})).ops as VoiceOps) : null
+    // 알림에 이어서 하는 말은 서버가 앞의 말을 기억해 먼저 푼다. 해석기에는 묻는 것이 없다고 알린다
+    const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, pending: told ? null : about.pending, cart: s.cart}})).ops as VoiceOps) : null
     return k.api.resolveVoice({
       sessionId: session.sessionId, cartId: s.cart.cartId, expectedRevision: s.cart.revision, utteranceId, catalogVersion: k.menu.catalog.catalogVersion,
       ...about, text: text!, similar: similar ?? null, ops, stt: models?.stt ?? null, nlu: device ? (models.modelVersion ?? 'DEVICE') : null,
@@ -148,11 +160,11 @@ export class Talk {
 
   /** 되물은 것에 눌러서 답했다. 말로 답한 것과 같은 결과가 나온다 */
   async answer(body: {optionId?: string; accepted?: boolean}): Promise<void> {
-    const {k} = this, d = k.s.dialog, {visit} = k
-    if (this.working || (d?.k !== 'ask' && d?.k !== 'alt')) return
+    const {k} = this, d = k.s.dialog, {visit} = k, question = d?.k === 'ask' || d?.k === 'alt' ? d.q.questionId : d?.k === 'info' ? d.question : null
+    if (this.working || !question) return
     this.working = true
     try {
-      const r = await k.api.answerVoice(d.q.questionId, body)
+      const r = await k.api.answerVoice(question, body)
       if (visit === k.visit) await this.follow(r)
     } catch (e) {
       if (visit !== k.visit) return
@@ -199,10 +211,11 @@ export class Talk {
     switch (r.next) {
       case 'TELL':
       case 'RETRY': {
-        const tell = r.next === 'TELL' && 'items' in r ? r : null
+        const tell = r.next === 'TELL' && 'utteranceId' in r ? r : null
         k.set({heard, toast: null, dialog: {
           k: 'info', title: r.title ?? r.speak, text: r.text ?? '', items: tell?.items ?? [], add: tell?.addable ?? null,
           staff: 'staffSuggested' in r && !!r.staffSuggested, asked: heard, back: null,
+          question: tell?.questionId ?? null, lines: tell?.lineIds ?? [],
         }})
         break
       }

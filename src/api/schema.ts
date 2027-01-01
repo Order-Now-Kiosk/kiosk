@@ -542,7 +542,7 @@ export type VoiceContext = {
     itemId: string
     options: Options
   } | null
-  /** 지금 떠 있는 물음 */
+  /** 지금 떠 있는 물음. TELL 에 questionId 가 있었으면 알림이 떠 있는 동안 그것도 넣는다. 그때 groupId 는 null, optionIds 는 [] */
   pending: {
     questionId: string
     groupId: string | null
@@ -669,6 +669,10 @@ export type VoiceResult = {
   /** 같이 보여 줄 상품 */
   items?: Array<string>
   addable?: Selection | null
+  /** 이 알림에 이어서 말할 수 있으면 있다. 알림이 떠 있는 동안 하는 말의 pending 에 groupId null, optionIds [] 과 함께 넣는다. “그거 하나 주세요”, “콜라요”를 알아듣는 데 쓴다 */
+  questionId?: string
+  /** “어떤 메뉴를 뺄까요?”일 때 고를 수 있는 담은 줄. 같은 메뉴가 두 줄일 수 있으니 고른 것과 개수까지 보인다. 누르면 answerVoiceQuestion 에 optionId 로 보낸다 */
+  lineIds?: Array<string>
   /** true 면 ‘직원 부르기’를 함께 보인다 */
   staffSuggested: boolean
   then?: VoiceThen
@@ -909,7 +913,7 @@ export type HealthAnswer = {
   updateWindow: string | null
   /** 말로 주문에 쓸 것. 운영팀이 지점마다 정한다. 바뀌면 updateWindow 에 받아서 바꾼다 */
   voice: {
-    /** 받아쓰기. 기기의 Transcribe 2.0, 기기의 Nano, 예비(gpt-transcribe) */
+    /** 받아쓰기. DEVICE 는 키오스크에 들어 있는 TinyASR, CLOUD 는 예비(gpt-transcribe). DEVICE_SMALL 은 쓰지 않는다. 와도 DEVICE 와 똑같이 한다 */
     stt: "DEVICE" | "DEVICE_SMALL" | "CLOUD"
     /** 말뜻. 기기의 A.X 모델, 또는 서버가 부르는 GPT */
     nlu: "DEVICE" | "CLOUD"

@@ -1071,7 +1071,7 @@
           "ms": 14
         }
       },
-      "note": "화면은 받은 ops 를 고치지 않고 resolveVoice 에 싣는다."
+      "note": "화면은 받은 ops 를 고치지 않고 resolveVoice 에 싣는다. TELL 알림이 떠 있을 때의 pending 은 null 로 넘긴다. pending 이 null 이면 해석기는 ANSWER 를 내지 않는다. 알림에 이어서 하는 말은 서버가 voice.mjs 의 followOps 로 먼저 푼다. resolveVoice 에는 알림의 questionId 를 pending 에 넣는다."
     },
     {
       "type": "app.alive",

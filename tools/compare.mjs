@@ -93,6 +93,7 @@ scenes.push(
   ['voice-ask', {level: 2, screen: 'menu'}, ['라떼 큰 거 하나']],
   ['voice-alt', {level: 3, screen: 'kinds'}, ['카페모카 있어요?']],
   ['voice-info', {level: 3, screen: 'kinds'}, ['아메리카노 얼마예요?']],
+  ...[1, 2, 3, 4].map(level => [`voice-which-${level}`, {store: 'burger', level, screen: level > 2 ? 'kinds' : 'menu', cart: [...CART.burger, ['cola', {}, 2]]}, ['지금 담은 메뉴 없애 주세요']]),
   ['voice-added', {level: 2, screen: 'menu'}, ['아이스 아메리카노 큰 거 하나 줘']],
 )
 
@@ -104,7 +105,7 @@ const READ = () => {
     cam: S.cam, nfc: S.nfc, busy: !!S.busy, off: !!S.off, dine: S.dine, no: S.no, take: S.take ?? null, nag: !!S.nag, cash: !!S.cash, phone: !!S.phone, brought: !!S.brought, help: S.help, heard: S.heard ?? '', mic: !!S.mic, said: S.said ?? '',
     sold: sold.map(k => (k.includes(':') ? 'option:' : 'item:') + k), cart: S.cart.map(l => [l.item.id, l.sel, l.qty]),
     draft: d && {item: d.item.id, sel: d.sel, chosen: d.ch && Object.keys(d.ch), qty: d.qty, edit: d.edit, part: !!d.part},
-    dlg: g && {k: g.k, title: g.title ?? '', text: g.text ?? '', no: g.no ?? '', yes: g.yes ?? '', soft: !!g.soft, time: !!g.time, help: !!g.help, staff: !!g.staff, note: g.note ?? '', item: g.d?.item.id ?? '', sel: g.d?.sel ?? {}, qty: g.d?.qty ?? 1, group: g.g?.id ?? '', known: g.known ?? [], line: g.l ? S.cart.indexOf(g.l) + 1 : 0},
+    dlg: g && {k: g.k, title: g.title ?? '', text: g.text ?? '', no: g.no ?? '', yes: g.yes ?? '', soft: !!g.soft, time: !!g.time, help: !!g.help, staff: !!g.staff, note: g.note ?? '', item: g.d?.item.id ?? '', sel: g.d?.sel ?? {}, qty: g.d?.qty ?? 1, group: g.g?.id ?? '', known: g.known ?? [], lines: (g.lines ?? []).map(id => S.cart.findIndex(l => l.id === id) + 1), line: g.l ? S.cart.indexOf(g.l) + 1 : 0},
     toast: t && {item: t.item?.id ?? '', sel: t.sel ?? {}, b: t.b, s: t.s ?? '', sum: t.sum ?? '', fix: !!t.id, un: t.un ?? ''},
   }
 }
