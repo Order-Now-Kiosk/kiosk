@@ -5,19 +5,19 @@ import {BridgeClient, openInside} from '../../src/bridge/client'
 import type {Line} from '../../src/bridge/client'
 import type {BridgeEvents, MockScene} from '../../src/bridge/messages'
 import {mismatch, Program, SCENES} from '../../src/bridge/program'
-import type {Saved} from '../../src/bridge/program'
+import type {Host, Saved} from '../../src/bridge/program'
 import type {BridgeEvent, Hello} from '../../src/bridge/types'
 
 const bridges: Array<{client: BridgeClient; program: Program}> = []
 
 /** 단말기가 적어 두는 곳. full 이면 적지 못한다 */
 interface Disk {now: Saved | null; full?: boolean}
-function setup(scene: MockScene = 'APPROVE', saved: Disk = {now: null}, mock = true) {
+function setup(scene: MockScene = 'APPROVE', saved: Disk = {now: null}, mock = true, host: Host = {}) {
   const save = (s: Saved) => {
     if (saved.full) throw new DOMException('가득 참', 'QuotaExceededError')
     saved.now = structuredClone(s)
   }
-  const program = new Program({mock, memory: {load: () => structuredClone(saved.now), save}})
+  const program = new Program({mock, host, memory: {load: () => structuredClone(saved.now), save}})
   let line: Line
   let gate = Promise.resolve()
   const client = new BridgeClient(to => (line = openInside(program, gate)(to)), null)
@@ -671,6 +671,70 @@ describe('말', () => {
 
 describe('모의 기기를 쓰지 않을 때', () => {
   const setupReal = () => setup('APPROVE', {now: null}, false)
+
+  /** 진짜 받아쓰기. after 는 모델을 켠 뒤의 상태 */
+  const hearing = (after: 'READY' | 'TOO_SLOW' | 'ERROR') => {
+    const model = {step: 'ABSENT' as 'ABSENT' | typeof after, selfTestMs: null as number | null, name: null as string | null}
+    const calls: unknown[] = []
+    const host: Host = {
+      voice: () => model,
+      voicePrepare: async (_, stt) => {
+        calls.push(stt)
+        await new Promise(done => setTimeout(done, 3000))
+        Object.assign(model, after === 'ERROR' ? {step: after} : {step: after, selfTestMs: after === 'READY' ? 400 : 2300, name: 'cohere-2.0-nano-q4f16'})
+      },
+      voiceStart: (silenceMs, maxMs) => calls.push([silenceMs, maxMs]),
+      voiceStop: () => calls.push('stop'),
+    }
+    return {...setup('APPROVE', {now: null}, false, host), calls}
+  }
+  const prepare = {catalogVersion: 1, catalog: coffee as never, stt: 'DEVICE', nlu: 'CLOUD'} as const
+
+  it('진짜 받아쓰기가 있으면 모델이 다 켜진 뒤에 말로 주문이 되고, 들은 말은 그대로 온다', async () => {
+    const {client, hello, program, of, calls} = hearing('READY')
+    await wait(10)
+    expect(hello()?.voice).toBe('LOADING')
+    expect(await Promise.all([client.send('voice.start', {silenceMs: 800, maxMs: 15_000}).catch(e => e.code), wait(5)])).toContain('VOICE_NOT_READY')
+    const ready = client.send('voice.prepare', prepare)
+    await wait(2000)
+    expect(hello()?.voice).toBe('LOADING')
+    await wait(1100)
+    expect(await ready).toEqual({state: 'READY', selfTestMs: 400, stt: 'cohere-2.0-nano-q4f16', nlu: null})
+    expect(hello()?.voice).toBe('READY')
+    void client.send('voice.start', {silenceMs: 800, maxMs: 15_000})
+    await wait(10)
+    program.hear('아메리가노 하나 주세요.', 250)
+    await wait(10)
+    expect(of('voice.heard')[0]).toMatchObject({text: '아메리카노 하나 주세요.', sttMs: 250})
+    void client.send('voice.stop', {})
+    await wait(10)
+    expect(calls).toEqual(['DEVICE', [800, 15_000], 'stop'])
+  })
+  it('느린 기기이거나 모델을 못 켰으면 말로 주문을 쓰지 않는다', async () => {
+    for (const after of ['TOO_SLOW', 'ERROR'] as const) {
+      const {client, hello} = hearing(after)
+      await wait(10)
+      const ready = client.send('voice.prepare', prepare)
+      await wait(3100)
+      expect((await ready).state).toBe(after)
+      expect(hello()?.voice).toBe(after)
+      expect(await Promise.all([client.send('voice.start', {silenceMs: 800, maxMs: 15_000}).catch(e => e.code), wait(5)])).toContain('VOICE_NOT_READY')
+    }
+  })
+  it('마이크가 안 되면 말로 주문을 거두고, 조금 뒤에 다시 쓸 수 있게 한다', async () => {
+    const {client, hello, program, of} = hearing('READY')
+    await wait(10)
+    void client.send('voice.prepare', prepare)
+    await wait(3100)
+    void client.send('voice.start', {silenceMs: 800, maxMs: 15_000})
+    await wait(10)
+    program.micFailed('마이크 권한 꺼짐')
+    await wait(10)
+    expect(hello()?.voice).toBe('ERROR')
+    expect(of('device.problem').at(-1)).toEqual({part: 'MIC', ok: false, detail: '마이크 권한 꺼짐'})
+    await wait(60_100)
+    expect(hello()?.voice).toBe('READY')
+  })
 
   it('단말기와 프린터와 말은 없고, 카메라와 NFC 는 찾은 대로다', async () => {
     const {hello, program} = setupReal()

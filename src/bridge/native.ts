@@ -11,6 +11,9 @@ export type FromNative =
   | {type: 'nfc.pushed'; text: string}
   | {type: 'speech.state'; ready: boolean}
   | {type: 'speech.done'; id: number; whole: boolean}
+  | {type: 'stt.state'; step: 'NONE' | 'ABSENT' | 'LOADING' | 'READY' | 'ERROR'; percent: number | null; detail: string | null}
+  /** 받아 적은 글자 조각의 번호. 못 했으면 null */
+  | {type: 'stt.tokens'; id: number; tokens: number[] | null}
 
 export type ToNative =
   | {type: 'nfc.hello'}
@@ -18,6 +21,12 @@ export type ToNative =
   | {type: 'speech.hello'}
   | {type: 'speech.say'; id: number; text: string}
   | {type: 'speech.hush'}
+  | {type: 'stt.hello'}
+  /** 받아쓰기 모델을 받고 켠다 */
+  | {type: 'stt.get'}
+  | {type: 'stt.hints'; phrases: number[][]; boost: number}
+  /** features 는 소리의 모양(frames × 128, float32)을 base64 로 적은 것. prompt 는 앞에 깔아 줄 조각의 번호 */
+  | {type: 'stt.write'; id: number; frames: number; features: string; prompt: number[]}
 
 export const native = (globalThis as {OrderNowDevice?: NativePort}).OrderNowDevice ?? null
 

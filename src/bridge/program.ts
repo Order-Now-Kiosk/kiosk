@@ -29,8 +29,10 @@ export interface Host {
   qr?(on: boolean): void
   nfc?(url: string | null): void
   restart?(): void
-  voicePrepare?(): void
-  voiceStart?(): void
+  /** 진짜 받아쓰기의 지금 상태 */
+  voice?(): {step: 'NONE' | 'ABSENT' | 'LOADING' | 'READY' | 'TOO_SLOW' | 'ERROR'; selfTestMs: number | null; name: string | null}
+  voicePrepare?(catalog: Record<string, unknown>, stt: Payload<'voice.prepare'>['stt']): Promise<void>
+  voiceStart?(silenceMs: number, maxMs: number): void
   voiceStop?(): void
 }
 
@@ -52,6 +54,8 @@ export interface State {
   nfcUrl: string | null
   qrOn: boolean
   voice: 'OFF' | 'LISTENING' | 'HEARING' | 'WRITING'
+  /** 마이크를 못 쓰는 까닭 */
+  mic: string | null
   /** 마지막 주문의 종이. 번호표와 영수증이 한 장이다 */
   paper: Print[]
 }
@@ -62,6 +66,7 @@ const TERMINAL = 't3'
 const READ_MS = 1600
 const SAME_QR_MS = 3000
 const SLOW_STT_MS = 2600
+const MIC_AGAIN_MS = 60_000
 /** 흉내만 내는 부품이면 그 명령에 줄 답. 모의를 켜지 않았으면 없는 부품이다 */
 const PRETENDED: Record<string, BridgeErrorCode> = {terminal: 'NOT_READY', printer: 'NOT_READY', voice: 'VOICE_NOT_READY'}
 export const pretended = (type: string): BridgeErrorCode | undefined => PRETENDED[type.split('.')[0]!]
@@ -129,7 +134,7 @@ export class Program {
   state: State = {
     scene: 'APPROVE', once: false, auto: false, card: 'OUT', payment: null, printer: 'READY', headset: false,
     real: {NFC: 'READY', QR: 'READY'}, pretend: {NFC: null, QR: null},
-    led: {target: 'NONE', mode: 'OFF'}, sound: null, nfcUrl: null, qrOn: false, voice: 'OFF', paper: [],
+    led: {target: 'NONE', mode: 'OFF'}, sound: null, nfcUrl: null, qrOn: false, voice: 'OFF', mic: null, paper: [],
   }
   private saved: Saved
   private readonly answers = new Map<string, Promise<Envelope>>()
@@ -206,7 +211,9 @@ export class Program {
       if (!schema) throw new DeviceError('UNSUPPORTED', message.type)
       const wrong = mismatch(schema, message.payload)
       if (wrong) throw new DeviceError('BAD_MESSAGE', wrong)
-      const refused = !this.mock && pretended(message.type)
+      // 말뜻을 푸는 모델은 아직 없다. 받아쓰기는 진짜가 있으면 흉내가 아니다.
+      const real = message.type.startsWith('voice.') && message.type !== 'voice.interpret' && this.ears() !== 'NONE'
+      const refused = !this.mock && !real && pretended(message.type)
       if (refused) throw new DeviceError(refused, 'mock')
       const run = this.commands[message.type as CommandType] as (p: unknown, id: string) => object | Promise<object>
       return this.wrap('result', await run(message.payload, message.id), message.id)
@@ -284,7 +291,13 @@ export class Program {
       cardInserted: card === 'IN',
       voice: scene === 'VOICE_TOO_SLOW' ? 'TOO_SLOW' : 'READY',
     }
-    return this.mock ? hello : withoutPretended(hello)
+    return this.mock ? hello : {...withoutPretended(hello), voice: this.ears()}
+  }
+
+  /** 흉내를 빼고, 진짜 받아쓰기가 되는가 */
+  private ears(): Hello['voice'] {
+    const step = this.host.voice?.().step ?? 'NONE'
+    return this.state.mic ? 'ERROR' : step === 'ABSENT' ? 'LOADING' : step
   }
 
   // ── 장면 ──
@@ -483,7 +496,13 @@ export class Program {
 
   /** 마이크가 안 된다. 모의 기기에서는 조작판에 적은 글로 이어 갈 수 있으므로 듣는 상태는 그대로 둔다. */
   micFailed(detail: string) {
+    this.set({mic: detail})
     this.emit('device.problem', {part: 'MIC', ok: false, detail})
+    // 권한을 켜거나 마이크를 다시 꽂아도 알려 주지 않는 기기가 있다. 조금 뒤에 다시 쓸 수 있게 한다.
+    this.later('mic', MIC_AGAIN_MS, () => {
+      this.set({mic: null})
+      this.emit('device.problem', {part: 'MIC', ok: true, detail: null})
+    })
   }
 
   private listenOff() {
@@ -606,18 +625,23 @@ export class Program {
       return {ok: true}
     },
 
-    'voice.prepare': ({catalog}) => {
+    'voice.prepare': async ({catalog, stt}) => {
       this.catalog = catalog
-      this.host.voicePrepare?.()
-      const slow = this.state.scene === 'VOICE_TOO_SLOW'
-      return {state: slow ? 'TOO_SLOW' : 'READY', selfTestMs: slow ? SLOW_STT_MS : 420, stt: 'mock-stt', nlu: 'mock-nlu'}
+      const wait = this.host.voicePrepare?.(catalog, stt), slow = this.state.scene === 'VOICE_TOO_SLOW'
+      if (!this.mock) await wait
+      const real = this.host.voice?.()
+      if (!this.mock) {
+        const state = this.ears()
+        return {state: state === 'READY' || state === 'TOO_SLOW' ? state : 'ERROR', selfTestMs: real!.selfTestMs, stt: real!.name, nlu: null}
+      }
+      return {state: slow ? 'TOO_SLOW' : 'READY', selfTestMs: slow ? SLOW_STT_MS : (real?.selfTestMs ?? 420), stt: real?.name ?? 'mock-stt', nlu: 'mock-nlu'}
     },
-    'voice.start': () => {
-      if (this.state.scene === 'VOICE_TOO_SLOW') throw new DeviceError('VOICE_NOT_READY')
-      this.set({voice: 'LISTENING'})
+    'voice.start': ({silenceMs, maxMs}) => {
+      if (this.state.scene === 'VOICE_TOO_SLOW' || (!this.mock && this.ears() !== 'READY')) throw new DeviceError('VOICE_NOT_READY')
+      this.set({voice: 'LISTENING', mic: null})
       soon(() => this.emit('voice.state', {state: 'LISTENING'}))
       if (this.state.scene === 'VOICE_SCRIPT') this.speakNext()
-      else this.host.voiceStart?.()
+      else this.host.voiceStart?.(silenceMs, maxMs)
       return {ok: true}
     },
     'voice.stop': () => (this.listenOff(), {ok: true}),

@@ -227,6 +227,16 @@ describe('말로 주문', () => {
     await settle()
     expect([s.k.talk.on, s.bridge.count('voice.stop')]).toEqual([false, 1])
   })
+  it('듣는 사이에 받아쓰기를 못 쓰게 되면 그만 듣고 화면에서 고르라고 한다', async () => {
+    const {k, bridge} = await openShop()
+    k.act('start', 'DINE_IN')
+    k.act('mic')
+    await settle()
+    expect(k.talk.on).toBe(true)
+    bridge.change({...bridge.hello, voice: 'ERROR'})
+    await settle()
+    expect([k.talk.on, k.s.hardware.voice, k.s.toast?.title]).toEqual([false, false, '지금은 말로 주문할 수 없어요'])
+  })
   it('서버에는 글만 가고 목소리는 가지 않는다', async () => {
     const {k, server} = await openShop()
     k.act('start', 'DINE_IN')

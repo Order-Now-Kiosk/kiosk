@@ -227,7 +227,11 @@ export class Kiosk {
     if (key === this.sent) return
     this.sent = key
     this.bridge.send('voice.prepare', {catalogVersion: catalog.catalogVersion, catalog: catalog as unknown as Record<string, unknown>, stt: models.stt, nlu: models.nlu})
-      .then(r => void (this.selfTestMs = r.selfTestMs), () => void (this.sent = ''))
+      .then(r => {
+        this.selfTestMs = r.selfTestMs
+        // 모델을 못 받았거나 못 켰다. 다음에 서버에 상태를 알릴 때 다시 해 본다
+        if (r.state === 'ERROR') this.sent = ''
+      }, () => void (this.sent = ''))
   }
   /** 새 메뉴판과 배치는 손님이 없을 때 갈아 끼운다 */
   private async refresh(): Promise<void> {
@@ -381,6 +385,10 @@ export class Kiosk {
       camera: {level: caps.camera && this.advisable, qr: qr && qrByCamera},
     })
     cameraUse.allow(caps.camera && this.s.cameraOn)
+    if (this.talk.on && !this.s.hardware.voice) {
+      this.talk.stop()
+      this.flash({title: '지금은 말로 주문할 수 없어요', text: '화면에서 골라 주세요'})
+    }
     if (this.s.dialog?.k === 'msg' && this.s.dialog.tap && !canPhone(this.s)) this.set({dialog: null})
     if (hadCard && !card && screen === 'card' && !busy) {
       this.set({screen: 'pay', dialog: null})

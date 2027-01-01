@@ -1,11 +1,13 @@
 import {camera} from '../devices/camera'
-import {listener, prepareListening} from '../devices/listen'
+import {listener} from '../devices/listen'
 import {qrReader} from '../devices/qr'
+import {writer} from '../devices/writer'
 import {openInside} from './client'
 import type {OpenLine} from './client'
 import {fromNative, native, tellNative} from './native'
 import {Program} from './program'
 import type {Memory} from './program'
+import {hintWords} from './words'
 import type {BridgeOptions} from './types'
 
 const KEY = 'ordernow.mock-terminal'
@@ -20,7 +22,7 @@ const memory: Memory = {
   save: saved => localStorage.setItem(KEY, JSON.stringify(saved)),
 }
 
-/** 화면 안의 기기 프로그램. 카메라 QR코드와 NFC 는 있으면 진짜를 쓰고, 단말기·종이·말은 mock 일 때만 흉내 낸다. */
+/** 화면 안의 기기 프로그램. 카메라 QR코드, NFC, 말 받아쓰기는 있으면 진짜를 쓰고, 단말기와 종이는 mock 일 때만 흉내 낸다. */
 export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; program: Program} {
   const scan = qrReader(text => program.scan(text))
   const ear = listener({
@@ -35,7 +37,13 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
       qr: scan,
       nfc: url => tellNative({type: 'nfc.set', url, push: handoffPush}),
       restart: () => location.reload(),
-      voicePrepare: () => void prepareListening(),
+      voice: () => writer.state,
+      voicePrepare: async (catalog, stt) => {
+        const {words, boost} = hintWords(catalog)
+        writer.hints(words, boost)
+        // 흉내 낼 수 있으면 모델을 기다리지 않는다. 받을지는 조작판에서 고른다.
+        if (!mock) await writer.load(stt === 'DEVICE' && writer.state.choices.big ? 'big' : 'small')
+      },
       voiceStart: ear.start,
       voiceStop: ear.stop,
     },
@@ -57,6 +65,7 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
     setTimeout(done, 2000)
   })
   camera.watch(({part, detail}) => program.found('QR', part, detail))
+  void writer.look()
   const parts = Promise.all([camera.ready(), nfc])
 
   return {open: openInside(program, parts), program}

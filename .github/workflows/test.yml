@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # 딸려 오는 꾸러미가 그래픽카드용 파일을 수백 MB 받는다. 브라우저에서만 쓰므로 받지 않는다
+  ONNXRUNTIME_NODE_INSTALL: skip
 concurrency:
   group: test-${{ github.ref }}
   # 배포하거나 Release 에 올리던 것은 끊지 않는다
