@@ -842,7 +842,8 @@
               "DEVICE",
               "DEVICE_SMALL",
               "CLOUD"
-            ]
+            ],
+            "description": "DEVICE 는 기기에 들어 있는 TinyASR. 기기에 들어 있는 모델 하나뿐이면 이 값을 보지 않아도 된다. DEVICE_SMALL 은 쓰지 않는다"
           },
           "nlu": {
             "enum": [
@@ -901,7 +902,7 @@
         "example": {
           "state": "READY",
           "selfTestMs": 640,
-          "stt": "cohere-2.0-int8",
+          "stt": "tinyasr-ko",
           "nlu": "ax-voice-3"
         }
       },

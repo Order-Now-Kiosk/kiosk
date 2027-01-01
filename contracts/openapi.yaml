@@ -315,7 +315,7 @@ paths:
         content:
           application/json:
             schema: {"$ref": "#/components/schemas/VoiceContext"}
-            example: {"sessionId": "ses_01KDT4QZ8M0000000000000001", "cartId": "crt_01KDT4QZ8M0000000000000001", "expectedRevision": 7, "utteranceId": "utt_01KDT4QZ8M0000000000000042", "screen": "MENU", "catalogVersion": 18, "focus": null, "pending": null, "lastChange": null, "text": "어… 아이스 아메리카노 큰 거 하나 줘!", "ops": [{"op": "ADD", "itemId": "ame", "name": "아메리카노", "quantity": 1, "choices": [{"groupId": "temp", "optionIds": ["ice"], "said": "아이스"}, {"groupId": "size", "optionIds": ["l"], "said": "큰 거"}], "unsupported": [], "said": "아이스 아메리카노 큰 거 하나 줘"}], "stt": "cohere-2.0-int8", "nlu": "ax-voice-3"}
+            example: {"sessionId": "ses_01KDT4QZ8M0000000000000001", "cartId": "crt_01KDT4QZ8M0000000000000001", "expectedRevision": 7, "utteranceId": "utt_01KDT4QZ8M0000000000000042", "screen": "MENU", "catalogVersion": 18, "focus": null, "pending": null, "lastChange": null, "text": "어… 아이스 아메리카노 큰 거 하나 줘!", "ops": [{"op": "ADD", "itemId": "ame", "name": "아메리카노", "quantity": 1, "choices": [{"groupId": "temp", "optionIds": ["ice"], "said": "아이스"}, {"groupId": "size", "optionIds": ["l"], "said": "큰 거"}], "unsupported": [], "said": "아이스 아메리카노 큰 거 하나 줘"}], "stt": "tinyasr-ko", "nlu": "ax-voice-3"}
           multipart/form-data:
             schema:
               type: object
@@ -2794,7 +2794,7 @@ paths:
                     additionalProperties: false
                     required: ["stt", "nlu", "modelVersion", "modelUrl", "modelSha256"]
                     properties:
-                      stt: {"type": "string", "enum": ["DEVICE", "DEVICE_SMALL", "CLOUD"], "description": "받아쓰기. 기기의 Transcribe 2.0, 기기의 Nano, 예비(gpt-transcribe)"}
+                      stt: {"type": "string", "enum": ["DEVICE", "DEVICE_SMALL", "CLOUD"], "description": "받아쓰기. DEVICE 는 키오스크에 들어 있는 TinyASR, CLOUD 는 예비(gpt-transcribe). DEVICE_SMALL 은 쓰지 않는다. 와도 DEVICE 와 똑같이 한다"}
                       nlu: {"type": "string", "enum": ["DEVICE", "CLOUD"], "description": "말뜻. 기기의 A.X 모델, 또는 서버가 부르는 GPT"}
                       modelVersion: {"type": ["string", "null"], "description": "A.X 모델과 힌트를 묶은 판. ax-voice-3"}
                       modelUrl: {"type": ["string", "null"]}
