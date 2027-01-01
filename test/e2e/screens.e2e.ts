@@ -131,12 +131,17 @@ describe('더미가 아닌 서버', () => {
   it.runIf(inject('api').startsWith('http://'))('모의 단말기를 쓰지 않는다. 카드 단추와 조작판이 없고 현금으로 주문이 끝난다', async () => {
     const browser = await chromium.launch({channel: 'chrome'}), page = await browser.newPage({viewport: {width: 1080, height: 1920}}), api = inject('api'), results: string[] = []
     await page.route(`${api}/ordernow.json`, r => r.fulfill({status: 404, body: ''}))
+    // 받아쓰기 모델을 받지 못하는 곳. 진짜로 받으면 시험 한 번에 수백 MB다
+    let model = 0
+    await page.route('https://huggingface.co/**', r => (model++, r.abort()))
     page.on('request', r => /\/payments\/.*\/result$/.test(r.url()) && results.push(r.url()))
     await page.goto(`${inject('app')}?api=${encodeURIComponent(api)}`)
     for (const n of '11111111') await page.locator(`.pad [data-v="${n}"]`).click()
     await page.locator('.pad [data-a="enter"]').click()
     await page.locator('#k.idle').waitFor()
     expect(await page.locator('.mockp').count()).toBe(0)
+    await expect.poll(() => model).toBeGreaterThan(0)
+    expect(await page.locator('#k [data-a="mic"]').count()).toBe(0)
     const tap = async (a: string, v = '') => {
       const b = `#k [data-a="${a}"]${v && `[data-v="${v}"]`}`
       await page.locator(`${b}:enabled`).first().waitFor()

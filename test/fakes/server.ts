@@ -3,7 +3,7 @@ import seed from '../../contracts/seed/coffee.json'
 import errors from '../../contracts/errors.json'
 import {optionsKey} from '../../contracts/price.mjs'
 import {NoAnswer, type Req, type Res, type Socket, type SocketEvents, type Transport} from '../../src/api/transport'
-import type {Accepting, Cart, CartStep, Catalog, Order, PaymentAttempt, Selection} from '../../src/api/schema'
+import type {Accepting, Cart, CartStep, Catalog, HealthAnswer, Order, PaymentAttempt, Selection} from '../../src/api/schema'
 import {Menu} from '../../src/state/menu'
 import {START} from '../../src/state/state'
 
@@ -108,7 +108,7 @@ export class FakeServer implements Transport {
     switch (this.name(req)) {
       case 'POST /v1/devices': return ok({deviceId: id('dev'), storeId: 'coffee', kind: 'KIOSK', label: '3번 키오스크', terminalId: 't3'})
       case 'POST /v1/devices/:id/token': return ok({accessToken: ulid(), expiresAt: new Date(Date.now() + 900_000).toISOString()})
-      case 'POST /v1/devices/:id/heartbeat': return ok({serverTime: new Date().toISOString(), baseLevel: 1, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, accepting: this.accepting, voice: null})
+      case 'POST /v1/devices/:id/heartbeat': return ok({serverTime: new Date().toISOString(), baseLevel: 1, catalogVersion: seed.catalogVersion, layoutVersion: seed.layout.layoutVersion, capabilities: this.capabilities, accepting: this.accepting, voice: this.models})
       case 'GET /v1/stores/:id/catalog': return ok({...this.catalog, photos: []})
       case 'GET /v1/stores/:id/layout': return ok(seed.layout)
       case 'GET /v1/stores/:id/stock': return ok({stock: [...this.soldOut].map(targetKey => ({targetKey, soldOut: true}))})
@@ -193,6 +193,8 @@ export class FakeServer implements Transport {
     }
     return refused('NOT_FOUND')
   }
+  /** 받아쓰기와 말뜻에 쓸 모델 */
+  models: HealthAnswer['voice'] | null = null
   capabilities = {voice: true, handoff: true, handoffWays: ['NFC', 'QR'], camera: true, newLayout: true, preorder: false, appPayment: false, cash: true}
 
   paid(orderId: string): void {

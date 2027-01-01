@@ -1,6 +1,8 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {ulid} from '../../src/bridge/ulid'
 import type {VoiceResult} from '../../src/api/schema'
+import {FakeBridge} from '../fakes/devices'
+import {FakeServer} from '../fakes/server'
 import {fakeClock, openShop, pass, settle, toPay} from '../fakes/kiosk'
 
 beforeEach(fakeClock)
@@ -236,6 +238,26 @@ describe('말로 주문', () => {
     bridge.change({...bridge.hello, voice: 'ERROR'})
     await settle()
     expect([k.talk.on, k.s.hardware.voice, k.s.toast?.title]).toEqual([false, false, '지금은 말로 주문할 수 없어요'])
+  })
+  it('AC-05l: 모델을 받는 동안에는 단추가 없고, 끊겼으면 인터넷이 돌아올 때 바로 마저 받는다', async () => {
+    const heard = new Map<string, () => void>(), server = new FakeServer(), bridge = new FakeBridge()
+    vi.stubGlobal('addEventListener', (type: string, f: () => void) => void heard.set(type, f))
+    server.models = {stt: 'DEVICE', nlu: 'CLOUD', modelVersion: null, modelUrl: null, modelSha256: null}
+    bridge.hello = {...bridge.hello!, voice: 'LOADING'}
+    bridge.on['voice.prepare'] = () => ({state: 'ERROR', selfTestMs: null, stt: null, nlu: null})
+    const {k} = await openShop({server, bridge})
+    const asked = bridge.count('voice.prepare')
+    expect([k.s.hardware.voice, asked > 0]).toEqual([false, true])
+    k.act('start', 'DINE_IN')
+    await k.cart.add([AME])
+    expect(k.s.cart.itemCount).toBe(1)
+    bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'cohere-2.0', nlu: null})
+    heard.get('online')!()
+    await settle()
+    expect(bridge.count('voice.prepare')).toBe(asked + 1)
+    bridge.change({voice: 'READY'})
+    await settle()
+    expect([k.s.hardware.voice, k.s.cart.itemCount]).toEqual([true, 1])
   })
   it('서버에는 글만 가고 목소리는 가지 않는다', async () => {
     const {k, server} = await openShop()

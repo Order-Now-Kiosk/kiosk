@@ -150,9 +150,14 @@ export class Kiosk {
     // 지원이 끝난 판이면 새 판이 올라왔는지 다시 열어 본다
     every(HEALTH_MS, () => void (this.s.blocked && !holding(this.s) ? this.deps.reload() : this.report().catch(e => this.sorryQuietly(e))))
     const check = () => this.feed.check()
+    // 받다 만 받아쓰기 모델도 이때 마저 받는다. 알려 주지 않는 기기에서는 다음에 상태를 알릴 때 받는다
+    const back = () => {
+      check()
+      void this.report().catch(e => this.sorryQuietly(e))
+    }
     addEventListener('offline', check)
-    addEventListener('online', check)
-    this.stops.push(() => (removeEventListener('offline', check), removeEventListener('online', check)))
+    addEventListener('online', back)
+    this.stops.push(() => (removeEventListener('offline', check), removeEventListener('online', back)))
     every(ALIVE_MS, () => void this.bridge.send('app.alive', {screen: this.s.screen}).catch(() => {}))
     every(1000, () => void this.handoffs.tick())
     this.follow()

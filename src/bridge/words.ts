@@ -7,12 +7,9 @@ type Catalog = Record<string, unknown> | null
 /** 받아 적을 때 점수를 조금 더 줄 말 */
 export const hintWords = (catalog: Record<string, unknown>): {words: string[]; boost: number} => ({words: hintList(catalog, hints), boost: hints.hintBoost})
 
-/** 작은 모델이 “방금 거 취소해 줘”를 이렇게 적을 때가 있다. 뒤에 취소나 빼 달라는 말이 올 때만 고친다 */
-const JUST_NOW = /방금\s*(?:더|그|도)\s*(?=취소|빼\s?[줘주])/g
-
 export function correct(rawText: string, catalog: Catalog): {text: string; similar: string | null} {
   if (!catalog) return {text: rawText, similar: null}
-  const {text, ask} = fixNames(rawText.replace(JUST_NOW, '방금 거 '), {seed: catalog, hints})
+  const {text, ask} = fixNames(rawText, {seed: catalog, hints})
   return {text, similar: ask}
 }
 

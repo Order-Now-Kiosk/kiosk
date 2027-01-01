@@ -10,7 +10,7 @@ kotlin = "2.5.0"
 activity = "1.13.1"
 coreKtx = "1.20.0"
 webkit = "1.18.0"
-# 1.30 부터는 켜지자마자 사용 기록을 보내는 코드가 들어 있다. 올리기 전에 AndroidManifest 의 TelemetryInitializer 를 본다
+# 1.29 부터는 켜지자마자 사용 기록을 보내는 코드가 들어 있다. 올리기 전에 AndroidManifest 의 TelemetryInitializer 를 본다
 onnxruntime = "1.28.0"
 junit = "4.13.2"
 

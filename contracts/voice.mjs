@@ -17,10 +17,12 @@ export const hintList=(seed,hints)=>[...new Set([...seed.items.flatMap(i=>[i.nam
 /** 두 말의 소리 차이. 0 이면 같다. 자모로 풀어 다른 글자 수를 앞말 길이로 나눈다 */
 export function soundGap(a,b){a=a.normalize('NFD');b=b.normalize('NFD');let p=[...Array(b.length+1).keys()];
  for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q.push(Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1])));p=q}return p[b.length]/a.length}
+/** Nano 는 “방금 거 취소해 줘”의 ‘거’를 ‘더, 그, 도’로 적을 때가 있다. 바로 뒤에 취소나 빼 달라는 말이 올 때만 고친다 */
+const JUST_NOW=/방금\s*(?:더|그|도)\s*(?=취소|빼\s?[줘주])/g;
 /** {text, ask}. 0.15 이하는 고친다. 0.25 이하이거나 둘이 비슷하면 고치지 않고 ask 에 적는다.
     ask 는 끝내 못 알아들었을 때만 “○○ 말씀이세요?”로 쓴다. 띄어 쓴 낱말의 처음에서만 찾는다. ‘프라푸치노’ 안에서 ‘카푸치노’를 찾지 않는다 */
 export function fixNames(text,{seed,hints},fix=.15,ask=.25){
- const t=plain(text);
+ text=text.normalize('NFC').replace(JUST_NOW,'방금 거 ');const t=plain(text);
  if(t.length<=3){const w=[...hints.short.undo,...hints.short.yes,...hints.short.no].map(plain).filter(w=>w.length>1&&soundGap(w,t)<=ask);if(w.length===1&&w[0]!==t)return {text:w[0],ask:null};return {text,ask:null}}
  const at=[],head=new Set();[...text.normalize('NFC')].forEach((c,i,a)=>{if(plain(c)){if(!i||!plain(a[i-1]))head.add(at.length);at.push(i)}});
  const known=[...seed.items.flatMap(itemNames),...seed.groups.flatMap(g=>g.options.flatMap(o=>optionWords(o).flat())),...hints.say.map(plain),...seed.alternatives.flatMap(a=>a.names.map(plain))].flatMap(w=>all(t,w));

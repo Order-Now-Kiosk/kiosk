@@ -59,8 +59,10 @@ async function engine(): Promise<{how: Engine; choices: Writing['choices']}> {
 async function kept(size: Size, how: Engine): Promise<boolean> {
   if (how.device === 'native' || !('caches' in globalThis)) return false
   const {id, revision} = FILES[size], cache = await caches.open('transformers-cache')
-  return !!(await cache.match(`https://huggingface.co/${id}/resolve/${revision}/onnx/decoder_model_merged_${how.dtype}.onnx_data`))
-    && !!(await cache.match(`https://huggingface.co/${id}/resolve/${revision}/onnx/encoder_model_${how.dtype}.onnx_data`))
+  // 큰 모델은 한 파일이 둘로 나뉘어 있다. 받다가 끊기면 몇 개만 남는다.
+  const names = [`decoder_model_merged_${how.dtype}.onnx_data`, `encoder_model_${how.dtype}.onnx_data`, ...(size === 'big' ? [`encoder_model_${how.dtype}.onnx_data_1`] : [])]
+  const found = await Promise.all(names.map(name => cache.match(`https://huggingface.co/${id}/resolve/${revision}/onnx/${name}`)))
+  return found.every(Boolean)
 }
 
 /** 일꾼에게 시키고 답을 기다린다 */
