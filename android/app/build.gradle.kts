@@ -59,11 +59,19 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // 묶어서 싣는다. 안 그러면 받을 파일이 세 배로 커진다
+            useLegacyPackaging = true
+            excludes += "lib/x86/**"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "rules.pro")
             signingConfig = signingConfigs.getByName(if (keys != null) "own" else "debug")
         }
     }
@@ -77,5 +85,6 @@ dependencies {
     implementation(libs.activity)
     implementation(libs.core.ktx)
     implementation(libs.webkit)
+    implementation(libs.onnxruntime)
     testImplementation(libs.junit)
 }

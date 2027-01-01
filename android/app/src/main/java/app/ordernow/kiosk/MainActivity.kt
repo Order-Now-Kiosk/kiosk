@@ -23,7 +23,7 @@ import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -39,6 +39,13 @@ import org.json.JSONObject
 private const val SECURE = "https://appassets.androidplatform.net"
 private const val NEARBY = "http://localhost"
 private const val SETTINGS_HOLD_MS = 3000L
+private const val WAITING = "waiting"
+
+/** 화면이 쓰겠다고 하는 것과 그것에 필요한 허락 */
+private val PARTS = mapOf(
+    PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA,
+    PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO,
+)
 
 /** 키오스크 화면 하나. 앱에 실은 웹 화면을 보안 연결로 띄운다. */
 class MainActivity : ComponentActivity() {
@@ -50,7 +57,19 @@ class MainActivity : ComponentActivity() {
     private var asking: PermissionRequest? = null
     private val main = Handler(Looper.getMainLooper())
     private val openSettings = Runnable { startActivity(Intent(this, SettingsActivity::class.java)) }
-    private val askCamera = registerForActivityResult(RequestPermission()) { answerCamera(it) }
+    private val askPart = registerForActivityResult(RequestMultiplePermissions()) { answerPart() }
+
+    // 기기를 놓는 직원이 처음 켤 때 한 번에 답한다. 손님 앞에서 갑자기 묻지 않는다.
+    private var waiting = false
+    private var tries = 0
+    private val askFirst = registerForActivityResult(RequestMultiplePermissions()) { answers ->
+        waiting = false
+        // 창이 떠 있을 때 앱을 또 켜면 답 없이 닫힌다. 답한 것으로 치지 않고 다시 묻는다.
+        if (answers.isEmpty() && tries < 3) ask() else {
+            if (answers.isNotEmpty()) Settings(this).asked = true
+            open()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,14 +84,31 @@ class MainActivity : ComponentActivity() {
         frame = FrameLayout(this).apply { addView(ImageView(context).apply { setImageResource(R.drawable.boot) }) }
         setContentView(frame)
         nfc = Nfc(this).also { it.start() }
-        open()
+        waiting = savedInstanceState?.getBoolean(WAITING) == true
+        if (!waiting) ask()
     }
+
+    /** 처음 켰으면 권한부터 묻고, 아니면 바로 화면을 연다 */
+    private fun ask() {
+        val missing = PARTS.values.filterNot(::allowed)
+        if (Settings(this).asked || missing.isEmpty()) return open()
+        tries++
+        waiting = true
+        askFirst.launch(missing.toTypedArray())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(WAITING, waiting)
+    }
+
+    private fun allowed(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun onResume() {
         super.onResume()
         nfc.front()
         // 설정에서 서버 주소를 바꾸고 돌아왔으면 새로 띄운다.
-        if (openedWith != Settings(this).server) open()
+        if (web != null && openedWith != Settings(this).server) open()
     }
 
     override fun onPause() {
@@ -170,10 +206,10 @@ class MainActivity : ComponentActivity() {
 
     private inner class Asks : WebChromeClient() {
         override fun onPermissionRequest(request: PermissionRequest) {
-            if (!ours(request.origin) || PermissionRequest.RESOURCE_VIDEO_CAPTURE !in request.resources) return request.deny()
+            val missing = request.resources.mapNotNull(PARTS::get).filterNot(::allowed)
+            if (!ours(request.origin) || request.resources.none(PARTS::containsKey)) return request.deny()
             asking = request
-            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) answerCamera(true)
-            else askCamera.launch(Manifest.permission.CAMERA)
+            if (missing.isEmpty()) answerPart() else askPart.launch(missing.toTypedArray())
         }
 
         override fun onPermissionRequestCanceled(request: PermissionRequest) {
@@ -181,9 +217,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun answerCamera(granted: Boolean) {
+    private fun answerPart() {
         val request = asking ?: return
         asking = null
-        if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request.deny()
+        val granted = request.resources.filter { PARTS[it]?.let(::allowed) == true }
+        if (granted.isNotEmpty()) request.grant(granted.toTypedArray()) else request.deny()
     }
 }

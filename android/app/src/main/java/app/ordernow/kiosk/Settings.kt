@@ -13,6 +13,11 @@ class Settings(private val context: Context) {
         get() = saved.getString("server", "").orEmpty()
         set(value) = saved.edit { putString("server", value.trim().trimEnd('/')) }
 
+    /** 카메라와 마이크의 허락을 처음 켰을 때 한 번 물었다 */
+    var asked: Boolean
+        get() = saved.getBoolean("asked", false)
+        set(value) = saved.edit { putBoolean("asked", value) }
+
     /** 켜면 이 앱을 첫 화면(홈)으로 고를 수 있다. 홈으로 고르면 기기가 켜질 때 저절로 뜬다. */
     var home: Boolean
         get() = context.packageManager.getComponentEnabledSetting(alias) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED

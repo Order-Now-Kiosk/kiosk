@@ -4,12 +4,16 @@ import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import app.ordernow.kiosk.nfc.KioskTag
+import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * 화면(웹)과 이 기기를 잇는 창구. 화면에서는 `window.OrderNowDevice`로 보인다.
@@ -20,6 +24,9 @@ object Device : WebViewCompat.WebMessageListener {
     private var page: JavaScriptReplyProxy? = null
     private var nfc: Nfc.State = Nfc.State("NONE", null)
     private var speech: Speech? = null
+
+    /** 켜는 데 오래 걸린다. 화면이 죽었다 살아나도 그대로 둔다 */
+    private var stt: Stt? = null
 
     val tag = KioskTag(
         onTouched = { send("nfc.touched") },
@@ -46,8 +53,19 @@ object Device : WebViewCompat.WebMessageListener {
             }
             "speech.say" -> speech?.say(body.getInt("id"), body.getString("text"))
             "speech.hush" -> speech?.hush()
+            "stt.hello" -> (stt ?: Stt(view.context.applicationContext) { type, values -> send(type, *values) }.also { stt = it }).hello()
+            "stt.get" -> stt?.get()
+            "stt.hints" -> stt?.hints(body.getJSONArray("phrases").let { all -> List(all.length()) { all.getJSONArray(it).ints() } }, body.getDouble("boost").toFloat())
+            "stt.write" -> {
+                val bytes = Base64.decode(body.getString("features"), Base64.DEFAULT)
+                val sound = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN).put(bytes).apply { flip() }.asFloatBuffer()
+                val prompt = body.getJSONArray("prompt").ints().map(Int::toLong).toLongArray()
+                stt?.write(body.getInt("id"), sound, body.getLong("frames"), prompt)
+            }
         }
     }
+
+    private fun JSONArray.ints() = List(length(), ::getInt)
 
     fun setNfc(state: Nfc.State) {
         if (state == nfc) return
@@ -69,7 +87,7 @@ object Device : WebViewCompat.WebMessageListener {
     @SuppressLint("RequiresFeature")
     private fun send(type: String, vararg values: Pair<String, Any?>) {
         val body = JSONObject().put("type", type)
-        for ((key, value) in values) body.put(key, value ?: JSONObject.NULL)
+        for ((key, value) in values) body.put(key, if (value is List<*>) JSONArray(value) else value ?: JSONObject.NULL)
         main.post { page?.postMessage(body.toString()) }
     }
 }
