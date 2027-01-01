@@ -36,14 +36,15 @@ function Body({s}: {s: State}): ReactNode {
 /** 화면과 창이 바뀌었는지 보는 값. 바뀐 직후에는 누름을 받지 않는다 */
 const signature = (s: State) => {
   const d = s.dialog
-  return [s.screen, s.question, s.extras, isCut(s), s.busy, d?.k, d && 'title' in d ? d.title : d && 'q' in d ? JSON.stringify(d.q) : ''].join('|')
+  return [s.screen, s.question, s.extras, isCut(s), s.busy, s.hearing === 'OFF', d?.k, d && 'title' in d ? d.title : d && 'q' in d ? JSON.stringify(d.q) : ''].join('|')
 }
 
 /** 1080×1920 화면 틀을 창 크기에 맞춰 줄인다 */
 export function Frame({className, style, low, onTap, children, frame}: {className: string; style?: CSSProperties; low?: string | undefined; onTap: (a: string, v?: string) => void; children: ReactNode; frame: React.RefObject<HTMLDivElement | null>}) {
   useLayoutEffect(() => {
     const fit = () => {
-      const w = document.documentElement.clientWidth, h = window.innerHeight, s = Math.min(w / 1080, h / 1920)
+      /* innerHeight 는 폰에서 1080 너비에 맞춰 축소된 값으로 나올 때가 있다 */
+      const {clientWidth: w, clientHeight: h} = document.documentElement, s = Math.min(w / 1080, h / 1920)
       frame.current!.style.transform = `translate(${Math.max(0, (w - 1080 * s) / 2)}px,${Math.max(0, (h - 1920 * s) / 2)}px) scale(${s})`
     }
     fit()
@@ -74,7 +75,7 @@ export function Stage({view, onAct}: {view: View; onAct: (a: string, v?: string)
     }
     onAct(a, v)
   }
-  const cls = [`l${s.level}`, s.screen === 'idle' && !cut && 'idle', s.low && s.screen !== 'idle' && 'low', s.busy && 'busy', s.contrast && 'hc', s.read && 'read'].filter(Boolean).join(' ')
+  const cls = [`l${s.level}`, s.screen === 'idle' && !cut && 'idle', s.low && s.screen !== 'idle' && 'low', s.busy && 'busy', s.contrast && 'hc', s.read && 'read', s.hearing !== 'OFF' && 'hear'].filter(Boolean).join(' ')
   return <ViewContext value={view}>
     <Frame frame={root} className={cls} low={`${menu.catalog.name}\n아래 화면에서 주문해 주세요`} style={{'--b': color, '--deep': `color-mix(in srgb,${color} 68%,#000)`} as CSSProperties} onTap={tap}>
       <div className="main" inert={!!s.dialog}>

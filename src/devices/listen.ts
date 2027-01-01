@@ -5,6 +5,8 @@ import {writer} from './writer'
 
 export interface Ear {
   hearing(state: 'LISTENING' | 'HEARING' | 'WRITING'): void
+  /** 말하는 동안, 지금까지 받아 적은 글 */
+  partial(text: string): void
   heard(text: string, ms: number): void
   failed(detail: string): void
 }
@@ -64,16 +66,55 @@ export function listener(ear: Ear) {
     }
   }
 
-  async function cut(turn: typeof now, message: FromEar) {
-    if (message.type === 'began') return ear.hearing('HEARING')
-    if (message.type === 'noise') return ear.hearing('LISTENING')
-    if (message.type === 'failed') return ear.failed(message.detail)
-    if (message.type !== 'said') return
-    const from = performance.now()
-    ear.hearing('WRITING')
-    const text = await writer.write(message.sound).catch(() => '')
+  /** 몇 번째 말인지. 말이 끝난 뒤에 늦게 온 글은 보이지 않는다 */
+  let speech = 0
+  /** 말하는 동안 받아 적을 소리. 밀리면 가장 새것만 적는다 */
+  let next: Float32Array | null = null
+  let following = false
+  /** 말이 멈춘 사이에 미리 받아 적은 것. 그대로 끝나면 이것을 쓴다 */
+  let early: {length: number; text: Promise<string>} | null = null
+
+  const write = async (sound: Float32Array) => {
+    const from = performance.now(), text = await writer.write(sound).catch(() => '')
     // 걸린 시간만 이 기기의 성능 기록에 남는다.
     performance.measure('ordernow.stt', {start: from})
+    return text
+  }
+  async function follow() {
+    if (following) return
+    following = true
+    while (next) {
+      const sound = next, mine = speech
+      next = null
+      const text = await writer.glance(sound).catch(() => '')
+      if (mine === speech && text) ear.partial(text)
+    }
+    following = false
+  }
+  function part({sound, rest}: Extract<FromEar, {type: 'part'}>) {
+    if (!rest) {
+      if (!writer.quick) return
+      next = sound
+      return void follow()
+    }
+    const mine = speech
+    next = null
+    early = {length: sound.length, text: write(sound)}
+    void early.text.then(text => mine === speech && text && ear.partial(text))
+  }
+
+  async function cut(turn: typeof now, message: FromEar) {
+    if (message.type === 'failed') return ear.failed(message.detail)
+    if (message.type === 'part') return part(message)
+    if (message.type === 'ready') return
+    const ready = early
+    speech++
+    next = early = null
+    if (message.type === 'began') return ear.hearing('HEARING')
+    if (message.type === 'noise') return ear.hearing('LISTENING')
+    const from = performance.now()
+    ear.hearing('WRITING')
+    const text = await (ready?.length === message.sound.length ? ready.text : write(message.sound))
     if (now !== turn) return
     if (text) ear.heard(text, Math.round(performance.now() - from))
     else ear.hearing('LISTENING')
@@ -90,6 +131,8 @@ export function listener(ear: Ear) {
     },
     stop() {
       now = null
+      speech++
+      next = early = null
       close?.()
       close = null
     },

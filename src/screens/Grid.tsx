@@ -2,6 +2,7 @@ import {useLayoutEffect, useRef, useState} from 'react'
 import type {Item} from '../api/schema'
 import type {State} from '../state/state'
 import {won} from '../state/words'
+import {earPx} from '../ui/Ear'
 import {Art, Btn} from '../ui/parts'
 import {T} from '../ui/Text'
 import {useView} from '../ui/view'
@@ -24,7 +25,8 @@ function measure(grid: HTMLElement, pager: HTMLElement, s: State, total: number)
   const fit = (single: boolean): Fit => {
     pager.style.display = single ? 'none' : ''
     const H = grid.clientHeight - (s.level === 4 ? 30 : 0)
-    let rows = Math.max(1, Math.floor((H + gap) / (min + gap)))
+    // 듣는 줄이 생겨도 보이던 메뉴 수는 그대로 두고 칸 높이만 줄인다
+    let rows = Math.max(1, Math.floor((H + earPx(s) + gap) / (min + gap)))
     if (s.level > 2) rows = Math.min(s.level === 4 ? 3 : 2, rows)
     return {per: rows * cols, height: Math.min((H - gap * (rows - 1)) / rows, min * 1.42), single}
   }

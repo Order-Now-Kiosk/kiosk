@@ -700,6 +700,7 @@ export type VoiceResult = {
   speak: string
   askedText: string
 } | {
+  /** 못 알아들었다. 화면에는 창도 안내 말도 내지 않고 떠 있던 것을 그대로 둔다. 소리로 주문하는 손님에게만 speak 를 읽는다. title 과 text 는 보이지 않는다 */
   next: "RETRY"
   utteranceId: string
   /** 화면에 보여 줄, 들은 말 */

@@ -121,6 +121,13 @@
     "bottomPx": {"menu": [480, 310, null, 470], "card": 430, "more": 570, "other": [340, 340, 470, 470]},
     "topPx": {"largeKindsMenu": 28, "largeKindsMenuLow": 630, "moreLow": 330}
   },
+  "voiceLine": {
+    "heightPx": [108, 108, 136, 136],
+    "textPx": [42, 42, 54, 54],
+    "background": "#e9ecff",
+    "ink": "#16181d",
+    "heardMs": 2500
+  },
   "focus": {"highlightPx": 12, "readAloudPx": 14, "keyboardPx": 6},
   "radiusPx": {"button": 18, "buttonLarge": 26, "card": 16, "cardLarge": 28, "option": 14, "tile": 30, "bigRow": 32},
   "templates": ["top", "side", "list"],

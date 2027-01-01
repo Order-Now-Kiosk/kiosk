@@ -18,3 +18,7 @@
 .join h1{font-size:76px;line-height:1.2;letter-spacing:-.04em;white-space:pre-line}.join p{font-size:42px;color:var(--sub)}
 .code{display:grid;grid-template-columns:repeat(8,1fr);gap:16px;width:880px}.code i{height:140px;border-bottom:6px solid #c9cdd5;font-style:normal;font-size:88px;font-weight:800;line-height:140px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;width:880px;margin-top:20px}.pad button{height:168px;font-size:64px;border-radius:26px}.pad .cta,.pad [data-a=erase]{font-size:48px}
+
+/* 말로 주문의 한 줄(.ear)에 적는 예문. 시안에서는 누를 수 있는 단추였다. 글과 함께 다 안 들어가면 뺀다 */
+.ear p small{font-size:36px;font-weight:600;color:#4b515c;letter-spacing:-.03em}:is(.l3,.l4) .ear p small{font-size:44px}.ear p.cut small{display:none}.hc .ear p small{color:#fff}
+.idle .dlg .ear{border-top:4px solid #2f45ff;border-radius:0}.idle.hc .dlg .ear{border-color:#ffe04a}

@@ -6,11 +6,11 @@ import {grow, likely} from '../../src/devices/hints'
 
 const FRAME_MS = 32
 /** 몫을 차례로 주고 나온 것만 모은다. 조각에는 차례 번호를 채워 어디가 잘렸는지 본다 */
-function cut(shares: number[], silenceMs = 800, maxMs = 15_000) {
+function cut(shares: number[], silenceMs = 800, maxMs = 15_000, parts = false) {
   const cutter = new Cutter(silenceMs, maxMs)
   return shares.flatMap((share, i) => {
     const c = cutter.add(new Float32Array(FRAME).fill(i), share)
-    return c ? [{at: i, type: c.type, ...(c.type === 'said' ? {from: c.sound[0], to: c.sound.at(-1)} : {})}] : []
+    return c && (parts || c.type !== 'part') ? [{at: i, type: c.type, ...('sound' in c ? {from: c.sound[0], to: c.sound.at(-1), size: c.sound.length} : {}), ...('rest' in c ? {rest: c.rest} : {})}] : []
   })
 }
 const many = (share: number, n: number) => Array<number>(n).fill(share)
@@ -37,6 +37,12 @@ describe('한마디 자르기', () => {
   it('잠깐 튀는 소리는 말이 아니다', () => {
     expect(cut([...many(0.02, 10), 0.9, ...many(0.02, 40)])).toEqual([])
     expect(cut([...many(0.02, 10), ...many(0.9, 3), ...many(0.02, 40)]).map(c => c.type)).toEqual(['began', 'noise'])
+  })
+  it('말하는 동안 0.3초마다 지금까지의 소리를 주고, 말이 멈추면 끝났을 때와 똑같은 소리를 먼저 준다', () => {
+    const all = cut([...many(0.9, 40), ...many(0.02, 40)], 800, 15_000, true), parts = all.filter(c => c.type === 'part'), said = all.at(-1)!
+    expect(parts.filter(p => !p.rest).map(p => p.at)).toEqual([9, 19, 29, 39])
+    expect(parts.filter(p => p.rest)).toEqual([{...said, type: 'part', rest: true, at: parts.at(-1)!.at}])
+    expect((said.at - parts.at(-1)!.at) * FRAME_MS).toBeGreaterThan(400)
   })
   it('15초가 넘으면 거기서 끊고, 이어서 또 듣는다', () => {
     const all = cut(many(0.9, 1000))

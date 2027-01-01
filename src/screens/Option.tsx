@@ -6,6 +6,7 @@ import {josa, won} from '../state/words'
 import {Top, Util} from '../ui/Frame'
 import {Art, Btn, Food, Qty} from '../ui/parts'
 import {T} from '../ui/Text'
+import {Ear} from '../ui/Ear'
 import {useView} from '../ui/view'
 
 function useDraft() {
@@ -99,7 +100,7 @@ export function OptionSheet() {
       <div className={`of ${qty ? '' : 'one'}`}>{qty}{go}</div><Util />
     </>
   }
-  return <div className="sheetfull">{head}<Choosing>{groups.map(g => <Choices key={g.groupId} g={g} />)}</Choosing><div className={`of ${qty ? '' : 'one'}`}>{qty}<Btn a="back" className="ghost">취소</Btn>{go}</div></div>
+  return <div className="sheetfull">{head}<Choosing>{groups.map(g => <Choices key={g.groupId} g={g} />)}</Choosing><div className={`of ${qty ? '' : 'one'}`}>{qty}<Btn a="back" className="ghost">취소</Btn>{go}</div><Ear /></div>
 }
 
 /** 천천히: 질문 하나에 화면 하나 */

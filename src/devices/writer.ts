@@ -1,5 +1,7 @@
 import {fromNative, native, tellNative} from '../bridge/native'
-import type {Answers, Engine, FromWriter, ModelFiles, ToWriter} from './write.worker'
+import type {ToNative} from '../bridge/native'
+import {choose} from './near'
+import type {Answers, Engine, FromWriter, Lesson, ModelFiles, ToWriter} from './write.worker'
 
 /** 작은 것은 Nano(4억 5천만 개), 큰 것은 기본 모델(20억 개) */
 export type Size = 'small' | 'big'
@@ -25,6 +27,8 @@ const MB = {small: {q4f16: 375, q4: 546}, big: {q4f16: 1619}}
 const SAVED = 'ordernow.stt'
 /** 3초짜리 시험 녹음을 이보다 오래 받아 적으면 느린 기기다 */
 const SLOW_MS = 1500
+/** 이보다 빠른 기기에서만 말하는 동안에도 계속 받아 적는다 */
+const QUICK_MS = 800
 
 const saved = {
   get: (): Size | null => {
@@ -115,10 +119,10 @@ class Writer {
   private helper: Helper | null = null
   private how: Engine | null = null
   private loading: Promise<void> | null = null
-  private words: {words: string[]; boost: number} | null = null
+  private lesson: Lesson | null = null
   /** 기기 프로그램이 모델을 다 켰거나 못 켰다 */
   private nativeDone: {done(): void; fail(error: Error): void} | null = null
-  private readonly tokens = new Map<number, (tokens: number[] | null) => void>()
+  private readonly answers = new Map<number, (answer: never) => void>()
   private count = 0
 
   watch(listener: () => void) {
@@ -132,6 +136,9 @@ class Writer {
   get usable() {
     return this.state.step === 'READY' || this.state.step === 'TOO_SLOW'
   }
+  get quick() {
+    return this.usable && this.state.selfTestMs! <= QUICK_MS
+  }
 
   /** 켤 때 한 번. 이미 받아 둔 것이 있으면 바로 켜고, 없으면 묻기 전에는 받지 않는다 */
   async look() {
@@ -141,9 +148,9 @@ class Writer {
     this.set({choices, size: choices[size] ? size : 'small'})
     if (how.device === 'native') {
       fromNative(message => {
-        if (message.type === 'stt.tokens') {
-          this.tokens.get(message.id)?.(message.tokens)
-          this.tokens.delete(message.id)
+        if (message.type === 'stt.tokens' || message.type === 'stt.scores') {
+          this.answers.get(message.id)?.((message.type === 'stt.tokens' ? message.tokens : message.scores) as never)
+          this.answers.delete(message.id)
         }
         if (message.type !== 'stt.state') return
         if (message.step === 'READY') return this.nativeDone ? this.nativeDone.done() : void this.load()
@@ -193,7 +200,7 @@ class Writer {
       saved.set(size)
     }
     this.set({percent: null})
-    await this.teach()
+    await this.pass()
     // 처음 한 번은 준비하느라 느리다. 두 번째로 잰다.
     const sound = await testSound()
     await this.say(sound)
@@ -205,30 +212,41 @@ class Writer {
   }
 
   /** 메뉴판이 바뀌면 메뉴 이름을 다시 알려 준다 */
-  hints(words: string[], boost: number) {
-    this.words = {words, boost}
-    if (this.usable) void this.teach().catch(error => console.warn('받아쓰기 힌트', error))
+  teach(lesson: Lesson) {
+    this.lesson = lesson
+    if (this.usable) void this.pass().catch(error => console.warn('받아쓰기 힌트', error))
   }
-  private async teach() {
-    if (!this.words) return
-    const {words, boost} = this.words, phrases = await this.helper!.ask({type: 'hints', words, boost})
-    if (native) tellNative({type: 'stt.hints', phrases, boost})
+  private async pass() {
+    if (!this.lesson) return
+    const {lesson} = this, phrases = await this.helper!.ask({type: 'hints', lesson})
+    if (native) tellNative({type: 'stt.hints', phrases, boost: lesson.boost})
   }
 
   /** 한마디(16kHz)를 글로. 알아들은 것이 없으면 빈 글 */
   async write(sound: Float32Array): Promise<string> {
     return this.usable ? this.say(sound) : ''
   }
-  private async say(sound: Float32Array): Promise<string> {
-    const helper = this.helper!, written = await helper.ask({type: 'write', sound})
-    if (typeof written === 'string') return written
+  /** 말하는 동안 지금까지의 소리를 얼른 글로. 한마디가 끝나서 write 가 오면 적다 만다 */
+  async glance(sound: Float32Array): Promise<string> {
+    return this.usable ? this.say(sound, true) : ''
+  }
+  private ask<T>(message: (id: number) => ToNative): Promise<T> {
     const id = ++this.count
-    const tokens = await new Promise<number[] | null>(done => {
-      this.tokens.set(id, done)
-      tellNative({type: 'stt.write', id, frames: written.frames, features: base64(written.features), prompt: written.prompt})
+    return new Promise(done => {
+      this.answers.set(id, done as (answer: never) => void)
+      tellNative(message(id))
     })
+  }
+  private async say(sound: Float32Array, glance = false): Promise<string> {
+    const helper = this.helper!, written = await helper.ask({type: 'write', sound, glance})
+    if (typeof written === 'string') return written
+    const {frames, features, prompt} = written
+    const tokens = await this.ask<number[] | null>(id => ({type: 'stt.write', id, frames, features: base64(features), prompt, glance}))
     if (!tokens) throw new Error('native')
-    return helper.ask({type: 'read', tokens})
+    const {text, guesses, tries} = await helper.ask({type: 'read', tokens})
+    if (glance || !guesses.length) return text
+    const scores = await this.ask<Array<number | null> | null>(id => ({type: 'stt.score', id, tries: guesses.map((g, i) => ({tokens: tries[i]!, least: g.least}))}))
+    return choose(text, guesses, scores ?? [])
   }
 }
 

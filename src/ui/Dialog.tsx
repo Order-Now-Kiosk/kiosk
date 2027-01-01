@@ -1,23 +1,11 @@
 import type {ReactNode} from 'react'
 import {priceText} from '../screens/Grid'
 import {amount, type Dialog as D, type Level} from '../state/state'
-import {josa, howMany, won} from '../state/words'
-import type {Menu} from '../state/menu'
+import {howMany, josa, won} from '../state/words'
+import {Ear} from './Ear'
 import {Art, Btn, Icon} from './parts'
 import {T} from './Text'
 import {Left, useView} from './view'
-
-/** 그 매장에서 바로 되는 말만 예로 든다 */
-export function examples(menu: Menu): string[] {
-  const [a, b, c] = menu.categories[0]?.items ?? []
-  if (!a) return []
-  const need = menu.groups(a, {}).filter(g => g.min && !g.visibleWhen), temp = need.find(g => g.groupId === 'temp')
-  const after = need.filter(g => g !== temp).map(g => (g.options[1] ?? g.options[0])!.easyName + ' ').join('')
-  return [
-    `${temp ? temp.options[0]!.name + ' ' : ''}${a.name} ${after}하나 줘`,
-    ...(b ? [`${b.name} ${howMany(2, b)} 주세요`] : []), ...(c ? [`${c.name} 얼마예요?`] : []), '방금 거 취소해 줘',
-  ]
-}
 
 const LEVELS: Array<[string, number, number, number]> = [['기본', 4, 3, 30], ['편안하게', 3, 2, 38], ['크게', 2, 2, 54], ['천천히', 1, 3, 70]]
 /** 그 단계의 실제 배치를 줄인 그림 */
@@ -33,12 +21,6 @@ function LevelPicture({i, cols, rows}: {i: number; cols: number; rows: number}) 
 function Body({d}: {d: D}): ReactNode {
   const {s, menu} = useView(), heard = s.heard && <div className="heard"><T>{s.heard}</T></div>
   switch (d.k) {
-    case 'mic': return <>
-      <div className="listen"><span className="wave"><i /><i /><i /><i /><i /></span><T>{s.hearing === 'WRITING' ? '알아듣고 있어요' : '듣고 있어요'}</T></div>
-      <p><T>드시고 싶은 걸 말씀해 주세요. 이렇게 말하면 돼요.</T></p>
-      <div className="ex">{examples(menu).map(t => <Btn key={t} a="say" v={t}>{`“${t}”`}</Btn>)}</div>
-      <div className="bs"><Btn a="close" className="ghost">그만 듣기</Btn></div>
-    </>
     case 'ask': return <>
       {heard}<h2><T>{d.q.question.replace(/, /, ',\n')}</T></h2><p><T>{d.q.easyName}</T></p>
       <div className={`bs ${d.q.options.length === 2 ? 'h' : ''}`}>{d.q.options.map(o => <Btn key={o.optionId} a="askans" v={o.optionId} className="ghost" disabled={o.soldOut}>
@@ -98,5 +80,5 @@ function Body({d}: {d: D}): ReactNode {
 }
 export function Dialog() {
   const {s} = useView()
-  return s.dialog && <div className="dlg"><div role="dialog" aria-modal="true"><Body d={s.dialog} /></div></div>
+  return s.dialog && <div className="dlg"><div role="dialog" aria-modal="true"><Body d={s.dialog} /><Ear /></div></div>
 }

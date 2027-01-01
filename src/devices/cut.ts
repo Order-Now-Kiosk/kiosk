@@ -9,10 +9,17 @@ const START = 0.5
 const KEEP = 0.35
 /** 첫소리가 잘리지 않게 앞뒤로 더 붙인다 */
 const AROUND_MS = 300
+/** 말하는 동안 이만큼마다 지금까지의 소리를 내보낸다 */
+const PART_MS = 320
 /** 이보다 짧으면 기침이나 부딪히는 소리다 */
 const LEAST_MS = 160
 
-export type Cut = {type: 'began'} | {type: 'said'; sound: Float32Array} | {type: 'noise'}
+export type Cut =
+  | {type: 'began'}
+  /** 아직 말하는 중. rest 는 말이 멈췄다는 뜻이고, 이대로 끝나면 said 에 똑같은 소리가 온다 */
+  | {type: 'part'; sound: Float32Array; rest: boolean}
+  | {type: 'said'; sound: Float32Array}
+  | {type: 'noise'}
 
 export class Cutter {
   private frames: Float32Array[] = []
@@ -41,7 +48,11 @@ export class Cutter {
       this.quiet = 0
     } else this.quiet++
     const over = this.quiet * FRAME_MS >= this.silenceMs
-    if (!over && this.frames.length * FRAME_MS < this.maxMs) return null
+    if (!over && this.frames.length * FRAME_MS < this.maxMs) {
+      if (this.spoken * FRAME_MS < LEAST_MS || this.quiet > around) return null
+      const rest = this.quiet === around
+      return rest || this.frames.length % Math.round(PART_MS / FRAME_MS) === 0 ? {type: 'part', sound: join(this.frames), rest} : null
+    }
     const said = this.spoken * FRAME_MS >= LEAST_MS, sound = join(this.frames.slice(0, this.frames.length - Math.max(0, this.quiet - around)))
     this.reset()
     return said ? {type: 'said', sound} : {type: 'noise'}

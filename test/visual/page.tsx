@@ -35,6 +35,8 @@ export interface MockState {
   brought: boolean
   help: 'new' | 'coming' | null
   heard: string
+  mic: boolean
+  said: string
   sold: string[]
   cart: Array<[string, Record<string, string | string[]>, number]>
   draft: {item: string; sel: Record<string, string | string[]>; chosen: string[] | null; qty: number; edit: number; part: boolean} | null
@@ -67,7 +69,7 @@ function show(m: MockState): void {
     screen: m.screen, level: m.level, base: m.level, low: m.low, contrast: m.hc, read: m.read, offline: m.off,
     category: m.cat, itemAt: m.page * (m.per || 1), kindPage: m.kp, morePage: m.mp, cart, question: m.qi, extras: m.more,
     draft: m.draft && {itemId: m.draft.item, options: chosen(m.draft), quantity: m.draft.qty, lineId: m.draft.edit ? String(m.draft.edit) : null, part: m.draft.part, back: 'menu'},
-    dialog: m.dlg && toDialog(m.dlg), heard: m.heard,
+    dialog: m.dlg && toDialog(m.dlg), hearing: m.mic ? 'LISTENING' : 'OFF', live: m.said, heard: m.heard,
     toast: m.toast && {...(m.toast.item ? {item: {itemId: m.toast.item, options: toOptions(m.toast.sel)}} : {}), title: m.toast.b, text: m.toast.s, sum: m.toast.sum, ...(m.toast.fix ? {fix: '1'} : {}), ...(m.toast.un ? {undo: m.toast.un} : {})},
     order: ['done', 'void'].includes(m.screen) ? ({totalWon, fulfillment, ticket: {number: m.no, counter: '2번 창구'}, refund: {status: 'SUCCEEDED'}} as State['order']) : null,
     busy: m.busy, take: m.take === 'end' ? null : m.take, nag: m.nag, cash: m.cash, phone: m.phone, brought: m.brought, help: m.help,
@@ -88,7 +90,7 @@ function show(m: MockState): void {
       case 'howmany': return {k: 'howmany', lineId: String(d.line)}
       case 'dine': return {k: 'dine', then: null}
       case 'msg': return {k: 'msg', title: d.title, text: d.text, no: d.no || '닫기', ...(d.yes ? {yes: d.yes} : {}), soft: d.soft, time: d.time, help: d.help}
-      default: return {k: d.k as 'mic' | 'levels' | 'cash'}
+      default: return {k: d.k as 'levels' | 'cash'}
     }
   }
 }

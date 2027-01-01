@@ -38,8 +38,6 @@ private const val SPARE = 200_000_000L
 private const val LEAST_MEMORY = 2_500_000_000L
 private const val AGAIN_SEC = 60L
 private const val MEL = 128L
-private const val END = 3
-private const val MOST_TOKENS = 160
 private const val TAG = "Stt"
 
 /**
@@ -56,6 +54,13 @@ class Stt(private val context: Context, private val send: (type: String, values:
     private val dir = File(context.noBackupFilesDir, "stt/$REVISION")
     private var opened: Opened? = null
     private var hints: Hints? = null
+
+    /** 방금 적은 소리. 다시 견줄 때까지 들고 있는다 */
+    private var heard: Heard? = null
+
+    /** 가장 최근에 부탁받은 것. 말하는 동안 얼른 적던 것은 새것이 오면 적다 만다 */
+    @Volatile
+    private var newest = 0
 
     @Volatile
     private var state = State("ABSENT")
@@ -158,57 +163,72 @@ class Stt(private val context: Context, private val send: (type: String, values:
 
     fun hints(phrases: List<List<Int>>, boost: Float) = work.execute { hints = Hints(phrases, boost) }
 
-    /** 한마디. 못 했으면 번호 대신 null 을 준다 */
-    fun write(id: Int, sound: FloatBuffer, frames: Long, prompt: LongArray) = work.execute {
-        val tokens = try {
-            opened?.let { write(it, sound, frames, prompt) }
-        } catch (e: Exception) {
-            Log.w(TAG, "받아쓰기", e)
-            null
+    /** 한마디. 못 했으면 번호 대신 null 을 준다. [glance] 는 말하는 동안 얼른 적어 보는 것이다 */
+    fun write(id: Int, sound: FloatBuffer, frames: Long, prompt: List<Int>, glance: Boolean) {
+        newest = id
+        work.execute {
+            val tokens = safely {
+                heard?.close()
+                heard = null
+                opened?.let { Heard(it, sound, frames, prompt) }?.also { heard = it }?.written?.write(hints) { glance && newest != id }?.tokens
+                    // 적다 만 글은 앞서 보인 것보다 짧다. 보내지 않는다.
+                    ?.takeUnless { glance && newest != id }
+            }
+            send("stt.tokens", arrayOf("id" to id, "tokens" to tokens))
         }
-        send("stt.tokens", arrayOf("id" to id, "tokens" to tokens))
     }
 
-    private fun write(models: Opened, sound: FloatBuffer, frames: Long, prompt: LongArray): List<Int> {
-        val written = ArrayList<Int>()
-        val open = ArrayList<AutoCloseable>()
-        try {
-            val input = OnnxTensor.createTensor(env, sound, longArrayOf(1, frames, MEL)).also(open::add)
-            val heard = models.encoder.run(mapOf("input_features" to input), setOf("last_hidden_state")).also(open::add)
-            // 앞에서 셈한 것을 이어 쓴다. 처음에는 길이가 0 이다.
-            val past = HashMap<String, OnnxTensor>()
-            for ((name, node) in models.decoder.inputInfo) if (name.startsWith("past_key_values.")) {
-                val shape = (node.info as TensorInfo).shape.map { if (it < 0) 0 else it }.toLongArray()
-                past[name] = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), shape).also(open::add)
-            }
-            var next = prompt
-            var before: OrtSession.Result? = null
-            while (written.size < MOST_TOKENS) {
-                val first = written.isEmpty()
-                val out = OnnxTensor.createTensor(env, LongBuffer.wrap(next), longArrayOf(1, next.size.toLong())).use {
-                    models.decoder.run(past + mapOf("input_ids" to it, "encoder_hidden_states" to heard[0] as OnnxTensor))
-                }
-                // 소리 쪽 셈(encoder)은 처음 것을 끝까지 쓴다.
-                for (name in past.keys) if (first || ".decoder." in name) past[name] = out.get(name.replace("past_key_values", "present")).get() as OnnxTensor
-                if (first) open += out else before?.close()
-                before = out.takeUnless { first }
-                val token = best(out.get("logits").get() as OnnxTensor, written)
-                if (token == END) break
-                written += token
-                next = longArrayOf(token.toLong())
-            }
-            before?.close()
-        } finally {
-            open.asReversed().forEach { it.close() }
-        }
-        return written
+    /** 방금 적은 소리를 이렇게 적었다면 얼마나 그럴듯한지 */
+    fun score(id: Int, tries: List<Pair<List<Int>, Double>>) = work.execute {
+        val scores = safely { heard?.written?.let { w -> tries.map { (tokens, least) -> w.score(tokens, least) } } }
+        send("stt.scores", arrayOf("id" to id, "scores" to scores))
     }
 
-    private fun best(logits: OnnxTensor, written: List<Int>): Int {
-        val (_, length, letters) = logits.info.shape
-        val scores = FloatArray(letters.toInt())
-        logits.floatBuffer.apply { position(((length - 1) * letters).toInt()) }.get(scores)
-        hints?.let { h -> h.likely(written).forEach { scores[it] += h.boost } }
-        return scores.indices.maxBy { scores[it] }
+    private fun <T> safely(job: () -> T?): T? = try {
+        job()
+    } catch (e: Exception) {
+        Log.w(TAG, "받아쓰기", e)
+        null
+    }
+
+    /** 소리 하나와 그것을 적은 글. 앞에서 셈한 것(past)은 조각을 이을 때마다 바뀐다 */
+    private inner class Heard(private val models: Opened, sound: FloatBuffer, frames: Long, prompt: List<Int>) : AutoCloseable {
+        private val states = OnnxTensor.createTensor(env, sound, longArrayOf(1, frames, MEL)).use { models.encoder.run(mapOf("input_features" to it), setOf("last_hidden_state")) }
+
+        /** 처음에는 길이가 0 이다 */
+        private val empty = models.decoder.inputInfo.filterKeys { it.startsWith("past_key_values.") }.mapValues { (_, node) ->
+            OnnxTensor.createTensor(env, FloatBuffer.allocate(0), (node.info as TensorInfo).shape.map { if (it < 0) 0 else it }.toLongArray())
+        }
+        private var start: OrtSession.Result? = null
+        private var before: OrtSession.Result? = null
+        val written = Written(::run, prompt)
+
+        private fun run(first: Boolean, ids: List<Int>): FloatArray {
+            if (first) forget()
+            // 소리 쪽 셈(encoder)은 처음 것을 끝까지 쓰고, 글 쪽 셈은 바로 앞의 것을 쓴다.
+            val past = empty.mapValues { (name, none) -> ((if (".encoder." in name) start else before)?.get(name.replace("past_key_values", "present"))?.get() ?: none) as OnnxTensor }
+            val out = OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { ids[it].toLong() }), longArrayOf(1, ids.size.toLong())).use {
+                models.decoder.run(past + mapOf("input_ids" to it, "encoder_hidden_states" to states[0] as OnnxTensor))
+            }
+            if (before !== start) before?.close()
+            before = out
+            if (first) start = out
+            val logits = out.get("logits").get() as OnnxTensor
+            val (_, length, letters) = logits.info.shape
+            return FloatArray(letters.toInt()).also { logits.floatBuffer.apply { position(((length - 1) * letters).toInt()) }.get(it) }
+        }
+
+        private fun forget() {
+            if (before !== start) before?.close()
+            start?.close()
+            start = null
+            before = null
+        }
+
+        override fun close() {
+            forget()
+            empty.values.forEach(OnnxTensor::close)
+            states.close()
+        }
     }
 }

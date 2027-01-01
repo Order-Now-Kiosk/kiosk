@@ -276,6 +276,11 @@ export interface BridgeEvents {
   "voice.state": {
     state: "LISTENING" | "HEARING" | "WRITING" | "OFF"
   }
+  /** 말하는 동안, 지금까지 받아 적은 글이 바뀌었다 */
+  "voice.partial": {
+    /** 지금까지 받아 적은 글. 메뉴 이름까지 바로잡는다. 뒤에서 바뀔 수 있다 */
+    text: string
+  }
   /** 한마디를 다 받아 적었다 */
   "voice.heard": {
     utteranceId: string

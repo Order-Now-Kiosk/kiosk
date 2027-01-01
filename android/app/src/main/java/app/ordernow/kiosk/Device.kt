@@ -59,9 +59,9 @@ object Device : WebViewCompat.WebMessageListener {
             "stt.write" -> {
                 val bytes = Base64.decode(body.getString("features"), Base64.DEFAULT)
                 val sound = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN).put(bytes).apply { flip() }.asFloatBuffer()
-                val prompt = body.getJSONArray("prompt").ints().map(Int::toLong).toLongArray()
-                stt?.write(body.getInt("id"), sound, body.getLong("frames"), prompt)
+                stt?.write(body.getInt("id"), sound, body.getLong("frames"), body.getJSONArray("prompt").ints(), body.getBoolean("glance"))
             }
+            "stt.score" -> stt?.score(body.getInt("id"), body.getJSONArray("tries").let { all -> List(all.length()) { all.getJSONObject(it).run { getJSONArray("tokens").ints() to getDouble("least") } } })
         }
     }
 

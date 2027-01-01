@@ -87,7 +87,7 @@ function Say({label, hint, onSay}: {label: string; hint: string; onSay(text: str
 }
 
 /** ‘말로 주문’을 켰는데 아직 진짜로 들을 수 없을 때 그 까닭과 할 일을 알린다. 매장의 키오스크에는 나오지 않는다 */
-function Ask({listening, mic}: {listening: boolean; mic: string | null}) {
+function Ask({listening, mic, program}: {listening: boolean; mic: string | null; program: Program}) {
   const {step, percent, detail, choices, size: chosen} = useWriting()
   const [shut, setShut] = useState(false)
   const [asked, setAsked] = useState(false)
@@ -102,15 +102,17 @@ function Ask({listening, mic}: {listening: boolean; mic: string | null}) {
     setAsked(false)
   }
   if (shut || (ready && !mic ? !asked || listening : !listening && !(asked && step !== 'ABSENT'))) return null
-  const [title, lines, again] = mic && ready ? ['마이크를 쓸 수 없어요', [`${mic}.`, '켠 뒤에 ‘말로 주문’을 다시 눌러 주세요.', '예문은 눌러 볼 수 있어요.']]
+  const [title, lines, again] = mic && ready ? ['마이크를 쓸 수 없어요', [`${mic}.`, '켠 뒤에 ‘말로 주문’을 다시 눌러 주세요.']]
     : ready ? ['이제 말로 주문할 수 있어요', ['‘말로 주문’을 누르고 말해 보세요.']]
-    : step === 'LOADING' ? [percent === null ? '받아쓰기 모델을 켜고 있어요' : `받아쓰기 모델을 받고 있어요 ${percent}%`, ['다 되면 바로 들을게요.', '그동안 예문을 눌러 볼 수 있어요.']]
-    : step === 'NONE' ? ['이 기기에서는 목소리를 듣지 못해요', [`${detail ?? '메모리가 모자라요'}.`, '예문은 눌러 볼 수 있어요.']]
+    : step === 'LOADING' ? [percent === null ? '받아쓰기 모델을 켜고 있어요' : `받아쓰기 모델을 받고 있어요 ${percent}%`, ['다 되면 바로 들을게요.']]
+    : step === 'NONE' ? ['이 기기에서는 목소리를 듣지 못해요', [`${detail ?? '메모리가 모자라요'}.`]]
     : step === 'ERROR' ? [detail ?? '받아쓰기 모델을 켜지 못했어요', ['인터넷과 남은 저장 공간을 확인해 주세요.'], '다시 받기']
-    : ['진짜 목소리로 주문해 볼까요?', ['받아쓰기 모델을 한 번만 받으면 돼요.', '목소리는 이 기기 밖으로 나가지 않아요.', '받기 전에는 예문만 눌러 볼 수 있어요.'], `받기 (${size(choices[chosen] ?? 0)})`]
+    : ['진짜 목소리로 주문해 볼까요?', ['받아쓰기 모델을 한 번만 받으면 돼요.', '목소리는 이 기기 밖으로 나가지 않아요.'], `받기 (${size(choices[chosen] ?? 0)})`]
   return <div className="mockp-ask" role="status">
     <b>{title}</b>{(lines as string[]).map(x => <p key={x}>{x}</p>)}
     {step === 'LOADING' && <progress max={100} value={percent ?? undefined}/>}
+    {listening && (!ready || mic) && <><p>지금은 아래 말을 눌러서 해 볼 수 있어요.</p>
+      <div>{program.examples.map(t => <button key={t} onClick={() => program.pretendTalk(t)}>{`“${t}”`}</button>)}</div></>}
     <div><button onClick={close}>{again ? '나중에' : '닫기'}</button>{again && <button className="go" onClick={get}>{again}</button>}</div>
   </div>
 }
@@ -166,7 +168,7 @@ export function createPanel(program: Program, storeId: () => string | null) {
     const s = useSyncExternalStore(watch, read)
     const [open, setOpen] = useState(roomy)
     const [note, setNote] = useState('')
-    const ask = <Ask listening={s.voice !== 'OFF'} mic={s.mic}/>
+    const ask = <Ask listening={s.voice !== 'OFF'} mic={s.mic} program={program}/>
     if (!open) return <><style>{CSS}</style><button className="mockp-tab" onClick={() => setOpen(true)}>모의 기기</button>{ask}</>
     const scan = (text: string) => setNote(program.scan(text) ? '' : '지금은 읽는 창이 꺼져 있어요.')
     return <>{ask}<aside className="mockp" aria-label="모의 기기">

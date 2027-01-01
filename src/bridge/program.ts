@@ -2,7 +2,7 @@
 // Node 가 그대로 읽을 수 있게, 값을 가져오는 줄에는 확장자를 붙인다.
 import contract from '../../contracts/device-bridge.json' with {type: 'json'}
 import {ulid} from './ulid.ts'
-import {correct, interpret} from './words.ts'
+import {correct, examples, interpret} from './words.ts'
 import type {BridgeErrorCode, BridgeEvents, MockScene} from './messages'
 import type {CommandType, Hello, Payload, Result} from './types'
 
@@ -485,6 +485,13 @@ export class Program {
     this.emit('voice.state', {state})
   }
 
+  /** 말하는 동안 받아 적은 글. 화면에 보여 주기만 한다 */
+  partial(rawText: string) {
+    if (this.state.voice === 'OFF') return
+    const text = correct(rawText, this.catalog).text.replace(/[.,?!\s]+$/, '')
+    if (text) this.emit('voice.partial', {text})
+  }
+
   /** 한마디를 받아 적었다. 메뉴 이름을 메뉴판에 맞춰 바로잡아 보낸다. */
   hear(rawText: string, sttMs: number) {
     if (this.state.voice === 'OFF' || !rawText.trim()) return
@@ -517,12 +524,26 @@ export class Program {
     this.later('voice', 1500, () => {
       const text = SPOKEN[this.script.voice++]
       if (!text) return
-      this.hearing('HEARING')
-      this.later('voice', 1200, () => {
-        this.hear(text, 420)
-        this.speakNext()
-      })
+      this.pretendTalk(text, () => this.speakNext())
     })
+  }
+
+  /** 마이크 없이 그 말을 한 척한다. 한 낱말씩 늘려 가며 받아 적는 모습까지 낸다 */
+  pretendTalk(text: string, then = () => {}) {
+    this.hearing('HEARING')
+    const words = text.split(' '), next = (n: number) => this.later('voice', n > words.length ? 200 : 1000 / words.length, () => {
+      if (n <= words.length) {
+        this.partial(words.slice(0, n).join(' '))
+        return next(n + 1)
+      }
+      this.hear(text, 420)
+      then()
+    })
+    next(1)
+  }
+  /** 이 메뉴판에서 해 볼 만한 말 */
+  get examples() {
+    return this.catalog ? examples(this.catalog) : []
   }
 
   // ── 화면이 보내는 명령 ──

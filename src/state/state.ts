@@ -27,7 +27,6 @@ export interface Act {
 }
 
 export type Dialog =
-  | {k: 'mic'}
   | {k: 'ask'; q: VoiceAsk}
   | {k: 'alt'; q: VoiceOffer}
   | {k: 'info'; title: string; text: string; items: string[]; add: {itemId: string; options: Options; quantity: number} | null; staff: boolean; asked: string; back: Dialog | null}
@@ -116,7 +115,10 @@ export interface State {
   point: string | null
   /** 방금 담아서 담은 곳으로 날아가는 메뉴 */
   flown: {itemId: string; options: Options} | null
+  /** 되묻는 창에 적는, 방금 알아들은 말 */
   heard: string
+  /** 말하는 동안 바로바로 받아 적는 글 */
+  live: string
   hearing: 'LISTENING' | 'HEARING' | 'WRITING' | 'OFF'
 
   order: Order | null
@@ -147,7 +149,7 @@ export const START: State = {
   camera: {level: false, qr: false}, cameraOn: true,
   screen: 'idle', level: 1, base: 1, low: false, contrast: false, read: false, offline: false, closed: null, blocked: false,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
-  dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
+  dialog: null, toast: null, point: null, flown: null, heard: '', live: '', hearing: 'OFF',
   order: null, busy: false, unknown: false, waitedLong: false, take: null, leftCard: false, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 }
 
@@ -155,7 +157,7 @@ export const START: State = {
 export const cleared = (s: State): Partial<State> => ({
   screen: s.closed ? 'closed' : 'idle', level: s.read ? 4 : s.base, low: false, contrast: false, cameraOn: true,
   category: 0, itemAt: 0, kindPage: 0, morePage: null, cart: NO_CART, draft: null, question: 0, extras: false, undo: null, changed: [], look: null,
-  dialog: null, toast: null, point: null, flown: null, heard: '', hearing: 'OFF',
+  dialog: null, toast: null, point: null, flown: null, heard: '', live: '', hearing: 'OFF',
   order: null, busy: false, unknown: false, waitedLong: false, take: null, nag: false, noPaper: false, cash: false, phone: false, brought: false, help: null,
 })
 

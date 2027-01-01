@@ -47,7 +47,7 @@ function Tip({target, text}: {target: string; text: string}) {
   useLayoutEffect(() => {
     const k = frame(), d = me.current!, el = k.querySelector(target)
     if (!el) return
-    const h = d.offsetHeight, q = k.querySelector('.q'), util = k.querySelector('.util')
+    const h = d.offsetHeight, q = k.querySelector('.q'), util = k.querySelector('.util') && (k.querySelector('.ear') ?? k.querySelector('.util'))
     let y = box(k, s.screen === 'idle' ? k.querySelector('.ask')! : el).y - h - 28
     if (q) {
       const a = box(k, q), end = Math.max(...[...el.children].map(c => box(k, c)).map(b => b.y + b.h))

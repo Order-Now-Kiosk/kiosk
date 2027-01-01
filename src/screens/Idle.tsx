@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react'
 import {canPhone, canTalk, type State} from '../state/state'
+import {Ear} from '../ui/Ear'
 import {Btn, Food, Icon} from '../ui/parts'
 import {T} from '../ui/Text'
 import {useView} from '../ui/view'
@@ -30,9 +31,10 @@ export function Idle() {
       </div>
       <div className="quick">
         <Btn a="startbig" className="bigq"><Icon name="text" /><T>큰 글씨로 주문</T></Btn>
-        {canTalk(s) && <Btn a="mic" className={canPhone(s) ? undefined : 'solo'}><Icon name="mic" /><T>말로 주문</T></Btn>}
+        {canTalk(s) && <Btn a={s.hearing === 'OFF' ? 'mic' : 'micoff'} className={canPhone(s) ? undefined : 'solo'}><Icon name="mic" /><T>말로 주문</T></Btn>}
         {canPhone(s) && <Btn a="nfc" className={canTalk(s) ? undefined : 'solo'}><Icon name="phone" /><T>휴대폰 주문 받기</T></Btn>}
       </div>
+      <Ear />
       <Notice />
       <p className="fine"><T>{cameraText(s)}</T>{(s.camera.level || s.camera.qr) && <>{' '}<Btn a="cam">{s.cameraOn ? '카메라 안 쓰기' : '카메라 쓰기'}</Btn></>}</p>
     </div>

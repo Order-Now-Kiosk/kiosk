@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react'
 import type {State} from '../state/state'
+import {earPx} from './Ear'
 import {Art, Btn} from './parts'
 import {T} from './Text'
 import {useView} from './view'
@@ -8,9 +9,8 @@ import {useView} from './view'
 function place(s: State): CSSProperties {
   if (s.level === 3 && (s.screen === 'kinds' || s.screen === 'menu')) return {top: s.low ? 630 : 28}
   if (s.low && s.screen === 'more') return {top: 330}
-  if (s.screen === 'card') return {bottom: 430}
-  if (s.screen === 'more') return {bottom: 570}
-  return {bottom: s.level > 2 ? 470 : s.screen !== 'menu' ? 340 : s.level === 1 ? 480 : 310}
+  const bottom = s.screen === 'card' ? 430 : s.screen === 'more' ? 570 : s.level > 2 ? 470 : s.screen !== 'menu' ? 340 : s.level === 1 ? 480 : 310
+  return {bottom: bottom + earPx(s)}
 }
 export function Toast() {
   const {s, menu} = useView(), t = s.toast

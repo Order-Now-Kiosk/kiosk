@@ -89,7 +89,7 @@ export class Reader {
   /** 화면에 있는 단추. 다음에 할 일 → 수량 → 나머지. 도구 줄은 읽지 않는다 */
   private buttons(): Entry[] {
     const all = [...(this.box?.querySelectorAll<HTMLButtonElement>('[data-a]') ?? [])]
-      .filter(b => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && b.dataset['a'] !== 'below' && !b.closest('.util,.top3,.pager,.quick,.head,.fine'))
+      .filter(b => !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden' && b.dataset['a'] !== 'below' && !b.closest('.util,.top3,.pager,.quick,.head,.fine,.ear'))
     const rank = (b: HTMLElement) => (b.hasAttribute('data-next') ? 0 : /^(inc|dec)$/.test(b.dataset['a']!) && b.dataset['v'] === 'draft' ? 1 : b.closest('.two,.bs') ? 2 : 3)
     return all.map((b, n) => ({b, n, r: rank(b)})).sort((x, y) => x.r - y.r || x.n - y.n)
       .map(({b}) => ({a: b.dataset['a']!, say: this.label(b), ...(b.dataset['v'] === undefined ? {} : {v: b.dataset['v']})}))
@@ -112,7 +112,6 @@ export class Reader {
     if (d) switch (d.k) {
       case 'ask': return `${dot(d.q.question)} ${dot(d.q.easyName)}`
       case 'alt': return `${dot(d.q.title)} ${dot(d.q.difference)} ${dot(`${d.q.line.label} ${won(d.q.line.lineAmountWon)}`)}`
-      case 'mic': return '듣고 있어요. 드시고 싶은 걸 말씀해 주세요.'
       case 'levels': return '보기 편한 글자 크기를 고르세요.'
       case 'dine': return '어디서 드세요?'
       case 'cash': return `현금은 직원이 받아요. ${money}을 준비하고 여기서 기다려 주세요.`

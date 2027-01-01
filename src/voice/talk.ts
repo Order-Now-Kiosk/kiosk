@@ -1,4 +1,7 @@
-import {codeOf, newKey} from '../api'
+import {voiceLine} from '../../contracts/order-now.tokens.json'
+import hints from '../../contracts/voice-hints.json' with {type: 'json'}
+import {plain} from '../../contracts/voice.mjs'
+import {codeOf} from '../api'
 import type {HealthAnswer, VoiceContext, VoiceOps, VoiceResult, VoiceThen} from '../api/schema'
 import type {BridgeEvents} from '../bridge/messages'
 import type {Kiosk} from '../state/kiosk'
@@ -23,6 +26,7 @@ export class Talk {
   /** 함께 말한 나머지. 앞의 일이 끝난 뒤 차례로 보인다 */
   private rest: VoiceThen = []
   private quiet: ReturnType<typeof setTimeout> | undefined
+  private fade: ReturnType<typeof setTimeout> | undefined
   private readonly k: Kiosk
   constructor(k: Kiosk) {
     this.k = k
@@ -30,9 +34,10 @@ export class Talk {
   async start(): Promise<void> {
     const {k} = this
     if (!canTalk(k.s)) return
-    k.set({heard: '', dialog: {k: 'mic'}, toast: null, point: null})
     if (this.on) return
     this.on = true
+    k.set({heard: '', live: '', hearing: 'LISTENING', toast: null, point: null})
+    k.say('듣고 있어요. 드시고 싶은 걸 말씀해 주세요.')
     this.awake()
     void k.open()
     try {
@@ -44,13 +49,14 @@ export class Talk {
   }
   stop(): void {
     clearTimeout(this.quiet)
+    clearTimeout(this.fade)
     this.latest = ''
     this.rest = []
     if (!this.on) return
     this.on = false
     const {k} = this
     void k.bridge.send('voice.stop', {}).catch(() => {})
-    k.set({hearing: 'OFF', heard: '', ...(k.s.dialog?.k === 'mic' ? {dialog: null} : {})})
+    k.set({hearing: 'OFF', heard: '', live: ''})
     if (k.s.screen === 'idle') k.dropSession()
   }
   private awake(): void {
@@ -58,33 +64,56 @@ export class Talk {
     this.quiet = setTimeout(() => this.stop(), QUIET_MS)
   }
   state({state}: BridgeEvents['voice.state']): void {
-    if (this.on && !this.working) this.k.set({hearing: state})
-    if (state === 'HEARING') this.awake()
+    // 첫 화면에는 시간을 재는 것이 없다. 지나가는 사람의 말로 계속 켜져 있지 않게 한다
+    if (state === 'HEARING' && this.k.s.screen !== 'idle') this.awake()
+    if (!this.on || this.working) return
+    // 새로 말하기 시작했거나, 사람 말이 아니어서 아무것도 오지 않고 끝났으면 보이던 글을 지운다
+    this.k.set({hearing: state, ...(state === 'HEARING' || (state === 'LISTENING' && this.k.s.hearing !== 'LISTENING') ? {live: ''} : {})})
   }
-  /** 화면의 예문을 눌렀다. 그 말을 한 것과 똑같이 다룬다 */
-  example(text: string): void {
-    void this.heard({utteranceId: newKey('utt'), text, similar: null})
+  /** 말하는 동안 받아 적은 글. 보여 주기만 한다 */
+  partial({text}: BridgeEvents['voice.partial']): void {
+    if (!this.on || this.working) return
+    clearTimeout(this.fade)
+    this.k.set({live: text})
+  }
+  /** 들은 글을 잠깐 두었다가 지운다 */
+  private show(text: string): void {
+    clearTimeout(this.fade)
+    this.k.set({live: text})
+    if (text) this.fade = setTimeout(() => this.k.set({live: ''}), voiceLine.heardMs)
   }
 
   async heard({utteranceId, text, similar}: Heard): Promise<void> {
     const {k} = this, {visit} = k
     if (!this.on || this.done.has(utteranceId)) return
     this.done.add(utteranceId)
-    this.awake()
-    k.clock.touched()
-    if (!text) return this.failed(null)
+    if (!text) return
+    const d = k.s.dialog
+    if (d?.k === 'msg' && d.time && hints.short.yes.some(w => plain(w) === plain(text))) return k.act('close', undefined, 'VOICE')
     const fresh = () => visit === k.visit && this.latest === utteranceId
     this.latest = utteranceId
     this.working = true
-    k.set({heard: text, hearing: 'WRITING', toast: null, point: null})
+    clearTimeout(this.fade)
+    k.set({live: text, hearing: 'WRITING'})
     try {
       const r = await this.within(this.resolve({utteranceId, text, similar}))
       // 그 사이에 손님이 직접 바꿨거나 새로 말했으면 따르지 않는다
-      if (fresh() && r.expectedRevision === k.s.cart.revision) await this.follow(r)
+      if (fresh() && r.expectedRevision === k.s.cart.revision) {
+        if (r.next === 'RETRY') k.say(r.speak)
+        else {
+          this.awake()
+          k.clock.touched()
+          k.set({toast: null, point: null})
+          await this.follow(r)
+        }
+      }
     } catch (e) {
       if (fresh()) this.failed(e)
     } finally {
-      if (fresh()) this.latest = ''
+      if (fresh()) {
+        this.latest = ''
+        if (this.on) this.show(text)
+      }
       this.working = false
       if (this.on) k.set({hearing: 'LISTENING'})
     }
@@ -108,17 +137,13 @@ export class Talk {
       ...about, text: text!, similar: similar ?? null, ops, stt: models?.stt ?? null, nlu: device ? (models.modelVersion ?? 'DEVICE') : null,
     })
   }
+  /** 답이 안 왔다. 못 알아들은 것과 같이 화면은 그대로 두고, 화면을 못 보는 손님에게만 말한다(say) */
   private failed(e: unknown): void {
     const {k} = this
-    if (k.s.dialog?.k === 'mic') k.set({dialog: null})
-    if (codeOf(e) === 'VOICE_UNAVAILABLE') {
-      this.stop()
-      k.set({hardware: {...k.s.hardware, voice: false}})
-      return k.sorry(e)
-    }
-    k.set({heard: ''})
-    k.flash({title: '잘 못 들었어요', text: '화면에서 골라 주세요'})
-    k.say('잘 못 들었어요. 화면에서 골라 주세요.')
+    if (codeOf(e) !== 'VOICE_UNAVAILABLE') return k.say('잘 못 들었어요. 다시 말씀해 주세요.')
+    this.stop()
+    k.set({hardware: {...k.s.hardware, voice: false}})
+    k.sorry(e)
   }
 
   /** 되물은 것에 눌러서 답했다. 말로 답한 것과 같은 결과가 나온다 */
@@ -140,6 +165,7 @@ export class Talk {
   /** 창을 닫았다. 함께 말한 것이 남았으면 이어서 보인다 */
   next(): void {
     const t = this.rest.shift()
+    if (t?.next === 'RETRY') return this.next()
     if (t) this.side(t, '')
   }
 

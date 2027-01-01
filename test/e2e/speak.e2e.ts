@@ -30,6 +30,44 @@ describe('말로 주문', () => {
     await k.holds(1, 4000)
     await k.close()
   })
+  it('AC-05m: 창 대신 도움 막대 위에 한 줄이 생기고, 말하는 동안 글이 늘어난다. 보이던 메뉴 수는 그대로다', async () => {
+    const k = await Kiosk.open()
+    await k.start(1)
+    await k.add('ame')
+    const cards = () => k.k.locator('#grid [data-a="item"]').count(), before = await cards()
+    await k.tap('mic')
+    await k.sees('듣고 있어요')
+    expect([await k.k.locator('.dlg').count(), await cards()]).toEqual([0, before])
+    const line = (await k.k.locator('.ear').boundingBox())!, util = (await k.k.locator('.util').boundingBox())!, cart = (await k.k.locator('#cart').boundingBox())!
+    expect([Math.round(line.y - cart.y - cart.height), Math.round(util.y - line.y - line.height)]).toEqual([0, 0])
+    const shown = k.page.evaluate(() => new Promise<string[]>(done => {
+      const seen: string[] = [], look = () => {
+        const t = document.querySelector('.ear p')!.textContent!
+        if (t !== seen.at(-1)) seen.push(t)
+      }
+      const eye = new MutationObserver(look)
+      eye.observe(document.querySelector('.ear')!, {subtree: true, childList: true, characterData: true})
+      setTimeout(() => (eye.disconnect(), done(seen)), 1600)
+    }))
+    await k.page.getByRole('button', {name: '“아메리카노 하나 줘”'}).click()
+    expect(await shown).toEqual(expect.arrayContaining(['아메리카노', '아메리카노 하나', '아메리카노 하나 줘']))
+    await k.sees('이 메뉴는 안 담을래요')
+    await k.close()
+  })
+  it('AC-05n: 묻는 동안 알아들을 수 없는 말이 들려도 묻던 창이 그대로 있고, 이어서 답하면 담긴다', async () => {
+    const k = await talking()
+    await k.hear('카페라떼 큰 거 하나 주세요')
+    await k.sees('차갑게 드릴까요')
+    await k.hear('어제 비가 왔지')
+    await k.sees('어제 비가 왔지')
+    await k.sees('차갑게 드릴까요')
+    await k.not('잘 못 들었어요')
+    await k.holds(0, 0)
+    await k.sees('듣고 있어요')
+    await k.hear('차갑게요')
+    await k.holds(1, 5000)
+    await k.close()
+  })
   it('첫 화면에서 바로 말해도 된다', async () => {
     const k = await Kiosk.open('korean')
     await k.tap('mic')
@@ -47,12 +85,19 @@ describe('말로 주문', () => {
     await k.sees('직원을 불렀어요')
     await k.close()
   })
-  it('못 알아들으면 화면에서 골라 달라고 한다', async () => {
+  it('못 알아들으면 아무 창도 띄우지 않고 계속 듣는다', async () => {
     const k = await Kiosk.open()
     await k.start(1)
     await k.tap('mic')
     await k.hear('어제 비가 왔지')
-    await k.sees(/잘 못|다시|골라/)
+    await k.sees('어제 비가 왔지')
+    await k.sees('듣고 있어요')
+    await k.not('어제 비가 왔지', '잘 못 들었어요')
+    expect(await k.k.locator('.dlg, .toast').count()).toBe(0)
+    await k.hear('아이스 아메리카노 큰 거 하나 줘')
+    await k.holds(1, 4000)
+    await k.tap('micoff')
+    await k.not('듣고 있어요')
     await k.close()
   })
   it('빼고 싶은 것을 말하면 꼭 고를 것만 묻고, 이어 말한 것은 같은 줄에 더한다', async () => {

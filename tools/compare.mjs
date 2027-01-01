@@ -71,7 +71,10 @@ for (const store of ['coffee', 'burger', 'korean']) for (const level of [1, 2, 3
   add('cash', {screen: 'pay', dine, cart}, `${act('cash')};${act('cashcall')}`)
   add('offline', {screen: check, dine, cart}, put({off: true}))
   add('d-levels', {screen: first, cart}, act('levels'))
-  add('d-mic', {screen: first}, act('mic'))
+  for (const [name, o] of [['mic-idle', {screen: 'idle'}], ['mic', {screen: first, cart}], ['mic-option', {screen: 'option', item: cart[0]}], ['mic-check', {screen: check, dine, cart}], ['mic-low', {screen: first, cart, low: true}]]) add(name, o, put({mic: true}))
+  add('mic-said', {screen: first, cart}, put({mic: true, said: '아이스 아메리카노 큰 거 하나 줘'}))
+  add('mic-long', {screen: first, cart}, put({mic: true, said: '아이스 아메리카노 큰 거 하나랑 따뜻한 라떼 작은 거 두 잔 주세요'}))
+  add('mic-msg', {screen: first, cart}, put({mic: true, dlg: {k: 'msg', time: 1, title: '아직 고르고 계세요?', no: '시간 더 쓰기'}}))
   add('d-dine', {screen: check, cart}, act('pay'))
   add('d-cash', {screen: 'pay', dine, cart}, act('cash'))
   add('d-home', {screen: first, cart}, act('home'))
@@ -98,7 +101,7 @@ const READ = () => {
   const {S} = Kiosk, d = S.draft, g = S.dlg, t = S.toast, sold = Object.keys(S.sold[S.store] ?? {})
   return {
     store: S.store, level: S.level, screen: S.screen, cat: S.cat, page: S.page, per: S.per ?? 1, kp: S.kp ?? 0, mp: S.mp ?? null, qi: S.qi, more: !!S.more, low: !!S.low, hc: !!S.hc, read: !!S.read,
-    cam: S.cam, nfc: S.nfc, busy: !!S.busy, off: !!S.off, dine: S.dine, no: S.no, take: S.take ?? null, nag: !!S.nag, cash: !!S.cash, phone: !!S.phone, brought: !!S.brought, help: S.help, heard: S.heard ?? '',
+    cam: S.cam, nfc: S.nfc, busy: !!S.busy, off: !!S.off, dine: S.dine, no: S.no, take: S.take ?? null, nag: !!S.nag, cash: !!S.cash, phone: !!S.phone, brought: !!S.brought, help: S.help, heard: S.heard ?? '', mic: !!S.mic, said: S.said ?? '',
     sold: sold.map(k => (k.includes(':') ? 'option:' : 'item:') + k), cart: S.cart.map(l => [l.item.id, l.sel, l.qty]),
     draft: d && {item: d.item.id, sel: d.sel, chosen: d.ch && Object.keys(d.ch), qty: d.qty, edit: d.edit, part: !!d.part},
     dlg: g && {k: g.k, title: g.title ?? '', text: g.text ?? '', no: g.no ?? '', yes: g.yes ?? '', soft: !!g.soft, time: !!g.time, help: !!g.help, staff: !!g.staff, note: g.note ?? '', item: g.d?.item.id ?? '', sel: g.d?.sel ?? {}, qty: g.d?.qty ?? 1, group: g.g?.id ?? '', known: g.known ?? [], line: g.l ? S.cart.indexOf(g.l) + 1 : 0},

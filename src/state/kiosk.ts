@@ -31,7 +31,7 @@ export interface Deps {
 const HEALTH_MS = 60_000
 const ALIVE_MS = 10_000
 const TOAST_MS = 5000
-const FREE = new Set(['staff', 'uncall', 'close', 'low', 'hc', 'cashno'])
+const FREE = new Set(['staff', 'uncall', 'close', 'low', 'hc', 'cashno', 'micoff'])
 const OK = ['READY', 'BUSY']
 /** 단말기를 거둔 것을 확인하는 동안 카드 화면에 더 두는 시간 */
 const HOLD_MS = 2000
@@ -428,6 +428,7 @@ export class Kiosk {
       case 'keypad.pressed': return this.reader.key(e.payload.key)
       case 'qr.scanned': return this.handoffs.scanned(e.payload.text)
       case 'voice.state': return this.talk.state(e.payload)
+      case 'voice.partial': return this.talk.partial(e.payload)
       case 'voice.heard': return void this.talk.heard(e.payload)
     }
   }
@@ -437,7 +438,8 @@ export class Kiosk {
     this.payments.follow()
     const {s} = this, idle = s.screen === 'idle'
     this.start.watch(idle && s.camera.level && s.cameraOn && !s.read && !s.offline)
-    if (s.busy || ['card', 'late', 'void'].includes(s.screen)) this.talk.stop()
+    // 줄이 보이지 않는 화면에서는 듣지도 않는다
+    if (s.busy || isCut(s) || ['card', 'cash', 'fail', 'done', 'late', 'void'].includes(s.screen)) this.talk.stop()
     // 이 불이 켜진 동안 꽂은 카드만 이 결제의 것으로 친다. 거절된 뒤에 다른 카드를 먼저 꽂는 손님도 받는다
     const waits = (takesCard(s) || (s.screen === 'fail' && !s.take && !s.offline)) && s.hardware.card
     const led = s.take === 'paper' ? ['PAPER', 'PULSE'] : s.take === 'card' || s.leftCard || (waits && !s.busy) ? ['CARD', 'PULSE'] : s.busy ? ['CARD', 'SOLID'] : idle && canPhone(s) && !s.offline ? [s.hardware.nfc ? 'NFC' : 'QR', 'SOLID'] : ['NONE', 'OFF']
@@ -736,7 +738,10 @@ export class Kiosk {
       if (this.s.screen === 'idle') this.set(this.welcome())
       void this.talk.start()
     },
-    say: v => this.talk.example(v),
+    micoff: () => {
+      this.talk.stop()
+      this.say('그만 들을게요.')
+    },
     askans: v => void this.talk.answer({optionId: v}),
     askno: () => void this.talk.answer({accepted: false}),
     altyes: () => void this.talk.answer({accepted: true}),
@@ -766,7 +771,6 @@ export class Kiosk {
     },
     close: () => {
       const d = this.s.dialog
-      if (d?.k === 'mic') return this.talk.stop()
       this.set({dialog: (d && 'back' in d && d.back) || null, heard: ''})
       if (d?.k === 'cash') void this.payments.open()
       if (d?.k === 'info' && !d.back) this.talk.next()

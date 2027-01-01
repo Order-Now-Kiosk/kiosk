@@ -1,11 +1,12 @@
 import {canTalk} from '../state/state'
 import {placeOf} from '../state/words'
+import {Ear} from './Ear'
 import {Btn, Icon, type IconName} from './parts'
 import {T} from './Text'
 import {Left, useView} from './view'
 
 function Tool({a, icon, label, on}: {a: string; icon: IconName; label: string; on?: boolean}) {
-  return <Btn a={a} className={[a === 'mic' ? 'mic' : '', on ? 'on' : ''].join(' ').trim() || undefined}><Icon name={icon} /><T>{label}</T></Btn>
+  return <Btn a={a} className={[icon === 'mic' ? 'mic' : '', on ? 'on' : ''].join(' ').trim() || undefined}><Icon name={icon} /><T>{label}</T></Btn>
 }
 /** 도움 막대: 어느 매장에서나 같은 자리. 결제가 끝난 화면(end)에는 화면 낮추기와 직원 부르기만 둔다 */
 export function Util({end}: {end?: boolean}) {
@@ -13,14 +14,17 @@ export function Util({end}: {end?: boolean}) {
   const call = <Tool a="staff" icon="bell" label={s.help ? (s.help === 'coming' ? '직원이 가요' : '직원 불렀어요') : '직원 부르기'} on={!!s.help} />
   const low = <Tool a="low" icon="low" label={s.low ? '원래대로' : '화면 낮추기'} on={s.low} />
   if (end) return <div className="util">{low}{call}</div>
-  return <div className="util">
-    <Tool a="home" icon="home" label="처음으로" />
-    <Tool a="levels" icon="text" label="글자 크기" />
-    {canTalk(s) && <Tool a="mic" icon="mic" label="말로 주문" on={s.hearing !== 'OFF'} />}
-    {low}
-    {s.level < 3 && <Tool a="hc" icon="eye" label="검은 바탕" on={s.contrast} />}
-    {call}
-  </div>
+  return <>
+    <Ear />
+    <div className="util">
+      <Tool a="home" icon="home" label="처음으로" />
+      <Tool a="levels" icon="text" label="글자 크기" />
+      {canTalk(s) && <Tool a={s.hearing === 'OFF' ? 'mic' : 'micoff'} icon="mic" label="말로 주문" on={s.hearing !== 'OFF'} />}
+      {low}
+      {s.level < 3 && <Tool a="hc" icon="eye" label="검은 바탕" on={s.contrast} />}
+      {call}
+    </div>
+  </>
 }
 
 const STEPS = ['매장 · 포장', '메뉴 고르기', '주문 확인', '결제']

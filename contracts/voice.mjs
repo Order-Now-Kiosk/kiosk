@@ -58,7 +58,7 @@ export function optionsIn(t,groups){const o=[];
   if(ok)o.push({groupId:g.groupId,optionId:x.optionId,n:w.join('').length,s})}
  return o.filter(a=>!o.some(b=>b!==a&&b.groupId===a.groupId&&b.optionId!==a.optionId&&touch(a.s,b.s)&&b.n>a.n))}
 
-/** 할 일 목록이 손님 말과 맞는지. 빈 목록이면 통과. 하나라도 있으면 담지 않고 다시 묻는다 */
+/** 할 일 목록이 손님 말과 맞는지. 빈 목록이면 통과. 하나라도 있으면 담지 않고 넘긴다(RETRY) */
 export function checkOps(ops,ctx){
  const {seed,hints,cart=[],lastChange,pending}=ctx,t=plain(ctx.text),bad=[],no=(i,w)=>bad.push(`${i+1}번째 ${w}`),nums=numbersIn(t,hints),names=namesIn(t,seed),item=id=>seed.items.find(i=>i.itemId===id),fresh=ops.filter(o=>o.op==='ADD');
  const span=s=>{const p=plain(s);return p&&t.includes(p)?all(t,p):[]},covered=[],claim=(s)=>covered.push(...s),usedItems=new Set();
@@ -164,6 +164,6 @@ export function decide(ops,ctx){
  if(!follow.length)return tell({topic:'KEPT'});
  const [a,...b]=follow;return {cart:before,...a,...(b.length?{then:b.map(bare)}:{})}}
 
-/** 한 번에. 근거가 없으면 담지 않고 다시 묻는다. similar 는 fixNames 의 ask. 못 알아들었을 때만 “○○ 말씀이세요?”로 권한다 */
+/** 한 번에. 근거가 없으면 담지 않고 넘긴다(RETRY). similar 는 fixNames 의 ask. 못 알아들었을 때만 “○○ 말씀이세요?”로 권한다 */
 export function resolve(ops,ctx){const list=quickOps(ctx)||ops,why=list.length?checkOps(list,ctx):[],r=why.length?{next:'RETRY',reason:'LOW_CONFIDENCE',why,cart:clone(ctx.cart||[])}:decide(list,ctx);
  if(r.next!=='RETRY'||!ctx.similar||ctx.pending)return r;const line={itemId:ctx.similar,options:{},quantity:1};return {next:'OFFER',reason:'HEARD_SIMILAR',offerItem:line.itemId,offerOptions:{},held:[line],cart:r.cart}}

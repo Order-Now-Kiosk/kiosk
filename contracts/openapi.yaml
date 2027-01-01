@@ -4471,7 +4471,7 @@ components:
           additionalProperties: false
           required: ["next", "utteranceId", "heardText", "expectedRevision", "speak", "reason", "title", "text"]
           properties:
-            next: {"const": "RETRY"}
+            next: {"const": "RETRY", "description": "못 알아들었다. 화면에는 창도 안내 말도 내지 않고 떠 있던 것을 그대로 둔다. 소리로 주문하는 손님에게만 speak 를 읽는다. title 과 text 는 보이지 않는다"}
             utteranceId: {"type": "string", "pattern": "^utt_[0-9A-HJKMNP-TV-Z]{26}$"}
             heardText: {"type": "string", "description": "화면에 보여 줄, 들은 말"}
             expectedRevision: {"type": "integer"}

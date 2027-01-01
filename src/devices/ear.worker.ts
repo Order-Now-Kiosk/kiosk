@@ -13,7 +13,7 @@ const BEFORE = 64
 ort.env.wasm.numThreads = 1
 ort.env.wasm.wasmPaths = {wasm}
 
-const tell = (message: FromEar) => self.postMessage(message, {transfer: message.type === 'said' ? [message.sound.buffer] : []})
+const tell = (message: FromEar) => self.postMessage(message, {transfer: 'sound' in message ? [message.sound.buffer] : []})
 const sr = new ort.Tensor('int64', BigInt64Array.of(BigInt(RATE)), [])
 let model: ort.InferenceSession | null = null
 let cutter = new Cutter(800, 15_000)

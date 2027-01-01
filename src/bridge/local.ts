@@ -7,7 +7,7 @@ import type {OpenLine} from './client'
 import {fromNative, native, tellNative} from './native'
 import {Program} from './program'
 import type {Memory} from './program'
-import {hintWords} from './words'
+import {hintWords, nearWords} from './words'
 import type {BridgeOptions} from './types'
 
 const KEY = 'ordernow.mock-terminal'
@@ -27,6 +27,7 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
   const scan = qrReader(text => program.scan(text))
   const ear = listener({
     hearing: state => program.hearing(state),
+    partial: text => program.partial(text),
     heard: (text, ms) => program.hear(text, ms),
     failed: detail => program.micFailed(detail),
   })
@@ -39,8 +40,7 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
       restart: () => location.reload(),
       voice: () => writer.state,
       voicePrepare: async (catalog, stt) => {
-        const {words, boost} = hintWords(catalog)
-        writer.hints(words, boost)
+        writer.teach({...hintWords(catalog), near: nearWords(catalog)})
         // 흉내 낼 수 있으면 모델을 기다리지 않는다. 받을지는 조작판에서 고른다.
         if (!mock) await writer.load(stt === 'DEVICE' && writer.state.choices.big ? 'big' : 'small')
       },
