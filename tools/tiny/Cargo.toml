@@ -1,0 +1,18 @@
+[package]
+name = "tiny"
+version = "0.1.0"
+edition = "2024"
+
+# 브라우저에서 도는 받아쓰기. 만드는 법은 build.sh 에 있다
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# build.sh 가 받아서 고쳐 놓는다
+tinyasr = { path = "target/tinyasr" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

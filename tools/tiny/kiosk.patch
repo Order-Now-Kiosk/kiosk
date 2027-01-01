@@ -1,0 +1,209 @@
+diff --git a/src/context.rs b/src/context.rs
+index b207410..00841ec 100644
+--- a/src/context.rs
++++ b/src/context.rs
+@@ -17,7 +17,7 @@ use alloc::vec::Vec;
+ pub const DEFAULT_CONTEXT_SCORE: f32 = 1.3;
+ 
+ /// Maximum number of extracted phrases kept in a context graph.
+-const MAX_PHRASES: usize = 32;
++const MAX_PHRASES: usize = 400;
+ 
+ #[derive(Clone, Debug)]
+ struct Node {
+@@ -225,14 +225,14 @@ fn find_edge(edges: &[(u32, u16)], tok: u32) -> Option<u16> {
+ 
+ /// Optimal SentencePiece BPE encoder (minimum pieces, tie-broken by lowest piece-ID sum = highest
+ /// training frequency) restricted to one language's allowed token IDs.
+-struct BpeEncoder<'a> {
++pub(crate) struct BpeEncoder<'a> {
+     pieces: &'a [String],
+     allowed: Vec<u32>,
+     vocab_size: usize,
+ }
+ 
+ impl<'a> BpeEncoder<'a> {
+-    fn new(pieces: &'a [String], allowed_ids: &[u32]) -> Self {
++    pub(crate) fn new(pieces: &'a [String], allowed_ids: &[u32]) -> Self {
+         let mut allowed: Vec<u32> = allowed_ids
+             .iter()
+             .copied()
+@@ -303,7 +303,7 @@ impl<'a> BpeEncoder<'a> {
+     }
+ 
+     /// Encode a single word or multi-word phrase (space-separated).
+-    fn encode_phrase(&self, phrase: &str) -> Option<Vec<u32>> {
++    pub(crate) fn encode_phrase(&self, phrase: &str) -> Option<Vec<u32>> {
+         let mut out = Vec::new();
+         for w in phrase.split_whitespace() {
+             let ids = self.encode_word(w)?;
+diff --git a/src/kiosk.rs b/src/kiosk.rs
+new file mode 100644
+index 0000000..1444a11
+--- /dev/null
++++ b/src/kiosk.rs
+@@ -0,0 +1,57 @@
++//! Order Now 키오스크가 쓰는 가장 짧은 길. 말소리를 키오스크가 이미 잘라 오므로 한마디를 통째로 듣고 적는다.
++//! (Added for the Order Now kiosk: one utterance in, text out, and how likely another text is for the same sound.)
++
++use alloc::string::String;
++use alloc::vec;
++use alloc::vec::Vec;
++
++use crate::{context, model, text};
++
++/// 앞뒤에 붙이는 조용한 소리(0.24초, 0.4초). 없으면 첫말과 끝말을 빠뜨린다
++const BEFORE: usize = 3840;
++const AFTER: usize = 6400;
++
++pub struct Ear(model::Model);
++/// 들은 소리. 한 번 셈해 두고 여러 번 쓴다
++pub struct Heard {
++    enc: Vec<f32>,
++    frames: usize,
++}
++/// 점수를 더 줄 말
++pub struct Hints(context::ContextGraph);
++
++impl Ear {
++    pub fn load(tzf: &[u8]) -> Result<Ear, &'static str> {
++        model::Model::from_bytes(tzf).map(Ear)
++    }
++
++    /// 소리(16kHz)를 듣는다
++    pub fn hear(&self, pcm: &[f32]) -> Option<Heard> {
++        let mut x = vec![0.0; BEFORE];
++        x.extend_from_slice(pcm);
++        x.resize(x.len() + AFTER, 0.0);
++        self.0.encode_audio(&x, 0).map(|(enc, frames)| Heard { enc, frames })
++    }
++
++    pub fn hints(&self, phrases: &[&str], score: f32) -> Option<Hints> {
++        self.0.build_context_phrases(0, phrases, score).map(Hints)
++    }
++
++    pub fn write(&self, heard: &Heard, hints: Option<&Hints>, beam: usize) -> String {
++        let tokens = self.0.search(&heard.enc, heard.frames, 0, beam, false, hints.map(|h| &h.0));
++        let mut out = String::new();
++        for w in text::units(text::words(&self.0.pieces, &tokens, 0.0), self.0.langs[0].units) {
++            if !out.is_empty() && !w.join {
++                out.push(' ');
++            }
++            out.push_str(&w.w);
++        }
++        out
++    }
++
++    /// 그 소리가 이 글일 로그 확률. 모델이 적을 수 없는 글자가 있으면 None
++    pub fn odds(&self, heard: &Heard, text: &str) -> Option<f32> {
++        let ids = self.0.split(0, text)?;
++        Some(self.0.odds(&heard.enc, heard.frames, 0, &ids))
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 1928d30..d4c138f 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -46,6 +46,7 @@ mod compat;
+ mod context;
+ mod fbank;
+ mod kernels;
++mod kiosk;
+ pub mod lid;
+ mod model;
+ #[cfg(feature = "c-api")]
+@@ -69,6 +70,7 @@ use alloc::vec::Vec;
+ 
+ pub use context::DEFAULT_CONTEXT_SCORE;
+ pub use file::Transcription;
++pub use kiosk::{Ear, Heard, Hints};
+ pub use session::Session;
+ pub use vad::{Vad, VadState};
+ 
+diff --git a/src/model.rs b/src/model.rs
+index bda7d67..9bf4c03 100644
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -2442,6 +2442,82 @@ impl Model {
+         Some(self.encode_full(&feats, t, lang))
+     }
+ 
++    /// A text as this language's tokens (the fewest pieces); None if a character is not in the vocabulary.
++    pub fn split(&self, lang: usize, text: &str) -> Option<Vec<u32>> {
++        crate::context::BpeEncoder::new(&self.pieces, &self.joiner.out.get(lang)?.1).encode_phrase(text)
++    }
++
++    /// log P(`want` | the sound): the sum over every way to spread these tokens (and, TDT, their durations) over the
++    /// frames. States far behind the best (`FAR`) are left out. -inf if the text does not fit.
++    pub fn odds(&self, enc: &[f32], t: usize, lang: usize, want: &[u32]) -> f32 {
++        const FAR: f32 = 18.0;
++        let none = f32::NEG_INFINITY;
++        let (out, ids) = &self.joiner.out[lang];
++        let Some(at) = want.iter().map(|w| ids.iter().position(|i| i == w)).collect::<Option<Vec<_>>>() else {
++            return none;
++        };
++        let Some(blank) = ids.iter().position(|&i| i == 0) else {
++            return none;
++        };
++        let ep = self.joiner.enc.apply(enc, t);
++        let mut decs = vec![Decoding::new(self, lang)];
++        for &w in want {
++            let mut d = decs.last().unwrap().clone();
++            self.advance(&mut d, w);
++            decs.push(d);
++        }
++        let add = |a: &mut f32, b: f32| {
++            let (hi, lo) = (a.max(b), a.min(b));
++            *a = if lo == none { hi } else { hi + (1.0 + exp(lo - hi)).ln() };
++        };
++        let longest = self.dur.as_ref().map_or(1, |d| d.n() - 1).max(1);
++        let n = want.len();
++        // ahead[d][u]: the texts' first u tokens written, d frames after this one; the last row: past the end
++        let mut ahead = vec![vec![none; n + 1]; longest + 1];
++        let mut done = none;
++        ahead[0][0] = 0.0;
++        for i in 0..t {
++            let best = ahead.iter().flatten().cloned().fold(none, f32::max);
++            for u in 0..=n {
++                let a = ahead[0][u];
++                if a < best - FAR || a == none {
++                    continue;
++                }
++                let h = self.joint_rows(&ep, i, &[&decs[u]]);
++                let lsm = |v: &[f32]| {
++                    let m = v.iter().cloned().fold(f32::MIN, f32::max);
++                    crate::kernels::log_sum_exp(v, m)
++                };
++                let logit = out.apply(&h, 1);
++                let all = lsm(&logit);
++                let (stay, go) = (a + logit[blank] - all, at.get(u).map(|&k| a + logit[k] - all));
++                let mut step = |d: usize, stay: f32, go: Option<f32>| {
++                    if d > 0 {
++                        if i + d < t { add(&mut ahead[d][u], stay) } else if u == n { add(&mut done, stay) }
++                    }
++                    if let Some(go) = go {
++                        if i + d < t { add(&mut ahead[d][u + 1], go) } else if u + 1 == n { add(&mut done, go) }
++                    }
++                };
++                match &self.dur {
++                    Some(dur) => {
++                        let ld = dur.apply(&h, 1);
++                        let all = lsm(&ld);
++                        for (d, l) in ld.iter().enumerate() {
++                            step(d, stay + l - all, go.map(|g| g + l - all));
++                        }
++                    }
++                    None => {
++                        step(1, stay, go);
++                    }
++                }
++            }
++            ahead.rotate_left(1);
++            ahead.last_mut().unwrap().fill(none);
++        }
++        done
++    }
++
+     /// The decoding of an encoder output (`te` frames): beam search, or greedy for `beam` 1.
+     pub fn search(&self, enc: &[f32], te: usize, lang: usize, beam: usize, serial_dec: bool, ctx: Option<&crate::context::ContextGraph>) -> Vec<Token> {
+         let search = || {
