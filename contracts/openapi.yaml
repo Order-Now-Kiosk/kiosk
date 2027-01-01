@@ -1582,7 +1582,7 @@ paths:
       tags: ["매장"]
       operationId: moveOrder
       summary: 나왔어요·건네 드렸어요
-      description: "READY: 음식 나왔어요. PICKED_UP: 건네 드렸어요. ACCEPTED: 잘못 눌러 되돌리기(READY 에서만). 이미 그 상태면 바꾸지 않고 지금 주문을 준다. 그 밖에 expectedRevision 이 지금과 다르면 할 수 있는 변화라도 ORDER_STATE 이고, 화면은 주문을 다시 읽어 지금 상태를 보인다."
+      description: "READY: 음식 나왔어요. PICKED_UP: 건네 드렸어요. 종이 번호표 손님이거나 손님이 앱에서 ‘수령했어요’(pickUpOrder)를 누르지 않았을 때 쓴다. ACCEPTED: 잘못 눌러 되돌리기(READY 에서만). 이미 그 상태면 바꾸지 않고 지금 주문을 준다. 그 밖에 expectedRevision 이 지금과 다르면 할 수 있는 변화라도 ORDER_STATE 이고, 화면은 주문을 다시 읽어 지금 상태를 보인다."
       x-roles: ["STAFF"]
       x-req: ["AC-10a", "AC-10b", "AC-10c", "AC-12c"]
       x-errors: ["ORDER_STATE", "NOT_FOUND", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
@@ -1655,12 +1655,77 @@ paths:
                 acceptedAt: "2026-12-31T03:00:12.000Z"
                 readyAt: "2026-12-31T03:01:00.000Z"
         default: {"$ref": "#/components/responses/Error"}
+  "/v1/orders/{orderId}/pickup":
+    post:
+      tags: ["매장"]
+      operationId: pickUpOrder
+      summary: 수령했어요
+      description: "손님이 앱 번호표에서 음식을 받았다고 누른다. 자기 주문만 된다. 남의 주문이면 NOT_FOUND. READY 일 때 PICKED_UP 으로 바꾼다. 직원이 먼저 건넸다고 눌러 이미 PICKED_UP 이면 바꾸지 않고 지금 주문을 준다. 그 밖에는 ORDER_STATE. expectedRevision 은 받지 않는다. 직원이 다시 부르면 revision 이 올라가는데, 그것 때문에 손님의 수령이 막히면 안 된다."
+      x-roles: ["GUEST", "MEMBER"]
+      x-req: ["AC-10g"]
+      x-errors: ["ORDER_STATE", "NOT_FOUND", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: {"type": "string", "pattern": "^ord_[0-9A-HJKMNP-TV-Z]{26}$"}
+        - {"$ref": "#/components/parameters/IdempotencyKey"}
+        - {"$ref": "#/components/parameters/Client"}
+      responses:
+        "200":
+          description: 받아 간 주문
+          content:
+            application/json:
+              schema: {"$ref": "#/components/schemas/Order"}
+              example:
+                orderId: ord_01KDT4QZ8M0000000000000009
+                storeId: coffee
+                storeLabel: 모은커피 시청점
+                channel: APP
+                fulfillment: TAKEOUT
+                status: PICKED_UP
+                revision: 7
+                lines:
+                  - lineNo: 1
+                    itemId: ame
+                    name: 아메리카노
+                    easyName: 아메리카노
+                    options: {"temp": ["ice"], "size": ["l"]}
+                    optionLabels: ["아이스", "그란데 (Grande)"]
+                    easyOptionLabels: ["차갑게", "큰 컵"]
+                    quantity: 1
+                    unitPriceWon: 4000
+                    lineAmountWon: 4000
+                totalWon: 4000
+                payment:
+                  attemptId: att_01KDT4QZ8M0000000000000001
+                  orderId: ord_01KDT4QZ8M0000000000000009
+                  method: APP_CARD
+                  status: SUCCEEDED
+                  amountWon: 4000
+                  terminalId: null
+                  approvalNo: "30012345"
+                  cardName: 체험카드
+                  maskedPan: "****-****-****-8615"
+                  declineCode: null
+                  createdAt: "2026-12-31T03:00:00.000Z"
+                  finishedAt: "2026-12-31T03:00:12.000Z"
+                  nextInquiryAt: null
+                refund: null
+                ticket: {"number": 128, "counter": "2번 창구"}
+                recallCount: 1
+                deviceLabel: null
+                createdAt: "2026-12-31T03:00:00.000Z"
+                paidAt: "2026-12-31T03:00:12.000Z"
+                acceptedAt: "2026-12-31T03:00:12.000Z"
+                readyAt: "2026-12-31T03:01:00.000Z"
+        default: {"$ref": "#/components/responses/Error"}
   "/v1/orders/{orderId}/recalls":
     post:
       tags: ["매장"]
       operationId: recallOrder
       summary: 다시 부르기
-      description: 번호는 그대로다. 번호판을 다시 깜박이고 앱에 알림을 다시 보낸다. expectedRevision 이 다르면 ORDER_STATE.
+      description: 번호는 그대로다. 번호판을 다시 깜박이고 앱에 알림을 다시 보내 손님이 볼 때까지 울린다. expectedRevision 이 다르면 ORDER_STATE.
       x-roles: ["STAFF"]
       x-req: ["AC-10b", "AC-12c"]
       x-errors: ["ORDER_STATE", "NOT_FOUND", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
@@ -2348,7 +2413,7 @@ paths:
       tags: ["앱"]
       operationId: findStores
       summary: 근처 매장·이름으로 찾기
-      description: 위치는 ‘주문하기’를 누른 뒤에만 묻고 저장하지 않는다. 정확도가 100m보다 나쁘거나 50m 안에 두 곳 이상이면 앱이 자동으로 고르지 않는다. 위치를 안 주면 q 나 최근 매장으로 찾는다.
+      description: 위치 권한은 앱을 처음 열었을 때 받고, 위치는 매장을 찾을 때만 쓰고 저장하지 않는다. 정확도가 100m보다 나쁘거나 50m 안에 두 곳 이상이면 앱이 자동으로 고르지 않는다. 위치를 안 주면 q 나 최근 매장으로 찾는다.
       x-roles: ["GUEST", "MEMBER"]
       x-req: ["AC-07a"]
       x-errors: ["UNAUTHENTICATED", "FORBIDDEN"]

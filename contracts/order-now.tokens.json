@@ -137,7 +137,7 @@
     "widgetOpenMs": 340,
     "widgetCloseMs": 280,
     "tapGuardMs": {"afterScreenChange": [500, 500, 800, 800], "sameButton": [300, 300, 450, 450], "except": ["staff"]},
-    "readyVibrationMs": [300, 150, 300],
+    "readyVibrationMs": [600, 200, 600, 800],
     "reducedMotion": "움직임을 줄이도록 설정했으면 움직이지 않고 바로 바꾼다"
   },
   "phone": {
