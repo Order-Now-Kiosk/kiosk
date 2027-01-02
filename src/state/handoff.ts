@@ -1,7 +1,7 @@
 import {ApiError, codeOf, newKey, type ServerEvent} from '../api'
 import type {ConnectRef, Handoff} from '../api/schema'
 import type {Kiosk} from './kiosk'
-import {holding, type State} from './state'
+import {asking, holding, type State} from './state'
 
 type Data<T extends ServerEvent['type']> = Extract<ServerEvent, {type: T}>['data']
 const REF_MS = 50_000
@@ -16,7 +16,7 @@ const SORRY = {
 
 /** 담은 메뉴, 고르던 옵션, 대답을 기다리는 창이 있으면 다른 손님이 쓰고 있는 것이다 */
 const using = ({s, cart}: Kiosk) =>
-  !!holding(s) || cart.waiting > 0 || (!['done', 'void'].includes(s.screen) && (s.cart.lines.length > 0 || !!s.draft || !!s.order || ['ask', 'alt', 'which', 'info'].includes(s.dialog?.k ?? '')))
+  !!holding(s) || cart.waiting > 0 || (!['done', 'void'].includes(s.screen) && (s.cart.lines.length > 0 || !!s.draft || !!s.order || !!asking(s.dialog) || s.dialog?.k === 'info'))
 
 /** 휴대폰에서 고른 메뉴 받기. NFC 는 서버가, QR코드는 키오스크의 읽는 창이 알려 준다 */
 export class Handoffs {

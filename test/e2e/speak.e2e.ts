@@ -94,6 +94,23 @@ describe('말로 주문', () => {
     await k.holds(1, 2500)
     await k.close()
   })
+  it('메뉴와 함께 물어본 것은, 메뉴를 안 담겠다고 해도 바로 이어서 답한다', async () => {
+    const k = await talking()
+    for (const refuse of [() => k.tap('askno'), () => k.hear('안 담을래요')]) {
+      await k.hear('아메리카노 하나 주고 화장실 어디예요?')
+      await k.sees('이 메뉴는 안 담을래요')
+      await refuse()
+      await k.sees('화장실 직원에게 물어봐 주세요')
+      await k.tap('close')
+      await k.k.locator('.dlg').waitFor({state: 'detached'})
+      await k.hear('쿠키 얼마예요?')
+      await k.sees('이걸로 담을게요')
+      await k.tap('close')
+      await k.k.locator('.dlg').waitFor({state: 'detached'})
+    }
+    await k.holds(0, 0)
+    await k.close()
+  })
   it('메뉴를 눌러 고르는 화면에서 말하면 그 메뉴에 한 말로 듣는다', async () => {
     const k = await Kiosk.open()
     await k.start(1)

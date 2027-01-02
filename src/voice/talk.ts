@@ -187,6 +187,7 @@ export class Talk {
       if (visit === k.visit) await this.follow(r)
     } catch (e) {
       if (visit !== k.visit) return
+      this.rest = []
       k.set({dialog: null, heard: ''})
       k.sorry(e)
     } finally {
@@ -207,12 +208,13 @@ export class Talk {
     switch (r.next) {
       case 'ADD':
         if (await k.cart.add(r.lines.map(l => l.selection), {actionId: r.actionId, spoken: true})) this.next()
+        else this.rest = []
         return
       case 'CHANGE':
         if (await k.cart.change(r.commands, r.label, r.actionId)) {
           k.say(r.speak)
           this.next()
-        }
+        } else this.rest = []
         return
       case 'UNDO':
         return void (await k.cart.undo(r.undoOf, r.actionId))
@@ -236,11 +238,10 @@ export class Talk {
   }
   /** 담은 메뉴를 바꾸지 않는 것들 */
   private side(r: VoiceThen[number] | Extract<VoiceResult, {next: 'TELL' | 'POINT' | 'OPEN_PAYMENT' | 'STAFF' | 'RETRY'}>, heard: string): void {
-    const {k} = this, ask = asking(k.s.dialog)
+    const {k} = this, ask = asking(k.s.dialog), topic = 'topic' in r ? r.topic : null
     switch (r.next) {
       case 'TELL':
       case 'RETRY': {
-        const topic = 'topic' in r ? r.topic : null
         // 고르던 메뉴가 있는데 “메뉴를 골라 주세요”라고 하면 헷갈린다. 묻던 것을 다시 묻는다
         if (topic === 'EMPTY_CART' && ask) return this.askAgain(ask)
         // 그만두겠다는 말은 창을 닫는 것으로, 모르는 말은 아래 한 줄로 답한다. 새 창을 띄우지 않는다
@@ -273,5 +274,7 @@ export class Talk {
     // 묻던 것이 아래에 있으면 메뉴를 눌러 고를 수 없어 읽어 주지 않는다. 이름과 값을 여기서 말한다
     const shown = ask && r.next === 'TELL' && 'items' in r && r.items && r.items.length > 1 ? r.items.flatMap(id => k.menu.item(id) ?? []).filter(i => !r.speak.includes(won(i.priceWon))) : []
     k.say([r.speak, ...shown.map(i => `${i.easyName} ${priceText(i.priceWon, k.menu.varies(i), 4)}.`)].join(' '))
+    // 묻던 것을 그만뒀다. 메뉴와 함께 물어본 것이 있었으면 지금 답한다
+    if (topic === 'KEPT') this.next()
   }
 }

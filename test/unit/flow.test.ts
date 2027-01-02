@@ -405,7 +405,52 @@ describe('말로 주문', () => {
       bridge.emit('qr.scanned', {text: 'ON1/coffee/AAAAAAAAAAAAAAAAAAAAAA'})
       await settle()
       expect([server.count('POST /v1/handoff-codes/claim'), k.s.dialog?.k, k.s.toast?.title]).toEqual([0, 'which', '지금 고르던 주문이 있어요'])
+      // 남은 시간을 알리는 창이 그 위에 떠 있어도 같다
+      k.set({toast: null, dialog: {k: 'msg', title: '아직 고르고 계세요?', text: '', no: '시간 더 쓰기', time: true, back: k.s.dialog}})
+      bridge.emit('qr.scanned', {text: 'ON1/coffee/BBBBBBBBBBBBBBBBBBBBBB'})
+      await settle()
+      expect([server.count('POST /v1/handoff-codes/claim'), k.s.dialog, k.s.toast?.title]).toMatchObject([0, {time: true, back: {k: 'which'}}, '지금 고르던 주문이 있어요'])
     })
+  })
+  it('메뉴와 함께 물어본 것은, 메뉴를 안 담겠다고 해도 바로 이어서 답한다. 나중에 다른 창을 닫을 때 뜨지 않는다', async () => {
+    const {k, server} = await openShop(), ANSWER = 'POST /v1/voice/questions/:id/answer', kept = {topic: 'KEPT', title: '네, 그대로 둘게요'}
+    const ask = {questionId: `qst_${ulid()}`, itemId: 'ame', easyName: '아메리카노', groupId: 'temp', question: '차갑게 드릴까요?', options: []}
+    const toilet = {next: 'TELL', topic: 'PLACE', title: '화장실', text: '직원에게 물어봐 주세요.', speak: '화장실은 직원에게 물어봐 주세요.', staffSuggested: true}
+    const reply = async (text: string, body: object) => {
+      const h = heard(text)
+      server.next.set(RESOLVE, async () => ({status: 200, body: {...tell(h.utteranceId, k.s.cart.revision, body), heardText: text}}))
+      await k.talk.heard(h)
+    }
+    k.act('start', 'DINE_IN')
+    await settle()
+    k.act('mic')
+    for (const refuse of [
+      () => reply('안 담을래요', kept),
+      async () => {
+        server.next.set(ANSWER, async () => ({status: 200, body: tell(`utt_${ulid()}`, k.s.cart.revision, kept)}))
+        k.act('askno')
+        await settle()
+      },
+    ]) {
+      await reply('아메리카노 하나 주고 화장실 어디예요?', {next: 'ASK', ...ask, then: [toilet]})
+      expect(k.s.dialog).toMatchObject({k: 'ask'})
+      await refuse()
+      expect(k.s.dialog).toMatchObject({k: 'info', title: '화장실', staff: true, back: null})
+      k.act('close')
+      expect(k.s.dialog).toBeNull()
+      await reply('와플 얼마예요?', {topic: 'PRICE', title: '크림 와플 값이에요', items: ['waf']})
+      k.act('close')
+      expect(k.s.dialog).toBeNull()
+    }
+    // 눌러서 한 답을 서버가 받지 못했으면 묻던 것과 함께 지운다
+    await reply('아메리카노 하나 주고 화장실 어디예요?', {next: 'ASK', ...ask, then: [toilet]})
+    server.next.set(ANSWER, async () => ({status: 404, body: {code: 'NOT_FOUND', message: ''}}))
+    k.act('askno')
+    await settle()
+    expect(k.s.dialog).toBeNull()
+    await reply('와플 얼마예요?', {topic: 'PRICE', title: '크림 와플 값이에요', items: ['waf']})
+    k.act('close')
+    expect(k.s.dialog).toBeNull()
   })
   it('“네”와 “알겠어요”는 서버에 묻지 않고 알림을 닫는다. 직원을 부르겠느냐는 창에서는 “네”로 닫지 않는다', async () => {
     const {k, server} = await openShop()
