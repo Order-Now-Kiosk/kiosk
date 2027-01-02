@@ -40,6 +40,9 @@ export type Dialog =
   | {k: 'howmany'; lineId: string}
   | {k: 'msg'; title: string; text: string; no: string; onNo?: Act; yes?: string; onYes?: Act; soft?: boolean; time?: boolean; help?: boolean; tap?: boolean; about?: 'card' | 'terminal'; back?: Dialog | null}
 
+/** 아직 답하지 않은 물음. 값을 알려 주는 창이나 직원을 부른 창이 그 위에 떠 있어도 찾는다 */
+export const asking = (d: Dialog | null): Extract<Dialog, {k: 'ask' | 'alt'}> | null => !d ? null : d.k === 'ask' || d.k === 'alt' ? d : 'back' in d ? asking(d.back ?? null) : null
+
 export interface Toast {
   item?: {itemId: string; options: Options}
   title: string

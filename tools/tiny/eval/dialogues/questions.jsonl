@@ -1,0 +1,96 @@
+{"split":"train","store":"coffee","intent":"추천","age":"20대","style":"망설임","text":"음 커피는 좀 그렇고 새콤한 거 뭐 있어요?"}
+{"split":"train","store":"coffee","intent":"추천","age":"40대","style":"충청도","text":"여기 처음 와 보는디 뭐가 잘 나가유?"}
+{"split":"train","store":"coffee","intent":"추천","age":"10대","style":"반말","text":"케이크랑 먹을 거 골라 줘"}
+{"split":"train","store":"coffee","intent":"추천","age":"60대","style":"공손한","text":"저녁이라서요 잠 안 깨는 차 좀 권해 주시겠어요?"}
+{"split":"train","store":"coffee","intent":"추천","age":"30대","style":"짧은","text":"안 단 걸로 추천이요"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"30대","style":"되묻기","text":"아까 그건 따뜻하게도 돼요?"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"50대","style":"경상도","text":"콜드브루하고 아메리카노하고 뭐가 다릅니꺼?"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"20대","style":"빠른","text":"아이스로 하면 얼음 아예 안 넣을 수도 있어요?"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"10대","style":"호기심","text":"아포가토가 뭐예요?"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"70대","style":"천천히","text":"저기요 여기 적힌 그란데가 큰 거 맞지요?"}
+{"split":"train","store":"coffee","intent":"가격","age":"20대","style":"짧은","text":"아아 얼마죠?"}
+{"split":"train","store":"coffee","intent":"가격","age":"50대","style":"꼼꼼한","text":"그럼 거기 샷 하나 넣으면 전부 얼마예요?"}
+{"split":"train","store":"coffee","intent":"가격","age":"40대","style":"전라도","text":"디카페인으로 마시면 돈을 더 내야 혀요?"}
+{"split":"train","store":"coffee","intent":"가격","age":"30대","style":"계산하는","text":"크루아상이랑 카페라떼 하나씩 해서 만 원 돼요?"}
+{"split":"train","store":"coffee","intent":"가격","age":"10대","style":"편한","text":"제일 싼 음료가 얼마야?"}
+{"split":"train","store":"coffee","intent":"재료","age":"60대","style":"조심스러운","text":"제가 콩 알레르기가 있어서 그런데 이 빵에 콩이 들어가나요?"}
+{"split":"train","store":"coffee","intent":"재료","age":"20대","style":"망설임","text":"이거 그 저 초코칩 쿠키에 견과류도 들어 있어요?"}
+{"split":"train","store":"coffee","intent":"재료","age":"40대","style":"단도직입","text":"딸기 라떼도 커피예요?"}
+{"split":"train","store":"coffee","intent":"재료","age":"30대","style":"빠른","text":"녹차 라떼 우유 말고 두유로 되나요?"}
+{"split":"train","store":"coffee","intent":"재료","age":"50대","style":"걱정스러운","text":"애가 먹을 건데 복숭아 아이스티에 카페인 있나요?"}
+{"split":"train","store":"coffee","intent":"품절","age":"30대","style":"놀란","text":"벌써 와플 다 나갔어요?"}
+{"split":"train","store":"coffee","intent":"품절","age":"70대","style":"경상도","text":"오늘은 유자차 안 됩니꺼?"}
+{"split":"train","store":"coffee","intent":"품절","age":"20대","style":"조용한","text":"혹시 생크림 케이크 남은 거 있어요?"}
+{"split":"train","store":"coffee","intent":"품절","age":"40대","style":"되묻기","text":"어 그러면 자몽 에이드도 품절이에요?"}
+{"split":"train","store":"burger","intent":"추천","age":"30대","style":"편한","text":"둘이서 나눠 먹을 만한 사이드 좀 골라 주세요"}
+{"split":"train","store":"burger","intent":"추천","age":"20대","style":"짧은","text":"인기 버거 뭐예요?"}
+{"split":"train","store":"burger","intent":"추천","age":"60대","style":"충청도","text":"손주 줄 건데 맵지 않은 걸로 뭐가 좋을까유?"}
+{"split":"train","store":"burger","intent":"추천","age":"10대","style":"반말","text":"나 치즈 좋아하는데 뭐 먹을까?"}
+{"split":"train","store":"burger","intent":"추천","age":"40대","style":"망설임","text":"그 왜 고기 두툼한 걸로 하나 추천 좀 해 주실래요?"}
+{"split":"train","store":"burger","intent":"음식질문","age":"50대","style":"꼼꼼한","text":"라지 세트는 햄버거도 커지는 겁니까?"}
+{"split":"train","store":"burger","intent":"음식질문","age":"20대","style":"짧은","text":"너겟 몇 조각이에요?"}
+{"split":"train","store":"burger","intent":"음식질문","age":"30대","style":"되묻기","text":"거기서 콜라를 사이다로 바꿔도 돼요?"}
+{"split":"train","store":"burger","intent":"음식질문","age":"40대","style":"경상도","text":"이 핫윙 어린애가 묵기에는 마이 맵나예?"}
+{"split":"train","store":"burger","intent":"음식질문","age":"10대","style":"빠른","text":"크리스피랑 핫 치킨 중에 뭐가 더 바삭해요?"}
+{"split":"train","store":"burger","intent":"가격","age":"60대","style":"천천히","text":"이거 하나만 사면 얼맙니까?"}
+{"split":"train","store":"burger","intent":"가격","age":"30대","style":"비교하는","text":"불고기버거를 세트로 하면 단품보다 얼마 더 나와요?"}
+{"split":"train","store":"burger","intent":"가격","age":"20대","style":"짧은","text":"치즈 추가 얼마?"}
+{"split":"train","store":"burger","intent":"가격","age":"10대","style":"망설임","text":"어 저 오천 원 있는데 감자튀김이랑 소프트콘 둘 다 살 수 있나요?"}
+{"split":"train","store":"burger","intent":"가격","age":"40대","style":"공손한","text":"제로 콜라는 따로 돈 받으시나요?"}
+{"split":"train","store":"burger","intent":"재료","age":"50대","style":"전라도","text":"여그 새우버거에 마요네즈도 들어가요?"}
+{"split":"train","store":"burger","intent":"재료","age":"30대","style":"걱정스러운","text":"달걀 알레르기가 있는데 빵에 계란 쓰세요?"}
+{"split":"train","store":"burger","intent":"재료","age":"20대","style":"짧은","text":"패티 소고기예요?"}
+{"split":"train","store":"burger","intent":"재료","age":"40대","style":"확인하는","text":"피클은 원래 들어 있는 거죠?"}
+{"split":"train","store":"burger","intent":"품절","age":"10대","style":"아쉬운","text":"딸기 맛은 이제 없어요?"}
+{"split":"train","store":"burger","intent":"품절","age":"60대","style":"짧은","text":"치즈볼 다 팔렸나?"}
+{"split":"train","store":"burger","intent":"품절","age":"20대","style":"편한","text":"지금 에그 베이컨버거 주문 가능해요?"}
+{"split":"train","store":"burger","intent":"품절","age":"30대","style":"되묻기","text":"아 음료만 떨어진 거예요 아니면 세트 자체가 안 돼요?"}
+{"split":"train","store":"burger","intent":"품절","age":"50대","style":"조심스러운","text":"저기 저 치킨 텐더 아직 남아 있습니까?"}
+{"split":"train","store":"korean","intent":"추천","age":"70대","style":"전라도","text":"뜨끈한 국물 있는 걸로 뭣이 좋을까요?"}
+{"split":"train","store":"korean","intent":"추천","age":"30대","style":"일상적인","text":"점심에 간단히 혼자 먹기 좋은 거 알려 주세요"}
+{"split":"train","store":"korean","intent":"추천","age":"20대","style":"짧은","text":"여기 대표 메뉴가 뭐야?"}
+{"split":"train","store":"korean","intent":"추천","age":"40대","style":"공손한","text":"매운 걸 잘 못 먹어서요 아이랑 같이 먹을 만한 음식 좀 추천해 주세요"}
+{"split":"train","store":"korean","intent":"추천","age":"50대","style":"망설임","text":"밥 말고 그 뭐냐 면 종류로 좀 골라 줘 봐요"}
+{"split":"train","store":"korean","intent":"음식질문","age":"50대","style":"경상도","text":"된장찌개 시키면 밥도 같이 나옵니꺼?"}
+{"split":"train","store":"korean","intent":"음식질문","age":"10대","style":"짧은","text":"비빔국수 많이 매워요?"}
+{"split":"train","store":"korean","intent":"음식질문","age":"40대","style":"천천히","text":"버섯전골 한 냄비가 몇 사람 먹는 양이에요?"}
+{"split":"train","store":"korean","intent":"음식질문","age":"30대","style":"되묻기","text":"그러면 순두부도 순하게 해 주실 수 있나요?"}
+{"split":"train","store":"korean","intent":"음식질문","age":"60대","style":"충청도","text":"두 명인디 파전 하나면 넉넉할까유?"}
+{"split":"train","store":"korean","intent":"가격","age":"20대","style":"비교하는","text":"제육덮밥하고 불고기덮밥 중에 뭐가 싸요?"}
+{"split":"train","store":"korean","intent":"가격","age":"60대","style":"짧은","text":"식혜 한 잔에 얼마요?"}
+{"split":"train","store":"korean","intent":"가격","age":"30대","style":"꼼꼼한","text":"전골 삼 인분에 밥 두 공기 더한 게 이 가격인가요?"}
+{"split":"train","store":"korean","intent":"가격","age":"70대","style":"되묻기","text":"아까 그 만두가 한 접시에 얼마랬지?"}
+{"split":"train","store":"korean","intent":"재료","age":"40대","style":"걱정스러운","text":"아이가 새우에 알레르기가 있어요 해물파전에도 새우 들어가죠?"}
+{"split":"train","store":"korean","intent":"재료","age":"30대","style":"빠른","text":"잔치국수 육수가 멸치예요 고기예요?"}
+{"split":"train","store":"korean","intent":"재료","age":"60대","style":"조용한","text":"저는 돼지고기를 못 먹는데 김치찌개에 뭐 넣으세요?"}
+{"split":"train","store":"korean","intent":"재료","age":"10대","style":"짧은","text":"비빔밥에 버섯 있어?"}
+{"split":"train","store":"korean","intent":"재료","age":"20대","style":"조심스러운","text":"혹시 김치만두 속에도 고기가 들어가는지 알 수 있을까요?"}
+{"split":"train","store":"korean","intent":"품절","age":"30대","style":"짧은","text":"칼국수 끝났어요?"}
+{"split":"train","store":"korean","intent":"품절","age":"50대","style":"아쉬운","text":"어제는 일찍 떨어지던데 오늘은 고기만두 좀 남았어요?"}
+{"split":"train","store":"korean","intent":"품절","age":"20대","style":"당황한","text":"어 왜 이게 안 눌리지 지금 제육 안 돼요?"}
+{"split":"train","store":"korean","intent":"품절","age":"40대","style":"되묻기","text":"그럼 공깃밥도 다 떨어졌다는 말씀이세요?"}
+{"split":"train","store":"korean","intent":"품절","age":"70대","style":"경상도","text":"국수 아직 있나예?"}
+{"split":"test","store":"coffee","intent":"추천","age":"50대","style":"망설임","text":"산미 약한 쪽으로요 커피 중에 뭐가 괜찮을까요?"}
+{"split":"test","store":"coffee","intent":"추천","age":"10대","style":"빠른","text":"친구가 초콜릿 진짜 좋아하거든요 여기서 뭘 사다 주면 좋아할까요?"}
+{"split":"test","store":"coffee","intent":"음식질문","age":"60대","style":"전라도","text":"이거 카푸치노는 거품이 겁나 많이 올라가요?"}
+{"split":"test","store":"coffee","intent":"가격","age":"30대","style":"되묻기","text":"방금 말한 금액이 작은 잔 기준이죠?"}
+{"split":"test","store":"coffee","intent":"가격","age":"20대","style":"비교하는","text":"두유로 바꾸는 거랑 시럽 넣는 거랑 추가 금액이 같아요?"}
+{"split":"test","store":"coffee","intent":"재료","age":"40대","style":"조심스러운","text":"얼그레이라고 적혀 있는 게 홍차 맞나요?"}
+{"split":"test","store":"coffee","intent":"재료","age":"70대","style":"충청도","text":"요 스무디에 우유가 들어갔나유?"}
+{"split":"test","store":"coffee","intent":"품절","age":"30대","style":"아쉬운","text":"화면엔 초코 케이크가 보이는데 막상 고르니까 없다고 떠요"}
+{"split":"test","store":"burger","intent":"추천","age":"20대","style":"편한","text":"운동 끝나고 와서 배가 엄청 고픈데 제일 든든한 게 어느 거죠?"}
+{"split":"test","store":"burger","intent":"음식질문","age":"60대","style":"천천히","text":"저 단품이라는 말은 감자하고 마실 건 안 준다는 거지요?"}
+{"split":"test","store":"burger","intent":"음식질문","age":"30대","style":"망설임","text":"음 그 치즈 스틱은 쭉 늘어나는 그런 건가요?"}
+{"split":"test","store":"burger","intent":"가격","age":"10대","style":"짧은","text":"콘은 맛마다 값이 달라?"}
+{"split":"test","store":"burger","intent":"재료","age":"50대","style":"조심스러운","text":"밀가루 알레르기 때문에 그러는데 감자에도 튀김옷을 입히시나요?"}
+{"split":"test","store":"burger","intent":"재료","age":"40대","style":"되묻기","text":"그 소스에 겨자 맛 나는 게 겨자가 진짜 들어가서 그래요?"}
+{"split":"test","store":"burger","intent":"품절","age":"20대","style":"빠른","text":"토마토 비프버거 오늘 몇 개까지 살 수 있어요 여섯 개는 되려나?"}
+{"split":"test","store":"burger","intent":"품절","age":"70대","style":"경상도","text":"아까 다 팔렸다 카던 거 이제 되나?"}
+{"split":"test","store":"korean","intent":"추천","age":"60대","style":"공손한","text":"어머니가 씹는 게 불편하셔서 부드러운 음식으로 부탁드려도 될까요?"}
+{"split":"test","store":"korean","intent":"추천","age":"20대","style":"전라도","text":"우리 셋이 술안주로 먹을 만한 거 뭐 없을까잉?"}
+{"split":"test","store":"korean","intent":"음식질문","age":"40대","style":"짧은","text":"밥은 따로 담아 주시나요?"}
+{"split":"test","store":"korean","intent":"음식질문","age":"30대","style":"꼼꼼한","text":"순한맛으로 정하면 고춧가루를 아예 안 넣는 거예요 조금 넣는 거예요?"}
+{"split":"test","store":"korean","intent":"가격","age":"50대","style":"충청도","text":"여럿이 먹을 건디 저기 써 있는 게 한 사람 값이에유?"}
+{"split":"test","store":"korean","intent":"가격","age":"10대","style":"빠른","text":"아 그거 말고 옆에 거요 그게 몇 원인지 물어본 건데"}
+{"split":"test","store":"korean","intent":"재료","age":"70대","style":"천천히","text":"칼국수에 조개가 든 건 아닌지 좀 봐 줘요"}
+{"split":"test","store":"korean","intent":"품절","age":"30대","style":"아쉬운","text":"식혜는 오늘 준비한 양이 다 나간 건가요?"}

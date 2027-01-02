@@ -1,0 +1,68 @@
+{"split":"train","store":"coffee","intent":"주문","age":"20대","style":"수도권 단골","text":"아아 그란데","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"직원요청","age":"60대","style":"경상도 존댓말","text":"여기 좀 봐주이소","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"50대","style":"강원도 존댓말","text":"카페라떼 우유 말고 두유로도 바꿔서 먹을 수 있나요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"제거","age":"20대","style":"서울 반말","text":"시럽 빼줘","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"결제","age":"30대","style":"전라도 구어체","text":"카드로 긁을게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추천","age":"70대","style":"서울 어르신","text":"내가 원래 쓰디쓴 커피는 영 못 마시는데 부드럽고 고소한 거 있으면 하나 추천 좀 해봐","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"포장","age":"10대","style":"서울 반말","text":"포장","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"변경","age":"50대","style":"충청도 존댓말","text":"사이즈 그란데로 바꿔줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추가","age":"30대","style":"수도권 단골","text":"샷 추가요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"주문","age":"70대","style":"충청도 어르신","text":"저기 따뜻한 아메리카노 한 잔하고 아니 잠깐만 속 쓰리니까 그냥 디카페인 카페라떼로 줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"20대","style":"서울 존댓말","text":"콜드브루 카페인 많아요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"거절","age":"80대","style":"경상도 어르신","text":"필요 없다","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"옆말","age":"30대","style":"강원도 구어체","text":"어 자리 저기 창가 쪽에 비었으니까 너 먼저 가서 가방 놓고 앉아 있어","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추가","age":"60대","style":"강원도 존댓말","text":"거기에 크루아상 하나만 더 얹어서 같이 계산해줘요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"결제","age":"40대","style":"서울 단골","text":"기프티콘 먼저 쓰고 남는 금액은 신용카드로 결제할게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"확인","age":"50대","style":"경상도 구어체","text":"그거 맞다","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"포장","age":"70대","style":"서울 존댓말","text":"마시다 갈 거 아니고 집에 가져갈 거니까 튼튼하게 싸주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"변경","age":"20대","style":"수도권 단골","text":"두유로 변경","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"직원요청","age":"50대","style":"서울 존댓말","text":"화면이 안 넘어가는데 직원분 잠깐만 와주실 수 있어요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추천","age":"10대","style":"서울 반말","text":"달달한 거 추천해줘","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"제거","age":"70대","style":"경상도 어르신","text":"아이고 너무 많이 시켰네 아까 넣은 생크림 케이크는 다 못 먹겠으니까 그냥 빼주이소","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"주문","age":"60대","style":"전라도 가족 손님","text":"아이스 바닐라 라떼 두 잔이랑 복숭아 아이스티 하나 주쇼","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"확인","age":"30대","style":"서울 존댓말","text":"아까 말한 거 다 들어갔는지 한번만 불러주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"40대","style":"전라도 존댓말","text":"이 생크림 케이크 안에 과일 같은 거 들어갔어요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"변경","age":"80대","style":"전라도 어르신","text":"아까 시킨 거 아바라 말고 뭐냐 그 시럽 안 들어간 그냥 카페라떼로 좀 고쳐주쇼","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"옆말","age":"20대","style":"경상도 반말","text":"니 아아 맞제?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"결제","age":"60대","style":"강원도 존댓말","text":"현금은 어디다 넣어요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추가","age":"10대","style":"서울 반말","text":"초코칩 쿠키도 하나","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"포장","age":"30대","style":"경상도 구어체","text":"들고 갈게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"직원요청","age":"80대","style":"충청도 어르신","text":"사람 불러줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"제거","age":"40대","style":"충청도 구어체","text":"쿠키 빼줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추천","age":"60대","style":"충청도 존댓말","text":"여기 커피 말고 애들 먹기 좋은 음료 뭐가 제일 잘 나가유?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"주문","age":"50대","style":"경상도 존댓말","text":"뜨아 톨로 주소","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"거절","age":"50대","style":"전라도 존댓말","text":"영수증은 안 뽑아도 되고요 포인트 적립도 안 할랍니다","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추가","age":"40대","style":"강원도 존댓말","text":"어 그리고 음료에 얼음 좀 넉넉하게 넣어주시래요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"음식질문","age":"60대","style":"서울 가족 손님","text":"저 크림 와플은 지금 시키면 바로 구워주는 건가 아니면 만들어 놓은 걸 데워주는 거예요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"결제","age":"20대","style":"서울 존댓말","text":"삼성페이로 할게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"포장","age":"50대","style":"충청도 존댓말","text":"두 잔이라 손이 모자라니까 캐리어에 담아줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"추천","age":"30대","style":"경상도 존댓말","text":"지금 제일 안 달고 시원한 걸로 하나만 골라주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"옆말","age":"40대","style":"전라도 가족 손님","text":"여보 애기 먹일 크림 와플 하나 시켜도 되겠지?","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"제거","age":"50대","style":"전라도 존댓말","text":"아 방금 잘못 눌렀는데 마지막에 담은 거 취소해요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"확인","age":"60대","style":"강원도 존댓말","text":"네 방금 띄워준 그대로 진행해 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"변경","age":"30대","style":"경상도 구어체","text":"아메리카노 찬 거 말고 뜨거운 걸로 해주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"coffee","intent":"직원요청","age":"70대","style":"전라도 어르신","text":"내가 눈이 침침해서 이 기계는 도저히 못 만지겠응께 여기 일하는 분 와서 좀 눌러주쇼","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"주문","age":"20대","style":"수도권 단골","text":"아바라 덜 달게","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"거절","age":"10대","style":"서울 반말","text":"아니 그거 아니야","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"직원요청","age":"80대","style":"서울 어르신","text":"영수증 나오는 데가 막혔는지 종이가 걸렸는데 직원분 좀 나와보셔야겠어요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"확인","age":"30대","style":"충청도 구어체","text":"맞게 들어갔네요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"추가","age":"40대","style":"전라도 가족 손님","text":"참 애가 배고프다네 생크림 케이크도 한 조각 더 담아주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"제거","age":"20대","style":"수도권 단골","text":"장바구니 비워줘","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"추천","age":"30대","style":"서울 존댓말","text":"지금 저녁이라 잠 안 올까 봐 그러는데 카페인 없는 음료 중에 뭐가 제일 나아요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"음식질문","age":"10대","style":"전라도 반말","text":"쿠키에 땅콩 있어?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"포장","age":"40대","style":"서울 가족 손님","text":"빵은 음료랑 같이 넣지 말고 종이봉투에 따로 챙겨주실 수 있어요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"변경","age":"20대","style":"수도권 단골","text":"얼음 적게","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"결제","age":"10대","style":"서울 반말","text":"따로 계산 돼?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"옆말","age":"70대","style":"경상도 구어체","text":"야 내가 살 테니까 지갑 집어넣고 너는 저쪽 의자에 가서 다리 좀 쉬고 있거라","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"주문","age":"50대","style":"경상도 가족 손님","text":"어 뭐 시킬라 했더라 에이드 하나랑 애들이 먹을 크루아상 두 개 하고 잠깐만 나 마실 콜드브루도 하나 주이소","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"직원요청","age":"20대","style":"경상도 존댓말","text":"카드기가 안 먹혀요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"거절","age":"40대","style":"강원도 존댓말","text":"디저트 추천 띄워준 거는 오늘 배가 불러서 다음에 먹을게요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"확인","age":"60대","style":"전라도 존댓말","text":"화면에 뜬 금액이 만 이천 원이라는데 내가 시킨 거 다 합쳐서 그 가격 맞는 거요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"추가","age":"30대","style":"서울 구어체","text":"시럽 두 펌프","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"추천","age":"80대","style":"충청도 어르신","text":"인기 메뉴 알려줘유","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"음식질문","age":"50대","style":"서울 존댓말","text":"톨 사이즈랑 그란데 사이즈랑 양 차이가 많이 나는 편이에요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"변경","age":"70대","style":"강원도 어르신","text":"아 내가 한 잔이라고 했나 아들이랑 둘이 마실 거니까 수량을 두 잔으로 늘려주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"포장","age":"30대","style":"수도권 단골","text":"개인 텀블러 써요","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"제거","age":"60대","style":"충청도 구어체","text":"어이구 샷 추가가 두 번이나 들어갔네 하나는 지워버려유","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"결제","age":"50대","style":"경상도 존댓말","text":"여기 큐알 코드 찍어서 제로페이로 계산해도 되나요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"coffee","intent":"옆말","age":"40대","style":"충청도 가족 손님","text":"가만히 좀 있어","source":"gemini-4-neon-high"}

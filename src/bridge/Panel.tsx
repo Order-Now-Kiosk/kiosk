@@ -2,7 +2,7 @@ import {useEffect, useState, useSyncExternalStore} from 'react'
 import type {FormEvent, ReactNode} from 'react'
 import {camera} from '../devices/camera'
 import {writer} from '../devices/writer'
-import type {Size, Writing} from '../devices/writer'
+import type {Writing} from '../devices/writer'
 import type {Key, Part, Print, Program, State} from './program'
 import {SCENES} from './program'
 import type {MockScene} from './messages'
@@ -64,9 +64,8 @@ function printed(p: Print): string {
   ].filter(Boolean).join('\n')
 }
 
-const size = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)}GB` : `${mb}MB`)
 const STEPS: Record<Writing['step'], string> = {
-  NONE: '이 기기에서는 안 됨', LOADING: '켜는 중', READY: '됨', TOO_SLOW: '되지만 느린 기기', ERROR: '고장',
+  LOADING: '켜는 중', READY: '됨', TOO_SLOW: '되지만 느린 기기', ERROR: '고장',
 }
 const useWriting = () => useSyncExternalStore(fn => writer.watch(fn), () => writer.state)
 
@@ -94,9 +93,8 @@ function Ask({listening, mic, program}: {listening: boolean; mic: string | null;
   const ready = step === 'READY' || step === 'TOO_SLOW'
   if (shut || !listening || (ready && !mic)) return null
   const [title, lines, again] = mic && ready ? ['마이크를 쓸 수 없어요', [`${mic}.`, '켠 뒤에 ‘말로 주문’을 다시 눌러 주세요.']]
-    : step === 'NONE' ? ['이 기기에서는 목소리를 듣지 못해요', [`${detail ?? '메모리가 모자라요'}.`]]
-    : step === 'ERROR' ? [detail ?? '받아쓰기 모델을 켜지 못했어요', ['인터넷과 남은 저장 공간을 확인해 주세요.'], '다시 켜기']
-    : [percent === null ? '받아쓰기 모델을 켜고 있어요' : `받아쓰기 모델을 받고 있어요 ${percent}%`, ['다 되면 바로 들을게요.']]
+    : step === 'ERROR' ? [detail ?? '받아쓰기 모델을 켜지 못했어요', ['다시 켜기를 눌러 주세요. 계속 안 되면 화면을 다시 열어 주세요.'], '다시 켜기']
+    : [percent === null ? '받아쓰기 모델을 켜고 있어요' : `받아쓰기 모델을 읽고 있어요 ${percent}%`, ['다 되면 바로 들을게요.']]
   return <div className="mockp-ask" role="status">
     <b>{title}</b>{(lines as string[]).map(x => <p key={x}>{x}</p>)}
     {step === 'LOADING' && <progress max={100} value={percent ?? undefined}/>}
@@ -107,16 +105,12 @@ function Ask({listening, mic, program}: {listening: boolean; mic: string | null;
 }
 
 function VoiceRow({mic}: {mic: string | null}) {
-  const {step, percent, detail, choices, size: chosen, selfTestMs, name} = useWriting()
-  const names: Record<Size, string> = {tiny: 'TinyASR', small: 'Cohere 작은 것', big: 'Cohere 큰 것'}
+  const {step, percent, detail, selfTestMs, name} = useWriting()
   return <>
     <p>진짜 목소리: {STEPS[step]}{percent === null ? '' : ` ${percent}%`}{detail ? ` (${detail})` : ''}{selfTestMs === null ? '' : ` · 3초 말에 ${(selfTestMs / 1000).toFixed(1)}초`}</p>
     {name && <p>{name}</p>}
     {mic && <p>마이크: {mic}</p>}
     {step === 'LOADING' && <progress max={100} value={percent ?? undefined}/>}
-    <div className="mockp-row" style={{marginTop: 6}}>
-      {(Object.keys(choices) as Size[]).map(x => <button key={x} aria-pressed={x === chosen && !!name} onClick={() => void writer.load(x)}>{names[x]} {size(choices[x]!)}</button>)}
-    </div>
   </>
 }
 

@@ -4319,6 +4319,7 @@ components:
         properties:
           next: {"type": "string", "enum": ["TELL", "POINT", "OPEN_PAYMENT", "STAFF", "RETRY"]}
           speak: {"type": "string"}
+          topic: {"type": "string", "description": "TELL 일 때 무엇을 알리는지", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
           title: {"type": "string"}
           text: {"type": "string"}
           staffSuggested: {"type": "boolean"}
@@ -4387,6 +4388,7 @@ components:
             questionId: {"type": "string", "pattern": "^qst_[0-9A-HJKMNP-TV-Z]{26}$"}
             itemId: {"type": "string"}
             easyName: {"type": "string"}
+            also: {"type": "array", "description": "묻는 메뉴 말고 함께 들고 있는 메뉴의 쉬운 이름. 창에 ‘초코 쿠키도 함께 담을게요’로 보인다", "items": {"type": "string"}, "minItems": 1, "maxItems": 20}
             groupId: {"type": "string"}
             question: {"type": "string"}
             options:
@@ -4425,6 +4427,7 @@ components:
           required: ["next", "utteranceId", "heardText", "expectedRevision", "speak", "title", "text", "staffSuggested"]
           properties:
             next: {"const": "TELL"}
+            topic: {"type": "string", "description": "무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
             utteranceId: {"type": "string", "pattern": "^utt_[0-9A-HJKMNP-TV-Z]{26}$"}
             heardText: {"type": "string", "description": "화면에 보여 줄, 들은 말"}
             expectedRevision: {"type": "integer"}

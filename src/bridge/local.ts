@@ -65,7 +65,7 @@ export function openLocal({handoffPush, mock}: BridgeOptions): {open: OpenLine; 
     setTimeout(done, 2000)
   })
   camera.watch(({part, detail}) => program.found('QR', part, detail))
-  void writer.look()
+  void writer.load()
   const parts = Promise.all([camera.ready(), nfc])
 
   return {open: openInside(program, parts), program}

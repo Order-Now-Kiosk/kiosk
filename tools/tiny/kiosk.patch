@@ -1,17 +1,19 @@
 diff --git a/src/context.rs b/src/context.rs
-index b207410..00841ec 100644
+index b207410..729659b 100644
 --- a/src/context.rs
 +++ b/src/context.rs
-@@ -17,7 +17,7 @@ use alloc::vec::Vec;
+@@ -17,7 +17,9 @@ use alloc::vec::Vec;
  pub const DEFAULT_CONTEXT_SCORE: f32 = 1.3;
  
  /// Maximum number of extracted phrases kept in a context graph.
 -const MAX_PHRASES: usize = 32;
-+const MAX_PHRASES: usize = 400;
++// Explicit phrases allow twice this count, three spellings each and 12 tokens per spelling.
++// The worst case (57,601 nodes including the root) fits the u16 node indices.
++const MAX_PHRASES: usize = 800;
  
  #[derive(Clone, Debug)]
  struct Node {
-@@ -225,14 +225,14 @@ fn find_edge(edges: &[(u32, u16)], tok: u32) -> Option<u16> {
+@@ -225,14 +227,14 @@ fn find_edge(edges: &[(u32, u16)], tok: u32) -> Option<u16> {
  
  /// Optimal SentencePiece BPE encoder (minimum pieces, tie-broken by lowest piece-ID sum = highest
  /// training frequency) restricted to one language's allowed token IDs.
@@ -28,7 +30,7 @@ index b207410..00841ec 100644
          let mut allowed: Vec<u32> = allowed_ids
              .iter()
              .copied()
-@@ -303,7 +303,7 @@ impl<'a> BpeEncoder<'a> {
+@@ -303,7 +305,7 @@ impl<'a> BpeEncoder<'a> {
      }
  
      /// Encode a single word or multi-word phrase (space-separated).
@@ -39,10 +41,10 @@ index b207410..00841ec 100644
              let ids = self.encode_word(w)?;
 diff --git a/src/kiosk.rs b/src/kiosk.rs
 new file mode 100644
-index 0000000..1444a11
+index 0000000..2ef0bea
 --- /dev/null
 +++ b/src/kiosk.rs
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,75 @@
 +//! Order Now 키오스크가 쓰는 가장 짧은 길. 말소리를 키오스크가 이미 잘라 오므로 한마디를 통째로 듣고 적는다.
 +//! (Added for the Order Now kiosk: one utterance in, text out, and how likely another text is for the same sound.)
 +
@@ -83,9 +85,21 @@ index 0000000..1444a11
 +    }
 +
 +    pub fn write(&self, heard: &Heard, hints: Option<&Hints>, beam: usize) -> String {
-+        let tokens = self.0.search(&heard.enc, heard.frames, 0, beam, false, hints.map(|h| &h.0));
++        Self::decode(&self.0, heard, hints, beam)
++    }
++
++    /// 앞서 계산한 같은 음성에서 후보의 토큰만 잠시 우대한다.
++    pub fn retry(&mut self, heard: &Heard, hints: Option<&Hints>, beam: usize, words: &str, bonus: f32) -> Option<String> {
++        if !(1..=16).contains(&beam) {
++            return None;
++        }
++        self.0.with_candidates(0, words, bonus, |m| Self::decode(m, heard, hints, beam))
++    }
++
++    fn decode(m: &model::Model, heard: &Heard, hints: Option<&Hints>, beam: usize) -> String {
++        let tokens = m.search(&heard.enc, heard.frames, 0, beam, false, hints.map(|h| &h.0));
 +        let mut out = String::new();
-+        for w in text::units(text::words(&self.0.pieces, &tokens, 0.0), self.0.langs[0].units) {
++        for w in text::units(text::words(&m.pieces, &tokens, 0.0), m.langs[0].units) {
 +            if !out.is_empty() && !w.join {
 +                out.push(' ');
 +            }
@@ -98,6 +112,12 @@ index 0000000..1444a11
 +    pub fn odds(&self, heard: &Heard, text: &str) -> Option<f32> {
 +        let ids = self.0.split(0, text)?;
 +        Some(self.0.odds(&heard.enc, heard.frames, 0, &ids))
++    }
++
++    /// 다시 적은 글과 발음이 가까운 다른 글도 같은 후보 점수로 비교한다.
++    pub fn retry_odds(&mut self, heard: &Heard, text: &str, words: &str, bonus: f32) -> Option<f32> {
++        let ids = self.0.split(0, text)?;
++        self.0.with_candidates(0, words, bonus, |m| m.odds(&heard.enc, heard.frames, 0, &ids))
 +    }
 +}
 diff --git a/src/lib.rs b/src/lib.rs
@@ -121,16 +141,52 @@ index 1928d30..d4c138f 100644
  pub use vad::{Vad, VadState};
  
 diff --git a/src/model.rs b/src/model.rs
-index bda7d67..9bf4c03 100644
+index bda7d67..2544b64 100644
 --- a/src/model.rs
 +++ b/src/model.rs
-@@ -2442,6 +2442,82 @@ impl Model {
+@@ -2442,6 +2442,118 @@ impl Model {
          Some(self.encode_full(&feats, t, lang))
      }
  
 +    /// A text as this language's tokens (the fewest pieces); None if a character is not in the vocabulary.
 +    pub fn split(&self, lang: usize, text: &str) -> Option<Vec<u32>> {
 +        crate::context::BpeEncoder::new(&self.pieces, &self.joiner.out.get(lang)?.1).encode_phrase(text)
++    }
++
++    /// Bias only the output rows of the requested tokens during one synchronous decode.
++    pub(crate) fn with_candidates<T>(&mut self, lang: usize, words: &str, bonus: f32, decode: impl FnOnce(&Self) -> T) -> Option<T> {
++        if !(bonus > 0.0 && bonus <= 10.0) {
++            return None;
++        }
++        let (out, ids) = self.joiner.out.get(lang)?;
++        let base = out.b.as_ref()?;
++        let mut raised = base.clone();
++        let mut any = false;
++        for (i, word) in words.lines().map(str::trim).filter(|s| !s.is_empty()).enumerate() {
++            if i >= 16 {
++                return None;
++            }
++            let Some(tokens) = self.split(lang, word) else { continue };
++            for id in tokens {
++                // A bare word boundary or punctuation would affect unrelated words.
++                if !self.pieces.get(id as usize)?.chars().any(char::is_alphanumeric) {
++                    continue;
++                }
++                // Output rows are in language-specific vocabulary order. Repeated
++                // tokens (also across candidates) receive the same single bonus.
++                let row = ids.binary_search(&id).ok()?;
++                raised[row] = base[row] + bonus;
++                any = true;
++            }
++        }
++        if !any {
++            return None;
++        }
++        // Swap vectors instead of subtracting a rounded float after the search.
++        let saved = self.joiner.out[lang].0.b.replace(raised);
++        let result = decode(self);
++        self.joiner.out[lang].0.b = saved;
++        Some(result)
 +    }
 +
 +    /// log P(`want` | the sound): the sum over every way to spread these tokens (and, TDT, their durations) over the

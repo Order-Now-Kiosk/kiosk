@@ -565,6 +565,8 @@ export type VoiceContext = {
 export type VoiceThen = Array<{
   next: "TELL" | "POINT" | "OPEN_PAYMENT" | "STAFF" | "RETRY"
   speak: string
+  /** TELL 일 때 무엇을 알리는지 */
+  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
   title?: string
   text?: string
   staffSuggested?: boolean
@@ -627,6 +629,8 @@ export type VoiceResult = {
   questionId: string
   itemId: string
   easyName: string
+  /** 묻는 메뉴 말고 함께 들고 있는 메뉴의 쉬운 이름. 창에 ‘초코 쿠키도 함께 담을게요’로 보인다 */
+  also?: Array<string>
   groupId: string
   question: string
   options: Array<{
@@ -658,6 +662,8 @@ export type VoiceResult = {
   then?: VoiceThen
 } | {
   next: "TELL"
+  /** 무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다 */
+  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
   utteranceId: string
   /** 화면에 보여 줄, 들은 말 */
   heardText: string

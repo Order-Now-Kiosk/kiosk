@@ -4,6 +4,8 @@ import {Store} from './store'
 
 const TAP_SEC = 60
 const VOID_SEC = 45
+/** 알아듣지 못한 말소리로 늘려 주는 가장 긴 시간. 둘레가 시끄러워도 앞 손님의 메뉴가 끝없이 남지 않는다 */
+const TALK_MS = 240_000
 
 /** 화면마다 얼마 동안 아무도 누르지 않으면 넘어가는지 */
 export function limitOf(s: State): number {
@@ -21,6 +23,7 @@ export class Countdown extends Store<{left: number}> {
   private timer: ReturnType<typeof setInterval> | undefined
   private shown = 0
   private at = 0
+  private last = 0
   private readonly k: Kiosk
   constructor(k: Kiosk) {
     super({left: 120})
@@ -44,7 +47,15 @@ export class Countdown extends Store<{left: number}> {
   }
   /** 누르기, 말하기, 키패드. 카드를 기다리는 시간은 눌러도 늘지 않는다 */
   touched(): void {
+    this.last = Date.now()
     if (this.k.s.screen !== 'card') this.restart()
+  }
+  /** 무슨 말인지는 몰라도 말소리가 들린다. 일행과 의논하는 중일 수 있으니 담은 메뉴를 지우지 않고 기다린다 */
+  heard(): void {
+    const {k} = this, {s} = k
+    if (atHome(s) || paused(s) || ['card', 'done', 'void'].includes(s.screen) || Date.now() - this.last > TALK_MS) return
+    if (s.dialog?.k === 'msg' && s.dialog.time) k.set({dialog: s.dialog.back ?? null})
+    this.restart()
   }
   private tick(): void {
     const {k} = this, {s} = k

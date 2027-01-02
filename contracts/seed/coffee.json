@@ -107,7 +107,8 @@
       "시원",
       "찬",
       "아아",
-      "냉"
+      "냉",
+      "아바라"
      ],
      "priceDeltaWon": 0,
      "note": "얼음이 들어가요",
@@ -121,10 +122,13 @@
       "따뜻",
       "따듯",
       "뜨거",
-      "뜨뜻",
+      "뜨겁",
+      "뜨신",
       "뜨끈",
+      "뜨뜻",
       "뜨아",
-      "핫"
+      "따신",
+      "따끈"
      ],
      "priceDeltaWon": 0,
      "note": "머그잔 또는 종이컵",
@@ -150,7 +154,8 @@
       "중간",
       "작은",
       "보통 컵",
-      "보통 사이즈"
+      "보통 사이즈",
+      "미디엄"
      ],
      "priceDeltaWon": 0,
      "note": "350 mL",
@@ -164,7 +169,9 @@
       "그란데",
       "큰",
       "크게",
-      "라지"
+      "라지",
+      "대짜",
+      "큼직"
      ],
      "priceDeltaWon": 500,
      "note": "470 mL",
@@ -204,7 +211,12 @@
      "aliases": [
       "얼음 적",
       "얼음 조금",
-      "얼음 덜"
+      "얼음 덜",
+      "얼음 쪼",
+      "얼음 쫌",
+      "얼음 쬐",
+      "얼음 살짝",
+      "얼음 약간"
      ],
      "priceDeltaWon": 0,
      "note": null,
@@ -218,7 +230,8 @@
       "얼음 빼",
       "얼음 없",
       "얼음 말",
-      "얼음 안"
+      "얼음 안",
+      "얼음 넣지"
      ],
      "priceDeltaWon": 0,
      "note": null,
@@ -302,7 +315,8 @@
      "name": "두유",
      "easyName": "두유",
      "aliases": [
-      "두유"
+      "두유",
+      "소이"
      ],
      "priceDeltaWon": 500,
      "note": "대두",
@@ -405,7 +419,8 @@
    "note": "차가운 것만 있어요",
    "tag": null,
    "aliases": [
-    "콜드브루"
+    "콜드브루",
+    "더치커피"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -447,7 +462,11 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "디카페인",
+    "카페인뺀거",
+    "카페인없는거"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "ame",
@@ -627,7 +646,9 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "아보카토"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "caf",
@@ -735,7 +756,8 @@
    "note": null,
    "tag": null,
    "aliases": [
-    "바닐라라떼"
+    "바닐라라떼",
+    "아바라"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -818,7 +840,9 @@
    "tag": null,
    "aliases": [
     "카라멜",
-    "마키아토"
+    "마키아토",
+    "마끼아또",
+    "마끼야또"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1062,7 +1086,8 @@
    "note": "커피가 안 들어가요",
    "tag": null,
    "aliases": [
-    "녹차라떼"
+    "녹차라떼",
+    "녹차우유"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1142,7 +1167,8 @@
    "note": "차가운 것만 있어요",
    "tag": "겨울 한정",
    "aliases": [
-    "딸기라떼"
+    "딸기라떼",
+    "딸기우유"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1183,7 +1209,9 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "레몬애이드"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "lemon",
@@ -1307,7 +1335,8 @@
    "note": null,
    "tag": null,
    "aliases": [
-    "주스"
+    "주스",
+    "쥬스"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1639,7 +1668,9 @@
    "note": "달콤해요",
    "tag": null,
    "aliases": [
-    "아이스티"
+    "아이스티",
+    "복아티",
+    "복숭아티"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1683,7 +1714,11 @@
    "tag": null,
    "aliases": [
     "크로와상",
-    "크루와상"
+    "크루와상",
+    "크라상",
+    "크로상",
+    "크로아상",
+    "크로와쌍"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1708,7 +1743,10 @@
    "tag": null,
    "aliases": [
     "케이크",
-    "딸기케이크"
+    "딸기케이크",
+    "생크림",
+    "딸기케익",
+    "딸기케키"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1731,7 +1769,10 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "초코케익",
+    "초코케키"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "cakec",

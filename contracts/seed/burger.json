@@ -216,7 +216,8 @@
       "피클 빼",
       "피클 없",
       "피클 말",
-      "피클 안"
+      "피클 안",
+      "오이 빼"
      ],
      "priceDeltaWon": 0,
      "note": null,
@@ -229,7 +230,12 @@
      "aliases": [
       "소스 적",
       "소스 조금",
-      "소스 덜"
+      "소스 덜",
+      "소스 쪼",
+      "소스 쫌",
+      "소스 쬐",
+      "소스 살짝",
+      "소스 약간"
      ],
      "priceDeltaWon": 0,
      "note": null,
@@ -254,7 +260,8 @@
       "치즈 추가",
       "치즈 넣",
       "치즈 더",
-      "치즈 한"
+      "치즈 한",
+      "치즈 올"
      ],
      "priceDeltaWon": 700,
      "note": null,
@@ -290,7 +297,8 @@
    "tag": null,
    "aliases": [
     "불고기버거",
-    "불고기"
+    "불고기",
+    "불고기햄버거"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -341,7 +349,9 @@
    "serving": null,
    "note": null,
    "tag": "신메뉴",
-   "aliases": [],
+   "aliases": [
+    "더블불고기"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "dbul",
@@ -393,7 +403,8 @@
    "tag": null,
    "aliases": [
     "새우버거",
-    "새우"
+    "새우",
+    "새우햄버거"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -445,7 +456,8 @@
    "note": null,
    "tag": null,
    "aliases": [
-    "치킨버거"
+    "치킨버거",
+    "크리스피"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -496,7 +508,9 @@
    "serving": null,
    "note": "매워요",
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "핫치킨"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "hot",
@@ -546,7 +560,9 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "치즈햄버거"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "cheese",
@@ -596,7 +612,9 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "더블치즈"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "dch",
@@ -646,7 +664,11 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "에그베이컨",
+    "에그버거",
+    "베이컨버거"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "egg",
@@ -696,7 +718,9 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "토마토버거"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "tom",
@@ -747,7 +771,8 @@
    "note": null,
    "tag": null,
    "aliases": [
-    "텐더"
+    "텐더",
+    "텐다"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1003,7 +1028,8 @@
    "note": null,
    "tag": null,
    "aliases": [
-    "아이스크림"
+    "아이스크림",
+    "소프트아이스크림"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -1026,7 +1052,10 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "초코콘",
+    "초코아이스크림"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "ccone",
@@ -1048,7 +1077,10 @@
    "serving": null,
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "딸기콘",
+    "딸기아이스크림"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "scone",

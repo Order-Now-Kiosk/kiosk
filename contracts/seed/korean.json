@@ -99,6 +99,8 @@
      "easyName": "덜 맵게",
      "aliases": [
       "순한",
+      "순하",
+      "순허",
       "안 맵",
       "덜 맵",
       "안 매",
@@ -201,6 +203,7 @@
      "aliases": [
       "밥 괜찮",
       "밥 안",
+      "밥 추가 안",
       "밥 필요 없",
       "밥 빼",
       "밥 됐",
@@ -296,7 +299,9 @@
    "serving": "1인분 · 공깃밥 포함",
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "김치찌게"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "kimchi",
@@ -320,7 +325,10 @@
    "serving": "1인분 · 공깃밥 포함",
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "된장",
+    "된찌"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "doen",
@@ -342,7 +350,9 @@
    "serving": "1인분 · 공깃밥 포함",
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "순두부"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "sun",
@@ -471,7 +481,8 @@
     "공기밥",
     "공깃밥",
     "밥하나",
-    "밥한공기"
+    "밥한공기",
+    "밥한그릇"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -496,7 +507,8 @@
    "tag": null,
    "aliases": [
     "잔치국수",
-    "국수"
+    "국수",
+    "국시"
    ],
    "hideQuantity": false,
    "maxQuantity": 20,
@@ -519,7 +531,9 @@
    "serving": "1인분",
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "비빔국시"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "bnood",
@@ -541,7 +555,9 @@
    "serving": "1인분",
    "note": null,
    "tag": null,
-   "aliases": [],
+   "aliases": [
+    "칼국시"
+   ],
    "hideQuantity": false,
    "maxQuantity": 20,
    "photoId": "kal",

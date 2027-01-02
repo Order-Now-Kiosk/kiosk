@@ -23,6 +23,7 @@ function Body({d}: {d: D}): ReactNode {
   switch (d.k) {
     case 'ask': return <>
       {heard}<h2><T>{d.q.question.replace(/, /, ',\n')}</T></h2><p><T>{d.q.easyName}</T></p>
+      {d.q.also && <p className="also"><T>{`${d.q.also.length > 2 ? `${d.q.also[0]} 등 ${d.q.also.length}가지` : d.q.also.join(', ')}도 함께 담을게요`}</T></p>}
       <div className={`bs ${d.q.options.length === 2 ? 'h' : ''}`}>{d.q.options.map(o => <Btn key={o.optionId} a="askans" v={o.optionId} className="ghost" disabled={o.soldOut}>
         <T>{o.easyName}</T>{o.soldOut ? <small className="under"><T>다 팔렸어요</T></small> : o.priceDeltaWon > 0 && <small className="under">{'+' + won(o.priceDeltaWon)}</small>}
       </Btn>)}</div>

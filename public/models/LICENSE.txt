@@ -86,11 +86,3 @@ FLEURS (google/fleurs, ko_kr), licensed under CC BY 4.0
   https://creativecommons.org/licenses/by/4.0/
   Conneau, A., et al. (2022). FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech.
 Changes: one recording was cut to 3 seconds.
-
-아래 받아쓰기 모델은 이 폴더에 없고, 조작판에서 골랐을 때 기기가 내려받는다
-The speech-to-text models below are not in this folder. The device downloads one when it is chosen on the mock panel.
-----------------------------------------------------------------------
-Cohere Transcribe 2.0 and Cohere Transcribe 2.0 Nano, ONNX conversions, licensed under Apache License 2.0
-  https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX
-  https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX
-  https://www.apache.org/licenses/LICENSE-2.0

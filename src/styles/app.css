@@ -22,3 +22,5 @@
 /* 말로 주문의 한 줄(.ear)에 적는 예문. 시안에서는 누를 수 있는 단추였다. 글과 함께 다 안 들어가면 뺀다 */
 .ear p small{font-size:36px;font-weight:600;color:#4b515c;letter-spacing:-.03em}:is(.l3,.l4) .ear p small{font-size:44px}.ear p.cut small{display:none}.hc .ear p small{color:#fff}
 .idle .dlg .ear{border-top:4px solid #2f45ff;border-radius:0}.idle.hc .dlg .ear{border-color:#ffe04a}
+/* 묻는 창에서 함께 들고 있는 다른 메뉴. 메뉴 이름 바로 아래에 붙인다 */
+.dlg p.also{margin-top:-22px;color:var(--ink)}

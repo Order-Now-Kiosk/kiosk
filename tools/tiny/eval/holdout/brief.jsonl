@@ -1,0 +1,90 @@
+{"split":"test","store":"coffee","intent":"짧은확인","age":"20대","style":"여성 구어체","text":"넵 맞아요"}
+{"split":"test","store":"coffee","intent":"짧은확인","age":"50대","style":"남성 경상도","text":"맞다 아입니까"}
+{"split":"test","store":"coffee","intent":"짧은확인","age":"70대","style":"여성 반말","text":"그려 고거"}
+{"split":"test","store":"coffee","intent":"짧은거절","age":"10대","style":"남성 반말","text":"됐대도"}
+{"split":"test","store":"coffee","intent":"짧은거절","age":"40대","style":"여성 존댓말","text":"시럽은 됐어요"}
+{"split":"test","store":"coffee","intent":"짧은거절","age":"30대","style":"남성 짧은대답","text":"시럽은 사양할게요"}
+{"split":"test","store":"coffee","intent":"수량","age":"60대","style":"여성 충청도","text":"석 잔유"}
+{"split":"test","store":"coffee","intent":"수량","age":"30대","style":"남성 말고침","text":"둘 아니 넷"}
+{"split":"test","store":"coffee","intent":"수량","age":"10대","style":"여성 빠른말","text":"딱 한 조각만"}
+{"split":"test","store":"coffee","intent":"옵션","age":"50대","style":"여성 경상도","text":"뜨신 걸로예"}
+{"split":"test","store":"coffee","intent":"옵션","age":"20대","style":"남성 구어체","text":"얼음 반만요"}
+{"split":"test","store":"coffee","intent":"짧은변경","age":"40대","style":"남성 짧은대답","text":"두유로 교체"}
+{"split":"test","store":"coffee","intent":"짧은변경","age":"60대","style":"여성 전라도","text":"작은 걸로 혀"}
+{"split":"test","store":"coffee","intent":"짧은변경","age":"20대","style":"여성 반말","text":"샷은 도로 빼"}
+{"split":"test","store":"coffee","intent":"짧은주문","age":"30대","style":"남성 구어체","text":"복아티 하나"}
+{"split":"test","store":"coffee","intent":"짧은주문","age":"10대","style":"남성 반말","text":"아바라"}
+{"split":"test","store":"coffee","intent":"짧은주문","age":"80대","style":"여성 천천히","text":"홍차 한 잔 줘"}
+{"split":"test","store":"coffee","intent":"결제","age":"20대","style":"여성 빠른말","text":"페이"}
+{"split":"test","store":"coffee","intent":"결제","age":"40대","style":"남성 구어체","text":"법인 카드요"}
+{"split":"test","store":"coffee","intent":"결제확인","age":"60대","style":"남성 존댓말","text":"긁혔나요?"}
+{"split":"test","store":"coffee","intent":"짧은질문","age":"30대","style":"여성 구어체","text":"두유도 돼요?"}
+{"split":"test","store":"coffee","intent":"짧은질문","age":"10대","style":"여성 반말","text":"얘도 써?"}
+{"split":"test","store":"coffee","intent":"짧은질문","age":"50대","style":"남성 전라도","text":"뜨거운가요?"}
+{"split":"test","store":"coffee","intent":"짧은망설임","age":"70대","style":"남성 충청도","text":"좀 있어 봐유"}
+{"split":"test","store":"coffee","intent":"짧은망설임","age":"20대","style":"여성 머뭇거림","text":"아 아직 고르는 중"}
+{"split":"test","store":"coffee","intent":"짧은망설임","age":"30대","style":"남성 혼잣말","text":"잠깐 뭐였지"}
+{"split":"test","store":"coffee","intent":"옆말","age":"40대","style":"여성 통화중","text":"어 카페 앞"}
+{"split":"test","store":"coffee","intent":"옆말","age":"10대","style":"남성 친구한테","text":"자리 맡아 놔"}
+{"split":"test","store":"coffee","intent":"옆말","age":"60대","style":"여성 일행한테","text":"가방 챙겼어?"}
+{"split":"test","store":"coffee","intent":"옆말","age":"30대","style":"남성 아이한테","text":"그건 뜨거워"}
+{"split":"test","store":"burger","intent":"짧은확인","age":"10대","style":"남성 반말","text":"응 내 거"}
+{"split":"test","store":"burger","intent":"짧은확인","age":"40대","style":"여성 구어체","text":"어 그거 맞네"}
+{"split":"test","store":"burger","intent":"짧은확인","age":"70대","style":"남성 전라도","text":"긍께 그거여"}
+{"split":"test","store":"burger","intent":"짧은거절","age":"20대","style":"남성 짧은대답","text":"라지까진 됐어요"}
+{"split":"test","store":"burger","intent":"짧은거절","age":"10대","style":"여성 반말","text":"나 안 먹어"}
+{"split":"test","store":"burger","intent":"짧은거절","age":"60대","style":"남성 경상도","text":"그건 아이다"}
+{"split":"test","store":"burger","intent":"수량","age":"30대","style":"여성 말고침","text":"셋 말고 다섯"}
+{"split":"test","store":"burger","intent":"수량","age":"80대","style":"남성 천천히","text":"한 개씩 두 개"}
+{"split":"test","store":"burger","intent":"수량","age":"50대","style":"여성 존댓말","text":"총 네 개요"}
+{"split":"test","store":"burger","intent":"짧은변경","age":"10대","style":"남성 반말","text":"피클은 다시 넣어 줘"}
+{"split":"test","store":"burger","intent":"짧은변경","age":"20대","style":"여성 빠른말","text":"전부 단품"}
+{"split":"test","store":"burger","intent":"짧은변경","age":"40대","style":"남성 충청도","text":"큰 걸루 줘유"}
+{"split":"test","store":"burger","intent":"옵션","age":"30대","style":"여성 강조","text":"양파만 빼고"}
+{"split":"test","store":"burger","intent":"옵션","age":"20대","style":"남성 짧은대답","text":"패티 두 장"}
+{"split":"test","store":"burger","intent":"짧은주문","age":"60대","style":"여성 구어체","text":"텐더도 줘요"}
+{"split":"test","store":"burger","intent":"짧은주문","age":"10대","style":"여성 반말","text":"딸기콘 둘"}
+{"split":"test","store":"burger","intent":"짧은주문","age":"30대","style":"남성 구어체","text":"핫윙"}
+{"split":"test","store":"burger","intent":"결제","age":"50대","style":"남성 경상도","text":"계산해 주소"}
+{"split":"test","store":"burger","intent":"결제","age":"20대","style":"여성 말고침","text":"아 현금이요"}
+{"split":"test","store":"burger","intent":"결제확인","age":"40대","style":"여성 존댓말","text":"또 빠졌어요?"}
+{"split":"test","store":"burger","intent":"짧은질문","age":"10대","style":"남성 반말","text":"이거 순살?"}
+{"split":"test","store":"burger","intent":"짧은질문","age":"60대","style":"여성 구어체","text":"고기 몇 장?"}
+{"split":"test","store":"burger","intent":"짧은질문","age":"어린이","style":"반말 뼈","text":"있어?"}
+{"split":"test","store":"burger","intent":"짧은망설임","age":"20대","style":"남성 빠른말","text":"스톱 잠깐만"}
+{"split":"test","store":"burger","intent":"짧은망설임","age":"70대","style":"여성 구어체","text":"천천히 좀요"}
+{"split":"test","store":"burger","intent":"짧은망설임","age":"30대","style":"여성 머뭇거림","text":"음 보류할게요"}
+{"split":"test","store":"burger","intent":"옆말","age":"10대","style":"여성 친구한테","text":"폰 좀 줘 봐"}
+{"split":"test","store":"burger","intent":"옆말","age":"20대","style":"남성 통화중","text":"나 지금 줄 서"}
+{"split":"test","store":"burger","intent":"옆말","age":"40대","style":"남성 아이한테","text":"동생 거야"}
+{"split":"test","store":"burger","intent":"옆말","age":"60대","style":"여성 부부끼리","text":"차 키 어딨어?"}
+{"split":"test","store":"korean","intent":"짧은확인","age":"30대","style":"여성 빠른말","text":"네 딱 그만큼"}
+{"split":"test","store":"korean","intent":"짧은확인","age":"60대","style":"남성 전라도","text":"맞제"}
+{"split":"test","store":"korean","intent":"짧은확인","age":"20대","style":"남성 짧은대답","text":"맞습니다"}
+{"split":"test","store":"korean","intent":"짧은거절","age":"70대","style":"여성 경상도","text":"됐다 고마"}
+{"split":"test","store":"korean","intent":"짧은거절","age":"40대","style":"남성 강조","text":"밥은 됐고요"}
+{"split":"test","store":"korean","intent":"짧은거절","age":"10대","style":"여성 반말","text":"그거 싫어"}
+{"split":"test","store":"korean","intent":"수량","age":"50대","style":"여성 충청도","text":"두 냄비유"}
+{"split":"test","store":"korean","intent":"수량","age":"20대","style":"남성 말고침","text":"아 세 공기"}
+{"split":"test","store":"korean","intent":"수량","age":"80대","style":"여성 천천히","text":"한 접시면 돼"}
+{"split":"test","store":"korean","intent":"짧은변경","age":"40대","style":"남성 구어체","text":"국수로 바꿔"}
+{"split":"test","store":"korean","intent":"짧은변경","age":"30대","style":"여성 존댓말","text":"둘 다 보통으로요"}
+{"split":"test","store":"korean","intent":"짧은변경","age":"20대","style":"여성 빠른말","text":"밥만 하나 빼"}
+{"split":"test","store":"korean","intent":"옵션","age":"50대","style":"남성 경상도","text":"안 맵게예"}
+{"split":"test","store":"korean","intent":"옵션","age":"60대","style":"여성 구어체","text":"큰 냄비로요"}
+{"split":"test","store":"korean","intent":"짧은주문","age":"70대","style":"남성 경상도","text":"국시 두 그릇 주이소"}
+{"split":"test","store":"korean","intent":"짧은주문","age":"10대","style":"남성 반말","text":"된찌"}
+{"split":"test","store":"korean","intent":"짧은주문","age":"30대","style":"여성 존댓말","text":"식혜도 한 그릇"}
+{"split":"test","store":"korean","intent":"결제","age":"20대","style":"남성 구어체","text":"제가 낼게요"}
+{"split":"test","store":"korean","intent":"결제","age":"60대","style":"여성 전라도","text":"따로 해 줘요"}
+{"split":"test","store":"korean","intent":"결제확인","age":"40대","style":"여성 확인형","text":"승인 났죠?"}
+{"split":"test","store":"korean","intent":"짧은질문","age":"10대","style":"여성 반말","text":"만두가 매워?"}
+{"split":"test","store":"korean","intent":"짧은질문","age":"50대","style":"남성 짧은대답","text":"공깃밥도 나와요?"}
+{"split":"test","store":"korean","intent":"짧은질문","age":"70대","style":"여성 충청도","text":"짜진 않쥬?"}
+{"split":"test","store":"korean","intent":"짧은망설임","age":"30대","style":"남성 머뭇거림","text":"잠깐만 아직"}
+{"split":"test","store":"korean","intent":"짧은망설임","age":"50대","style":"여성 구어체","text":"일단 놔둬요"}
+{"split":"test","store":"korean","intent":"짧은망설임","age":"20대","style":"여성 혼잣말","text":"뭘로 하지"}
+{"split":"test","store":"korean","intent":"옆말","age":"40대","style":"남성 일행한테","text":"수저 좀 놔"}
+{"split":"test","store":"korean","intent":"옆말","age":"60대","style":"남성 통화중","text":"응 안쪽이야"}
+{"split":"test","store":"korean","intent":"옆말","age":"10대","style":"여성 친구한테","text":"쌤 오셨어?"}
+{"split":"test","store":"korean","intent":"옆말","age":"30대","style":"여성 아이한테","text":"손 씻었어?"}

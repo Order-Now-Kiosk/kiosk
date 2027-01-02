@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest'
+import burger from '../../contracts/seed/burger.json'
+import korean from '../../contracts/seed/korean.json'
 import coffee from '../../contracts/seed/coffee.json'
 import {correct, hintWords} from '../../src/bridge/words'
 import {Cutter, FRAME} from '../../src/devices/cut'
-import {grow, likely} from '../../src/devices/hints'
 import {steady} from '../../src/devices/steady'
 
 const FRAME_MS = 32
@@ -63,22 +64,30 @@ describe('말하는 동안 보일 글', () => {
   })
 })
 
-// 안드로이드의 HintsTest.kt 와 같은 예시다. 둘의 답이 같아야 한다.
-describe('힌트', () => {
-  const root = grow([[1, 2, 3], [1, 4], [2, 5]])
-  const at = (...written: number[]) => [...likely(root, written)].sort()
-  it('처음에는 낱말의 첫 조각에, 이어지면 다음 조각에도 한 번씩 더한다', () => {
-    expect(at()).toEqual([1, 2])
-    expect(at(9, 1)).toEqual([1, 2, 4])
+describe('받아쓰기 힌트', () => {
+  it('메뉴의 이름과 별칭, 선택지, 자주 쓰는 말을 함께 알려 준다', () => {
+    const {words} = hintWords(coffee)
+    expect(words).toEqual(expect.arrayContaining(['아메리카노', '아아', '아바라', '그란데', '주세요']))
   })
-  it('겹친 낱말은 둘 다 잇고, 벗어나면 처음으로 돌아간다', () => {
-    expect(at(1, 2)).toEqual([1, 2, 3, 5])
-    expect(at(1, 2, 9)).toEqual([1, 2])
+  it('주문과 되묻기, 추천과 재료, 말 고치기, 결제와 지역 표현을 함께 배운다', () => {
+    for (const store of [coffee, burger, korean]) {
+      const {words} = hintWords(store)
+      expect(words).toEqual(expect.arrayContaining(['하나 주세요', '하나 줘', '하나줘', '그거요', '추천 좀', '알레르기', '바꿔 주세요', '추가요', '빼지 말고', '결제해 줘', '카드로 할게요', '주이소', '더 주소', '주셔유']))
+      // ‘두유로 교체’가 ‘두유로 결제’가 되기 쉬워 결제에 가산점을 겹쳐 주지 않는다.
+      expect(words.filter(w => w.startsWith('결제'))).toEqual(['결제해 줘'])
+      expect(new Set(words).size).toBe(words.length)
+      expect(words.length).toBeLessThanOrEqual(400)
+    }
   })
-  it('메뉴판의 이름과 자주 쓰는 말을 넣고, 점수는 계약의 값을 쓴다', () => {
-    const {words, boost} = hintWords(coffee)
-    expect(words).toEqual(expect.arrayContaining(['아메리카노', '주세요']))
-    expect(boost).toBe(2)
+  it('메뉴판에 맞게 단위와 선택지를 붙이고 불완전한 어간은 피한다', () => {
+    const cafe = hintWords(coffee).words
+    expect(cafe).toEqual(expect.arrayContaining(['톨이요', '얼음 덜', '라지', '두유로', '시럽 추가', '아아 하나', '뜨아 한 잔']))
+    for (const bad of ['한 장', '두 병', '피클 빼', '차갑', '얼음 쪼', '없이로']) expect(cafe).not.toContain(bad)
+    expect(hintWords(burger).words).toEqual(expect.arrayContaining(['한 장', '피클 빼', '패티만']))
+    const meal = hintWords(korean).words
+    expect(meal).toEqual(expect.arrayContaining(['두 병', '한 접시', '식혜']))
+    // ‘하나 식혜’를 ‘하나씩 해’로 잘못 듣게 하던 가산점은 붙이지 않는다.
+    for (const bad of ['아아 하나', '뜨아 한 잔', '하나씩']) expect(meal).not.toContain(bad)
   })
 })
 

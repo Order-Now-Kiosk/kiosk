@@ -1,0 +1,96 @@
+{"split":"train","store":"coffee","intent":"짧은주문","age":"10대","style":"표준어 반말","text":"하나줘"}
+{"split":"train","store":"coffee","intent":"짧은주문","age":"40대","style":"표준어 존댓말","text":"하나 줘요"}
+{"split":"train","store":"coffee","intent":"짧은주문","age":"60대","style":"충청도 존댓말","text":"하나만유"}
+{"split":"train","store":"coffee","intent":"짧은주문","age":"20대","style":"표준어 반말","text":"아바라 한 잔"}
+{"split":"train","store":"coffee","intent":"짧은주문","age":"50대","style":"표준어 존댓말","text":"저도 같은 걸로"}
+{"split":"train","store":"coffee","intent":"짧은확인","age":"30대","style":"표준어 존댓말","text":"네네"}
+{"split":"train","store":"coffee","intent":"짧은확인","age":"70대","style":"경상도 존댓말","text":"예 맞심더"}
+{"split":"train","store":"coffee","intent":"짧은확인","age":"10대","style":"표준어 반말","text":"응 그걸로"}
+{"split":"train","store":"coffee","intent":"짧은확인","age":"40대","style":"표준어 존댓말","text":"그대로 할게요"}
+{"split":"train","store":"coffee","intent":"짧은거절","age":"20대","style":"표준어 존댓말","text":"아뇨"}
+{"split":"train","store":"coffee","intent":"짧은거절","age":"80대","style":"표준어 반말","text":"됐어 됐어"}
+{"split":"train","store":"coffee","intent":"짧은거절","age":"60대","style":"전라도 존댓말","text":"그건 아닌디요"}
+{"split":"train","store":"coffee","intent":"짧은거절","age":"30대","style":"표준어 존댓말","text":"샷은 빼주세요"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"50대","style":"표준어 존댓말","text":"찬 걸로"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"20대","style":"표준어 반말","text":"두유로 바꿔"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"30대","style":"표준어 존댓말","text":"반대로요"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"70대","style":"경상도 반말","text":"얼음 쪼매만"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"10대","style":"표준어 반말","text":"아니 두 잔"}
+{"split":"train","store":"coffee","intent":"짧은변경","age":"40대","style":"표준어 존댓말","text":"디카페인으로 해주세요"}
+{"split":"train","store":"coffee","intent":"짧은질문","age":"60대","style":"표준어 존댓말","text":"이건 얼마예요?"}
+{"split":"train","store":"coffee","intent":"짧은질문","age":"20대","style":"표준어 반말","text":"뭐가 잘 나가?"}
+{"split":"train","store":"coffee","intent":"짧은질문","age":"70대","style":"충청도 존댓말","text":"이게 달아유?"}
+{"split":"train","store":"coffee","intent":"짧은질문","age":"30대","style":"표준어 존댓말","text":"작은 게 톨인가요?"}
+{"split":"train","store":"coffee","intent":"짧은질문","age":"50대","style":"표준어 존댓말","text":"커피 들어가요?"}
+{"split":"train","store":"burger","intent":"짧은주문","age":"30대","style":"표준어 존댓말","text":"세트 둘이요"}
+{"split":"train","store":"burger","intent":"짧은주문","age":"20대","style":"표준어 반말","text":"감튀도 줘"}
+{"split":"train","store":"burger","intent":"짧은주문","age":"60대","style":"경상도 존댓말","text":"이거 하나 주소"}
+{"split":"train","store":"burger","intent":"짧은주문","age":"10대","style":"표준어 존댓말","text":"저는 새우버거요"}
+{"split":"train","store":"burger","intent":"짧은주문","age":"50대","style":"표준어 존댓말","text":"너겟 추가요"}
+{"split":"train","store":"burger","intent":"짧은확인","age":"70대","style":"표준어 존댓말","text":"그렇습니다"}
+{"split":"train","store":"burger","intent":"짧은확인","age":"10대","style":"표준어 반말","text":"어 그거야"}
+{"split":"train","store":"burger","intent":"짧은확인","age":"40대","style":"전라도 존댓말","text":"그라지요"}
+{"split":"train","store":"burger","intent":"짧은확인","age":"20대","style":"표준어 존댓말","text":"네 둘 다요"}
+{"split":"train","store":"burger","intent":"짧은거절","age":"60대","style":"충청도 존댓말","text":"아니유"}
+{"split":"train","store":"burger","intent":"짧은거절","age":"40대","style":"표준어 반말","text":"필요 없어"}
+{"split":"train","store":"burger","intent":"짧은거절","age":"30대","style":"표준어 존댓말","text":"더 안 할게요"}
+{"split":"train","store":"burger","intent":"짧은거절","age":"80대","style":"표준어 존댓말","text":"그만 줘요"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"50대","style":"표준어 존댓말","text":"아까 걸로요"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"10대","style":"표준어 반말","text":"피클 빼"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"30대","style":"표준어 존댓말","text":"제로 콜라로 바꿔주세요"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"20대","style":"표준어 반말","text":"방금 거 취소"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"70대","style":"경상도 존댓말","text":"양파는 빼이소"}
+{"split":"train","store":"burger","intent":"짧은변경","age":"60대","style":"표준어 반말","text":"크게 해줘"}
+{"split":"train","store":"burger","intent":"짧은질문","age":"40대","style":"표준어 존댓말","text":"세트가 뭐예요?"}
+{"split":"train","store":"burger","intent":"짧은질문","age":"20대","style":"표준어 반말","text":"다 담겼어?"}
+{"split":"train","store":"burger","intent":"짧은망설임","age":"80대","style":"표준어 존댓말","text":"잘 모르겠는데"}
+{"split":"train","store":"burger","intent":"짧은질문","age":"10대","style":"표준어 존댓말","text":"안 매워요?"}
+{"split":"train","store":"burger","intent":"짧은질문","age":"50대","style":"경상도 존댓말","text":"뭐가 다른데예?"}
+{"split":"train","store":"korean","intent":"짧은주문","age":"50대","style":"표준어 존댓말","text":"김치찌개 주세요"}
+{"split":"train","store":"korean","intent":"짧은주문","age":"30대","style":"표준어 반말","text":"밥도 하나"}
+{"split":"train","store":"korean","intent":"짧은주문","age":"70대","style":"전라도 존댓말","text":"국수도 주쇼"}
+{"split":"train","store":"korean","intent":"짧은주문","age":"40대","style":"표준어 존댓말","text":"이 인분 부탁해요"}
+{"split":"train","store":"korean","intent":"짧은주문","age":"20대","style":"표준어 존댓말","text":"김치만두 한 접시"}
+{"split":"train","store":"korean","intent":"짧은확인","age":"80대","style":"표준어 존댓말","text":"그래요 그래요"}
+{"split":"train","store":"korean","intent":"짧은확인","age":"20대","style":"표준어 반말","text":"맞아"}
+{"split":"train","store":"korean","intent":"짧은확인","age":"50대","style":"충청도 존댓말","text":"그려유"}
+{"split":"train","store":"korean","intent":"짧은확인","age":"30대","style":"표준어 존댓말","text":"예 그럽시다"}
+{"split":"train","store":"korean","intent":"짧은거절","age":"10대","style":"표준어 반말","text":"아니"}
+{"split":"train","store":"korean","intent":"짧은거절","age":"60대","style":"경상도 반말","text":"고마 됐다"}
+{"split":"train","store":"korean","intent":"짧은거절","age":"40대","style":"표준어 존댓말","text":"밥은 괜찮아요"}
+{"split":"train","store":"korean","intent":"짧은거절","age":"70대","style":"표준어 존댓말","text":"안 먹을래요"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"20대","style":"표준어 존댓말","text":"덜 맵게요"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"30대","style":"표준어 반말","text":"그거 하나 빼"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"50대","style":"표준어 존댓말","text":"전부 취소할게요"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"60대","style":"전라도 존댓말","text":"쬐까 줄여줘요"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"40대","style":"표준어 존댓말","text":"앞에 거 지워주세요"}
+{"split":"train","store":"korean","intent":"짧은변경","age":"10대","style":"표준어 반말","text":"순두부로 할래"}
+{"split":"train","store":"korean","intent":"짧은질문","age":"80대","style":"표준어 존댓말","text":"얼마라고요?"}
+{"split":"train","store":"korean","intent":"짧은질문","age":"60대","style":"충청도 존댓말","text":"밥도 나와유?"}
+{"split":"train","store":"korean","intent":"짧은질문","age":"30대","style":"표준어 존댓말","text":"추천해 주시겠어요?"}
+{"split":"train","store":"korean","intent":"짧은질문","age":"20대","style":"표준어 반말","text":"뭐 시켰지?"}
+{"split":"train","store":"korean","intent":"짧은질문","age":"70대","style":"표준어 존댓말","text":"몇 사람 몫이에요?"}
+{"split":"test","store":"coffee","intent":"짧은주문","age":"30대","style":"표준어 존댓말","text":"따뜻한 아메리카노요"}
+{"split":"test","store":"coffee","intent":"짧은주문","age":"10대","style":"표준어 반말","text":"와플도 같이"}
+{"split":"test","store":"coffee","intent":"짧은확인","age":"50대","style":"표준어 존댓말","text":"바로 그거예요"}
+{"split":"test","store":"coffee","intent":"짧은거절","age":"70대","style":"충청도 존댓말","text":"더는 됐슈"}
+{"split":"test","store":"coffee","intent":"짧은변경","age":"40대","style":"표준어 존댓말","text":"반만 넣어주세요"}
+{"split":"test","store":"coffee","intent":"짧은변경","age":"20대","style":"표준어 반말","text":"뜨아 말고 아아"}
+{"split":"test","store":"coffee","intent":"짧은질문","age":"60대","style":"경상도 존댓말","text":"이건 차갑습니꺼?"}
+{"split":"test","store":"coffee","intent":"짧은질문","age":"80대","style":"표준어 존댓말","text":"어느 게 커요?"}
+{"split":"test","store":"burger","intent":"짧은주문","age":"60대","style":"표준어 존댓말","text":"한꺼번에 다 주세요"}
+{"split":"test","store":"burger","intent":"짧은주문","age":"20대","style":"표준어 반말","text":"핫윙도 담아"}
+{"split":"test","store":"burger","intent":"짧은확인","age":"30대","style":"표준어 존댓말","text":"어 네 좋아요"}
+{"split":"test","store":"burger","intent":"짧은거절","age":"40대","style":"표준어 반말","text":"추가는 됐어"}
+{"split":"test","store":"burger","intent":"짧은거절","age":"10대","style":"표준어 존댓말","text":"그건 싫어요"}
+{"split":"test","store":"burger","intent":"짧은변경","age":"50대","style":"전라도 존댓말","text":"치즈도 넣어주쇼"}
+{"split":"test","store":"burger","intent":"짧은질문","age":"70대","style":"표준어 존댓말","text":"무슨 고기예요?"}
+{"split":"test","store":"burger","intent":"짧은질문","age":"20대","style":"표준어 존댓말","text":"품절이에요?"}
+{"split":"test","store":"korean","intent":"짧은주문","age":"80대","style":"경상도 존댓말","text":"파전 한 장예"}
+{"split":"test","store":"korean","intent":"짧은확인","age":"40대","style":"표준어 존댓말","text":"그대로 부탁합니다"}
+{"split":"test","store":"korean","intent":"짧은확인","age":"60대","style":"표준어 반말","text":"응 알았어"}
+{"split":"test","store":"korean","intent":"짧은거절","age":"20대","style":"표준어 반말","text":"아직 안 할래"}
+{"split":"test","store":"korean","intent":"짧은변경","age":"30대","style":"표준어 존댓말","text":"처음부터 다시요"}
+{"split":"test","store":"korean","intent":"짧은변경","age":"50대","style":"충청도 존댓말","text":"매운맛으로 바꿔줘유"}
+{"split":"test","store":"korean","intent":"짧은질문","age":"10대","style":"표준어 반말","text":"이거 둘이 먹어?"}
+{"split":"test","store":"korean","intent":"짧은질문","age":"70대","style":"표준어 존댓말","text":"혼자도 돼요?"}

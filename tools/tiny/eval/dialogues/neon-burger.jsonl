@@ -1,0 +1,70 @@
+{"split":"train","store":"burger","intent":"주문","age":"20대","style":"서울 단골 반말","text":"새우버거 라지 세트","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"확인","age":"60대","style":"전라도 존댓말","text":"방금 찍힌 거 보니까 감튀가 두 개로 들간 거 같은디 하나 맞죠?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"제거","age":"30대","style":"서울 가족 손님 존댓말","text":"치즈버거에서 피클하고 양파 둘 다 빼 주시고요 아 아니다 양파만 빼 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"거절","age":"50대","style":"충청도 존댓말","text":"됐어유 괜찮아유","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"결제","age":"40대","style":"서울 존댓말","text":"카드로 할게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"포장","age":"70대","style":"경상도 어르신 반말","text":"여기서 먹고 갈라 캤는데 영 춥네 그냥 싸 가야겠다","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추천","age":"10대","style":"수도권 반말","text":"제일 맛있는 거?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"음식질문","age":"50대","style":"전라도 구어체 반말","text":"매운 닭날개랑 핫윙이랑 둘이 뭐가 다른 거여?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"변경","age":"20대","style":"서울 단골 반말","text":"제로 콜라로 바꿔","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추가","age":"40대","style":"강원도 가족 손님 존댓말","text":"아 참 치킨 텐더 하나랑 치즈 스틱 두 개만 더 얹어 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"직원요청","age":"80대","style":"충청도 어르신 존댓말","text":"아이고 이게 화면이 자꾸 넘어가서 못 하겄네 사람 좀 와서 도와줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"옆말","age":"10대","style":"서울 반말","text":"너 뭐 먹을래?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"음식질문","age":"30대","style":"서울 존댓말","text":"이거 매워요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"주문","age":"70대","style":"충청도 어르신 존댓말","text":"불고기버거 하나 하고 아 그거 말고 그냥 치즈버거 단품으로 줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추가","age":"10대","style":"서울 반말","text":"치즈 추가","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"결제","age":"50대","style":"경상도 존댓말","text":"기프티콘 먼저 쓰고 남는 돈은 신용카드로 계산할라 카는데요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"확인","age":"60대","style":"경상도 반말","text":"어 그거","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추천","age":"40대","style":"전라도 가족 손님 존댓말","text":"애기가 여섯 살인디 안 맵고 애들이 잘 먹는 거 뭐가 있을까요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"포장","age":"30대","style":"서울 단골 존댓말","text":"포장이요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"제거","age":"60대","style":"충청도 존댓말","text":"아까 내가 너겟을 두 개나 눌렀네 하나는 취소해 줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"직원요청","age":"40대","style":"서울 존댓말","text":"직원 불러주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"거절","age":"10대","style":"경상도 반말","text":"아 사이드는 됐고 그냥 버거만 살 건데","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"옆말","age":"20대","style":"전라도 반말","text":"야 내가 일단 다 계산할 테니까 너는 나중에 반만 보내","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"변경","age":"30대","style":"서울 단골 존댓말","text":"감튀 말고 너겟이요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"옆말","age":"40대","style":"경상도 가족 손님 반말","text":"자리 먼저 잡아라","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"변경","age":"60대","style":"경상도 어르신 반말","text":"콜라 말고 사이다로 바꾸고 아 맞다 감튀 대신 치즈 스틱으로 되나?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"결제","age":"80대","style":"전라도 어르신 반말","text":"내가 카드를 여기다 꽂아야 쓰냐 아니면 대야 쓰냐?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"확인","age":"50대","style":"서울 존댓말","text":"네 맞아요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"주문","age":"30대","style":"경상도 구어체 존댓말","text":"에그 베이컨버거 세트 두 개 시킬 건데 음료는 제로 콜라랑 사이다 하나씩이요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"직원요청","age":"70대","style":"강원도 어르신 반말","text":"직원 좀 불러","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추천","age":"60대","style":"강원도 존댓말","text":"내가 이가 좀 안 좋아서 그런데 부드럽고 덜 짠 버거 하나 추천해 줘 봐요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"거절","age":"60대","style":"서울 반말","text":"안 해","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"포장","age":"50대","style":"충청도 존댓말","text":"집에 가져갈 건데 음료수 안 쏟아지게 잘 좀 싸 줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"음식질문","age":"20대","style":"경상도 구어체 존댓말","text":"에그 베이컨버거 안에 들어가는 계란이 완숙이에요 반숙이에요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"주문","age":"10대","style":"수도권 반말","text":"핫윙 하나랑 감튀","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"거절","age":"70대","style":"서울 어르신 존댓말","text":"아니 영수증인가 뭐시긴가 그런 거 필요 없고 그냥 넘어가요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"포장","age":"80대","style":"강원도 어르신 반말","text":"여기서 먹어","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추가","age":"50대","style":"서울 구어체 존댓말","text":"음료 하나 모자랄 거 같은데 사이다 작은 거 한 잔만 추가할게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"결제","age":"20대","style":"수도권 단골 반말","text":"페이 결제","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"직원요청","age":"30대","style":"전라도 존댓말","text":"기계가 먹통인지 아까부터 안 눌리는디 카운터에서 시켜도 되나요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"추천","age":"20대","style":"서울 구어체 존댓말","text":"인기 메뉴 뭐예요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"확인","age":"80대","style":"강원도 어르신 존댓말","text":"예 아까 내가 말한 그대로 다 들어갔네요 고마워요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"제거","age":"10대","style":"전라도 반말","text":"양파 다 빼줘","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"변경","age":"40대","style":"서울 구어체 존댓말","text":"아 저기 방금 시킨 거 단품 말고 그냥 라지 세트로 바꿀게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"음식질문","age":"70대","style":"충청도 어르신 존댓말","text":"감튀가 감자튀김 맞지유?","source":"gemini-4-neon-high"}
+{"split":"train","store":"burger","intent":"옆말","age":"80대","style":"서울 어르신 반말","text":"여보 당신은 불고기버거가 낫지 새우 들어간 건 별로 안 좋아하잖아","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"주문","age":"50대","style":"제주도 존댓말","text":"치킨 텐더 줍서","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"확인","age":"40대","style":"서울 가족 손님 존댓말","text":"방금 번호표 나온 거 보니까 대기 번호가 삼십이 번인 거죠?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"거절","age":"30대","style":"경상도 존댓말","text":"적립 안 해요","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"추천","age":"50대","style":"서울 단골 존댓말","text":"오늘따라 햄버거 말고 바삭한 튀김 종류만 땡기는데 뭐가 괜찮을까요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"음식질문","age":"40대","style":"서울 존댓말","text":"돼지고기 들어가요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"변경","age":"70대","style":"전라도 어르신 존댓말","text":"아이고 아까 매운 닭날개 시켰는디 속 쓰릴 거 같응께 그냥 순한 너겟으로 돌립시다","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"추가","age":"20대","style":"서울 반말","text":"케첩 더","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"제거","age":"80대","style":"경상도 어르신 존댓말","text":"장바구니에 쓸데없는 게 잔뜩 담겼는데 이거 싹 다 비우고 처음부터 할라요","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"결제","age":"60대","style":"서울 존댓말","text":"현금 돼요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"포장","age":"80대","style":"서울 어르신 존댓말","text":"감자튀김은 지금 여기서 조금 집어먹고 버거만 따로 싸 주면 안 되나요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"직원요청","age":"50대","style":"강원도 존댓말","text":"잠깐만 와 보세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"옆말","age":"70대","style":"경상도 가족 손님 반말","text":"아이고 우리 강아지 배고팠제 할머니가 금방 시켜 줄게 조금만 기다려","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"제거","age":"30대","style":"수도권 단골 반말","text":"얼음 빼고","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"주문","age":"10대","style":"수도권 구어체 반말","text":"나 콜라만 얼음 많이 넣어서 큰 걸로 한 잔 마실래","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"확인","age":"80대","style":"전라도 어르신 반말","text":"그래 됐다","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"거절","age":"60대","style":"강원도 존댓말","text":"아니 무슨 설탕 들은 탄산은 몸에 안 좋아서 안 시킬래요","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"추천","age":"20대","style":"수도권 반말","text":"가성비 좋은 거?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"음식질문","age":"30대","style":"강원도 존댓말","text":"치즈 스틱은 한 번 시키면 몇 조각 나오고 소스도 같이 주나요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"변경","age":"10대","style":"서울 반말","text":"두 개로 늘려","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"추가","age":"60대","style":"충청도 가족 손님 존댓말","text":"손주 놈이 새우버거 하나 더 먹고 싶다고 성화네 그거 하나만 마저 넣어 줘유","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"포장","age":"40대","style":"전라도 존댓말","text":"봉투 주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"결제","age":"20대","style":"경상도 구어체 존댓말","text":"할인 쿠폰 바코드 찍으라는데 화면 어디에다 갖다 대야 인식돼요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"옆말","age":"10대","style":"충청도 반말","text":"뭘 그리 고르냐","source":"gemini-4-neon-high"}
+{"split":"test","store":"burger","intent":"직원요청","age":"70대","style":"제주도 어르신 존댓말","text":"영수증 나오는 데서 종이가 걸렸는지 소리가 이상한데 누가 좀 봐 줍서","source":"gemini-4-neon-high"}

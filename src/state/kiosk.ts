@@ -11,7 +11,7 @@ import {Menu} from './menu'
 import {Payments} from './payment'
 import {Refunds} from './refund'
 import {Staff} from './staff'
-import {ASK_STAFF, atHome, canPhone, cleared, cutWords, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, takesCard, type Draft, type Level, type Screen, type State, type Toast} from './state'
+import {ASK_STAFF, asking, atHome, canPhone, cleared, cutWords, firstScreen, holding, isCut, nameOf, NO_CART, slow, START, takesCard, type Draft, type Level, type Screen, type State, type Toast} from './state'
 import {Store} from './store'
 import {josa, opensAt, won} from './words'
 
@@ -62,8 +62,12 @@ export class Kiosk {
   source: Source = 'TOUCH'
   private opening: Promise<Session | null> | null = null
   private toastTimer: ReturnType<typeof setTimeout> | undefined
+  /** 재등록 뒤에도 같은 기기 프로그램을 쓴다. 이전 실행의 응답은 버린다. */
+  private run: symbol | null = null
   /** 서버에 공개된 가장 새 판 */
   private newest = {catalog: 0, layout: 0}
+  /** 메뉴판과 배치가 늦게 도착해도 새 요청의 결과를 덮지 않는다. */
+  private menuRequest = 0
   private published: Layout | null = null
   private advisable = false
   private sent = ''
@@ -119,6 +123,7 @@ export class Kiosk {
 
   /** 메뉴판과 배치를 받고, 끝맺지 못한 결제를 확인한 뒤에 손님을 받는다 */
   async begin(): Promise<void> {
+    this.run = Symbol()
     try {
       await this.prepare()
     } catch (e) {
@@ -170,6 +175,8 @@ export class Kiosk {
     })
   }
   stop(): void {
+    this.run = null
+    this.sent = ''
     this.feed.stop()
     this.clock.stop()
     this.payments.stop()
@@ -185,15 +192,21 @@ export class Kiosk {
   // ── 서버가 정한 것 ──
 
   private async report(): Promise<void> {
-    const h = this.hello, m = this.talk.models, {told} = this
+    const h = this.hello, m = this.talk.models, {told, newest, run} = this
+    if (!run) return
     const answer = await this.api.health({
       appVersion: this.api.version, pendingResults: this.payments.ledger.pending,
       terminal: h?.terminal.status ?? 'ERROR', printer: h?.printer ?? 'ERROR', nfc: h?.nfc ?? 'NONE', qr: h?.qr ?? 'NONE',
       ...(m ? {voice: {state: h?.voice ?? 'ERROR', selfTestMs: this.selfTestMs}} : {}),
+    }).catch(e => {
+      if (run === this.run) throw e
+      return null
     })
+    if (!answer || run !== this.run) return
     this.api.identity.skew = Date.parse(answer.serverTime) - Date.now()
     const base = Math.min(4, Math.max(1, answer.baseLevel)) as Level
-    this.newest = {catalog: answer.catalogVersion, layout: answer.layoutVersion}
+    // 묻는 동안에 공개 알림을 받았으면 앞서 요청한 판으로 돌아가지 않는다.
+    if (this.newest === newest) this.newest = {catalog: answer.catalogVersion, layout: answer.layoutVersion}
     this.set({base, ...(atHome(this.s) && !this.s.read ? {level: base} : {})})
     this.allow(this.s.phase === 'ready' ? {...answer.capabilities, newLayout: this.s.caps.newLayout} : answer.capabilities)
     this.hear(answer.voice)
@@ -226,6 +239,7 @@ export class Kiosk {
   private selfTestMs: number | null = null
   /** 받아쓰기와 말뜻 모델을 메뉴판에 맞춰 켠다. 메뉴판이나 모델의 판이 바뀌면 다시 한다 */
   private hear(models: HealthAnswer['voice'] | null = this.talk.models): void {
+    if (!this.run) return
     this.talk.models = models
     if (!models || !this.hello || this.hello.voice === 'NONE' || !this.s.caps.voice) return
     const {catalog} = this.menu, key = JSON.stringify([catalog.storeId, catalog.catalogVersion, models])
@@ -233,20 +247,26 @@ export class Kiosk {
     this.sent = key
     this.bridge.send('voice.prepare', {catalogVersion: catalog.catalogVersion, catalog: catalog as unknown as Record<string, unknown>, stt: models.stt, nlu: models.nlu})
       .then(r => {
+        if (this.sent !== key) return
         this.selfTestMs = r.selfTestMs
         // 모델을 못 받았거나 못 켰다. 다음에 서버에 상태를 알릴 때 다시 해 본다
         if (r.state === 'ERROR') this.sent = ''
-      }, () => void (this.sent = ''))
+      }, () => { if (this.sent === key) this.sent = '' })
   }
   /** 새 메뉴판과 배치는 손님이 없을 때 갈아 끼운다 */
   private async refresh(): Promise<void> {
     if (!atHome(this.s) || this.session || this.opening) return
-    await this.use(this.newest.catalog, this.newest.layout)
+    await this.use(this.newest.catalog, this.newest.layout, true)
   }
-  private async use(catalog: number, layout: number): Promise<void> {
+  private async use(catalog: number, layout: number, idle = false): Promise<void> {
+    const {run, visit} = this
+    if (!run) return
+    const request = ++this.menuRequest
     const [c, l] = await Promise.all([
       this.menu.catalog.catalogVersion === catalog ? null : this.api.catalog(catalog), this.published!.layoutVersion === layout ? null : this.api.layout(layout),
     ])
+    if (run !== this.run || request !== this.menuRequest || visit !== this.visit) return
+    if (idle && (!atHome(this.s) || this.session || this.opening)) return
     if (c) {
       this.set({menu: new Menu(c)})
       this.hear()
@@ -306,13 +326,15 @@ export class Kiosk {
         return void (e.data.soldOut && this.cart.sweep())
       }
       case 'layout.published':
-        this.newest.layout = e.data.layoutVersion
+        this.newest = {...this.newest, layout: e.data.layoutVersion}
         return void this.refresh().catch(x => console.warn('배치', x))
       case 'catalog.published':
-        this.newest.catalog = e.data.catalogVersion
+        this.newest = {...this.newest, catalog: e.data.catalogVersion}
         return void this.refresh().catch(x => console.warn('메뉴판', x))
       case 'flags.changed':
-        return this.allow({...this.s.caps, voice: e.data.voice, handoff: e.data.handoff, camera: e.data.camera})
+        this.allow({...this.s.caps, voice: e.data.voice, handoff: e.data.handoff, camera: e.data.camera})
+        // 꺼 둔 동안 메뉴판이 바뀌었다면 다시 켜는 즉시 그 판으로 듣는다.
+        return this.hear()
       case 'accepting.changed':
         this.told++
         return this.accept(e.data)
@@ -848,7 +870,7 @@ export class Kiosk {
   private callStaff(said: string): void {
     const {s} = this, d = s.dialog, asked = said || (d?.k === 'info' && d.staff ? d.asked : d?.k === 'ask' || d?.k === 'alt' ? s.heard : '')
     const title = s.help === 'new' ? '이미 직원을 불렀어요' : s.help === 'coming' ? '직원이 가고 있어요' : '직원을 불렀어요'
-    const back = d?.k === 'msg' && d.help ? d.back ?? null : d?.k === 'ask' || d?.k === 'alt' || d?.k === 'cash' ? d : null, already = !!s.help
+    const back = d?.k === 'msg' && d.help ? d.back ?? null : d?.k === 'cash' ? d : asking(d), already = !!s.help
     this.set({
       help: s.help ?? 'new', toast: null,
       dialog: {k: 'msg', help: s.screen !== 'cash', title, text: `금방 도와드릴게요.${s.cart.itemCount && s.screen !== 'done' ? ' 담은 메뉴는 그대로 있어요.' : ''}`, no: '확인', back},

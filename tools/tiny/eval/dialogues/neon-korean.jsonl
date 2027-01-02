@@ -1,0 +1,69 @@
+{"split":"train","store":"korean","intent":"주문","age":"20대","style":"서울 단골 말투","text":"제육덮밥 하나요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"확인","age":"30대","style":"서울 존댓말","text":"맞아요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추천","age":"60대","style":"대구 사투리","text":"여기 처음 왔는데 보통 뭐 많이 묵나?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"제거","age":"30대","style":"서울 존댓말","text":"만두 빼주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"직원요청","age":"80대","style":"충청도 반말","text":"아이고 이 기계는 어디를 눌러야 되는지 하나도 모르겠네 사람 좀 불러봐","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"음식질문","age":"20대","style":"서울 존댓말","text":"순두부 많이 매워요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"거절","age":"50대","style":"전라도 사투리","text":"아니 음료수는 안 마실라요 괜찮아요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"변경","age":"30대","style":"서울 단골 말투","text":"비빔국수로 바꿀게요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"포장","age":"60대","style":"서울 존댓말","text":"집에 가져갈 건데 국물 안 새게 좀 잘 싸주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추가","age":"30대","style":"서울 단골 말투","text":"하나 더요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"주문","age":"70대","style":"서울 구어체","text":"어 버섯전골 이 인분하고 아니 잠깐 세 명이지 삼 인분으로 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"거절","age":"10대","style":"서울 반말","text":"안 해 됐어","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"음식질문","age":"50대","style":"충청도 사투리","text":"버섯전골 몇 인분이에유?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"옆말","age":"40대","style":"경기 구어체","text":"여보 애들 칼국수 하나로 나눠 먹이면 되지 않을까? 만두까지 시키면 남을 거 같은데","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"결제","age":"10대","style":"서울 구어체","text":"삼성페이요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추가","age":"30대","style":"전라도 구어체","text":"아 맞다 만두 하나만 더 넣어줘요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"변경","age":"20대","style":"서울 반말","text":"덜 맵게 바꿔줘","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"직원요청","age":"50대","style":"서울 단골 말투","text":"사장님 여기요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"확인","age":"10대","style":"서울 반말","text":"응 맞아","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"포장","age":"60대","style":"경상도 사투리","text":"싸 갈라요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"제거","age":"80대","style":"충청도 구어체","text":"아이고 손이 떨려서 잘못 눌렀네 해물파전 하나만 지워줘요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추천","age":"10대","style":"서울 반말","text":"뭐가 제일 맛있어?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"주문","age":"40대","style":"전라도 사투리","text":"칼국수 두 그릇이랑 만두 하나 시킬라요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"음식질문","age":"70대","style":"부산 사투리","text":"김치찌개 시키면 밥은 같이 나오는 거가?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추가","age":"40대","style":"서울 단골 말투","text":"공깃밥 하나 추가요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"거절","age":"80대","style":"서울 존댓말","text":"됐어요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"직원요청","age":"60대","style":"전라도 구어체","text":"직원 좀 불러줘요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"옆말","age":"20대","style":"서울 반말","text":"파전도 같이 시킬까?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"결제","age":"40대","style":"경기 존댓말","text":"영수증은 필요 없고 이 카드로 한꺼번에 계산해 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"변경","age":"80대","style":"서울 반말","text":"아 아까 잔치국수 골랐는데 생각해 보니까 뜨끈한 칼국수로 바꿀래","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"확인","age":"40대","style":"서울 구어체","text":"네 그대로 진행해 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"제거","age":"10대","style":"서울 반말","text":"그거 빼줘","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추천","age":"30대","style":"경기 존댓말","text":"애가 먹을 만한 안 매운 거 뭐 있어요?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"주문","age":"60대","style":"충청도 사투리","text":"된장찌개 하나 줘유","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"확인","age":"70대","style":"강원도 구어체","text":"비빔밥 하나에 식혜 하나 들어간 거지 어 그래 그거 맞아","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"제거","age":"50대","style":"경상도 사투리","text":"아 콜라 하나는 빼요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"음식질문","age":"30대","style":"경기 존댓말","text":"해물파전에 혹시 새우도 들어가요? 우리 애가 새우를 못 먹어서","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"결제","age":"70대","style":"전라도 사투리","text":"현금으로 낼라는데","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"옆말","age":"50대","style":"경상도 사투리","text":"엄마 이도 안 좋은데 그냥 부드러운 순두부 묵어","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"거절","age":"20대","style":"서울 존댓말","text":"아뇨 괜찮아요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추가","age":"60대","style":"강원도 존댓말","text":"음 식혜도 하나 같이 먹을까 그냥 식혜 두 병 더 추가해 주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"포장","age":"40대","style":"강원도 존댓말","text":"애들 저녁으로 가져갈 거라 비닐봉투에 따로따로 담아주세요","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"추천","age":"50대","style":"서울 구어체","text":"날이 좀 쌀쌀한데 뜨끈한 국물 있는 걸로 뭐가 괜찮을까?","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"직원요청","age":"70대","style":"경상도 사투리","text":"저기 카드가 안 먹히는데 누가 좀 와보소","source":"gemini-4-neon-high"}
+{"split":"train","store":"korean","intent":"변경","age":"40대","style":"전라도 존댓말","text":"식혜 말고 콜라로 바꿀 수 있나요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"주문","age":"20대","style":"서울 구어체","text":"잔치국수 따뜻한 걸로","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"확인","age":"70대","style":"서울 존댓말","text":"그렇게 해주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"음식질문","age":"60대","style":"강원도 구어체","text":"식혜 직접 담가요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"거절","age":"80대","style":"충청도 반말","text":"아유 나 혼자 먹는데 뭘 자꾸 더 시키래 이만하면 충분해","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"옆말","age":"10대","style":"부산 반말","text":"자리부터 잡아 놔","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"제거","age":"30대","style":"서울 단골 말투","text":"전체 취소요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"추천","age":"40대","style":"전라도 존댓말","text":"어르신 모시고 왔는데 안 짜고 속 편한 걸로 뭐가 좋을까요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"결제","age":"20대","style":"서울 구어체","text":"반반 나눠서 낼게요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"포장","age":"60대","style":"충청도 구어체","text":"남은 거 싸줘유","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"변경","age":"10대","style":"경기 존댓말","text":"매장 식사로 바꿀게요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"직원요청","age":"50대","style":"전라도 구어체","text":"저기 이모 잠깐만요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"추가","age":"70대","style":"강원도 존댓말","text":"가만있어 봐 국수만 먹으면 좀 허전하겠지 해물파전 하나 같이 먹게 추가해 주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"추천","age":"10대","style":"서울 반말","text":"인기 메뉴 뭐야?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"주문","age":"50대","style":"서울 구어체","text":"어제 술을 좀 마셔서 그런데 해장되게 순두부찌개 아주 맵게 하나 해주세요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"거절","age":"80대","style":"서울 존댓말","text":"필요 없어요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"포장","age":"30대","style":"서울 존댓말","text":"칼국수는 집에 가면 불어 터질 테니까 면이랑 육수랑 따로 포장해 주실 수 있어요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"변경","age":"50대","style":"경상도 사투리","text":"그냥 전골 말고 각자 먹게 김치찌개 하나 된장찌개 하나로 바꿀라요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"확인","age":"60대","style":"경기 구어체","text":"어 화면에 뜬 금액 보니까 딱 맞네 이대로 주문 넣어줘","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"음식질문","age":"30대","style":"서울 존댓말","text":"저기 제육덮밥에 고기 국내산 쓰는 건가요? 그리고 양이 성인 남자 먹기에 괜찮아요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"결제","age":"70대","style":"경상도 구어체","text":"아 잠깐만 지갑을 어디 뒀더라 여기 있다 상품권이랑 나머지 카드로 계산할게요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"옆말","age":"20대","style":"서울 반말","text":"우리 여기 저번에 왔을 때 먹었던 거 기억나? 그거 이름이 뭐였더라","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"제거","age":"40대","style":"부산 구어체","text":"배가 별로 안 고프다 카네 비빔국수는 그냥 빼줘요","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"직원요청","age":"30대","style":"경기 존댓말","text":"아이고 아기가 국물을 좀 쏟았는데 행주랑 물티슈 좀 가져다주실 분 계세요?","source":"gemini-4-neon-high"}
+{"split":"test","store":"korean","intent":"추가","age":"80대","style":"강원도 반말","text":"비빔밥도 같이 줘","source":"gemini-4-neon-high"}

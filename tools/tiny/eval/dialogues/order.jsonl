@@ -1,0 +1,96 @@
+{"split":"train","store":"coffee","intent":"주문","age":"20대","style":"표준어 반말","text":"아아 하나줘"}
+{"split":"train","store":"coffee","intent":"주문","age":"60대","style":"경상도 존댓말","text":"여 라떼 한 잔 뜨시게 주이소"}
+{"split":"train","store":"coffee","intent":"주문","age":"30대","style":"표준어 존댓말","text":"저기요 그 카페인 뺀 커피로 아이스 한 잔이요"}
+{"split":"train","store":"coffee","intent":"주문","age":"10대","style":"표준어 반말","text":"나 복아티 큰 거랑 초코칩 쿠키"}
+{"split":"train","store":"coffee","intent":"주문","age":"40대","style":"충청도 존댓말","text":"유자차 따뜻한 걸로 한 잔 주셔유"}
+{"split":"train","store":"coffee","intent":"주문","age":"50대","style":"표준어 존댓말","text":"에스프레소 하나하고요 아포가토도 하나 부탁합니다"}
+{"split":"train","store":"coffee","intent":"주문","age":"어린이","style":"표준어 존댓말","text":"저는 딸기우유요"}
+{"split":"train","store":"coffee","intent":"주문","age":"30대","style":"표준어 존댓말","text":"음 바닐라 라떼 차가운 거 두 잔이랑 크루아상 하나 주세요"}
+{"split":"train","store":"coffee","intent":"주문","age":"70대","style":"전라도 존댓말","text":"아따 여기 녹차도 있네 녹차 한 잔 줘요"}
+{"split":"train","store":"coffee","intent":"확인","age":"40대","style":"표준어 존댓말","text":"지금 그게 큰 컵 맞죠?"}
+{"split":"train","store":"coffee","intent":"확인","age":"10대","style":"표준어 반말","text":"내 거 두유로 했어?"}
+{"split":"train","store":"coffee","intent":"확인","age":"60대","style":"충청도 존댓말","text":"예 그렇게 해 주시면 돼유"}
+{"split":"train","store":"coffee","intent":"확인","age":"20대","style":"표준어 존댓말","text":"아까 아바라 주문한 거 들어갔나요?"}
+{"split":"train","store":"coffee","intent":"수량","age":"50대","style":"표준어 존댓말","text":"하나 주세요"}
+{"split":"train","store":"coffee","intent":"수량","age":"30대","style":"표준어 반말","text":"음 다 같이 먹을 거니까 세 조각"}
+{"split":"train","store":"coffee","intent":"수량","age":"70대","style":"경상도 존댓말","text":"거 두 잔 더 주소"}
+{"split":"train","store":"coffee","intent":"수량","age":"20대","style":"표준어 존댓말","text":"아이스는 둘이고 뜨거운 건 하나예요"}
+{"split":"train","store":"coffee","intent":"수량","age":"40대","style":"표준어 존댓말","text":"쿠키는 한 사람에 하나씩 해서 여섯 개 할게요"}
+{"split":"train","store":"coffee","intent":"옵션","age":"20대","style":"표준어 존댓말","text":"톨이요"}
+{"split":"train","store":"coffee","intent":"옵션","age":"40대","style":"전라도 존댓말","text":"얼음은 쪼까만 넣어 줘요"}
+{"split":"train","store":"coffee","intent":"옵션","age":"10대","style":"표준어 반말","text":"샷 하나 더 넣어 줘"}
+{"split":"train","store":"coffee","intent":"옵션","age":"60대","style":"표준어 존댓말","text":"우유 말고 그 콩으로 만든 두유 있죠 그걸로요"}
+{"split":"train","store":"coffee","intent":"옵션","age":"30대","style":"표준어 존댓말","text":"그란데로 하고 바닐라 시럽도 추가해 주세요"}
+{"split":"train","store":"coffee","intent":"옵션","age":"50대","style":"경상도 반말","text":"마이 안 달게 해도"}
+{"split":"train","store":"burger","intent":"주문","age":"어린이","style":"표준어 존댓말","text":"저 치즈볼이요"}
+{"split":"train","store":"burger","intent":"주문","age":"20대","style":"표준어 반말","text":"감튀 하나랑 제로 콜라 줘"}
+{"split":"train","store":"burger","intent":"주문","age":"40대","style":"경상도 존댓말","text":"불고기버거 두 개 하고예 사이다 한 잔 주이소"}
+{"split":"train","store":"burger","intent":"주문","age":"60대","style":"표준어 존댓말","text":"여기 사진에 나온 새우 들어간 햄버거 그거 하나만 줘요"}
+{"split":"train","store":"burger","intent":"주문","age":"10대","style":"표준어 존댓말","text":"어 저는 핫 치킨버거 세트로 할래요"}
+{"split":"train","store":"burger","intent":"주문","age":"30대","style":"표준어 존댓말","text":"더블 치즈버거 하나는 단품 하나는 라지 세트에 음료는 콜라로요"}
+{"split":"train","store":"burger","intent":"주문","age":"50대","style":"충청도 존댓말","text":"치킨 텐더도 하나 시켜 볼까유?"}
+{"split":"train","store":"burger","intent":"주문","age":"70대","style":"표준어 반말","text":"나도 애들 먹는 딸기콘 하나"}
+{"split":"train","store":"burger","intent":"주문","age":"20대","style":"표준어 존댓말","text":"그럼 에그 베이컨버거에 치즈 추가해서 단품으로 부탁드릴게요"}
+{"split":"train","store":"burger","intent":"확인","age":"30대","style":"표준어 존댓말","text":"네 맞아요 그거요"}
+{"split":"train","store":"burger","intent":"확인","age":"60대","style":"경상도 존댓말","text":"세트에 감자튀김도 같이 나오는 기지예?"}
+{"split":"train","store":"burger","intent":"확인","age":"10대","style":"표준어 반말","text":"피클 뺀 거 확실해?"}
+{"split":"train","store":"burger","intent":"확인","age":"40대","style":"표준어 존댓말","text":"아니요 제가 말한 건 더블 불고기버거인데요"}
+{"split":"train","store":"burger","intent":"수량","age":"어린이","style":"표준어 반말","text":"하나 더"}
+{"split":"train","store":"burger","intent":"수량","age":"50대","style":"표준어 존댓말","text":"아 그건 두 개면 됩니다"}
+{"split":"train","store":"burger","intent":"수량","age":"20대","style":"표준어 존댓말","text":"너겟이랑 핫윙 하나씩이요"}
+{"split":"train","store":"burger","intent":"수량","age":"30대","style":"표준어 반말","text":"앞에 시킨 거까지 다 해서 네 개야"}
+{"split":"train","store":"burger","intent":"수량","age":"60대","style":"전라도 존댓말","text":"거 콜라는 세 잔만 주쇼"}
+{"split":"train","store":"burger","intent":"옵션","age":"40대","style":"표준어 존댓말","text":"단품으로 할게요"}
+{"split":"train","store":"burger","intent":"옵션","age":"10대","style":"표준어 반말","text":"제로로"}
+{"split":"train","store":"burger","intent":"옵션","age":"30대","style":"표준어 존댓말","text":"두 개 중에 하나만 양파 빼 주시겠어요?"}
+{"split":"train","store":"burger","intent":"옵션","age":"50대","style":"전라도 존댓말","text":"소스는 많이 뿌리지 말고 쬐끔만 해 줘요"}
+{"split":"train","store":"burger","intent":"옵션","age":"20대","style":"표준어 존댓말","text":"아 네 패티 한 장 더 넣어 주시고요 피클은 빼 주세요"}
+{"split":"train","store":"burger","intent":"옵션","age":"70대","style":"충청도 존댓말","text":"그냥 버거만 주셔유"}
+{"split":"train","store":"korean","intent":"주문","age":"70대","style":"경상도 존댓말","text":"잔치국시 한 그릇 말아 주이소"}
+{"split":"train","store":"korean","intent":"주문","age":"30대","style":"표준어 존댓말","text":"저희 버섯전골 삼 인분에 공깃밥 두 개 주세요"}
+{"split":"train","store":"korean","intent":"주문","age":"20대","style":"표준어 반말","text":"된찌 하나만"}
+{"split":"train","store":"korean","intent":"주문","age":"60대","style":"전라도 반말","text":"나는 제육덮밥 매콤허게 하나 줘"}
+{"split":"train","store":"korean","intent":"주문","age":"40대","style":"표준어 존댓말","text":"김치찌개 하나하고 순두부찌개 하나요 둘 다 보통맛으로 주세요"}
+{"split":"train","store":"korean","intent":"주문","age":"어린이","style":"표준어 존댓말","text":"고기만두 먹고 싶어요"}
+{"split":"train","store":"korean","intent":"주문","age":"50대","style":"충청도 존댓말","text":"일단 해물파전 한 장부터 주세유"}
+{"split":"train","store":"korean","intent":"주문","age":"10대","style":"표준어 존댓말","text":"아 그럼 비빔국수로 할게요"}
+{"split":"train","store":"korean","intent":"주문","age":"30대","style":"표준어 존댓말","text":"밥 먹고 식혜도 먹을 건데 식혜 두 그릇 같이 시킬게요"}
+{"split":"train","store":"korean","intent":"확인","age":"60대","style":"표준어 존댓말","text":"예 고기 든 만두요"}
+{"split":"train","store":"korean","intent":"확인","age":"40대","style":"전라도 존댓말","text":"밥은 따로 시켜야 되는 거여요?"}
+{"split":"train","store":"korean","intent":"확인","age":"20대","style":"표준어 반말","text":"그거 안 매운 걸로 된 거지?"}
+{"split":"train","store":"korean","intent":"확인","age":"50대","style":"표준어 존댓말","text":"전골이 몇 인분으로 들어가 있습니까?"}
+{"split":"train","store":"korean","intent":"수량","age":"30대","style":"표준어 존댓말","text":"저희 네 명이요"}
+{"split":"train","store":"korean","intent":"수량","age":"70대","style":"경상도 반말","text":"밥 한 공기만 더 도"}
+{"split":"train","store":"korean","intent":"수량","age":"10대","style":"표준어 존댓말","text":"아 한 접시요 같이 나눠 먹을 거라서요"}
+{"split":"train","store":"korean","intent":"수량","age":"50대","style":"표준어 존댓말","text":"사이다 한 병 콜라 두 병입니다"}
+{"split":"train","store":"korean","intent":"수량","age":"20대","style":"표준어 반말","text":"두 그릇 아니 세 그릇으로 해 줘"}
+{"split":"train","store":"korean","intent":"옵션","age":"40대","style":"경상도 존댓말","text":"순하게 해 주이소 애가 먹을 깁니다"}
+{"split":"train","store":"korean","intent":"옵션","age":"60대","style":"표준어 존댓말","text":"맵기는 그냥 보통으로"}
+{"split":"train","store":"korean","intent":"옵션","age":"20대","style":"표준어 존댓말","text":"전골에 밥 추가 안 할게요"}
+{"split":"train","store":"korean","intent":"옵션","age":"30대","style":"표준어 반말","text":"하나는 맵게 나머진 안 맵게"}
+{"split":"train","store":"korean","intent":"옵션","age":"50대","style":"충청도 존댓말","text":"우린 얼큰한 게 좋아유 매운맛으로 해 줘유"}
+{"split":"train","store":"korean","intent":"옵션","age":"70대","style":"표준어 존댓말","text":"거기다가 밥도 두 공기 붙여 줘요"}
+{"split":"test","store":"coffee","intent":"주문","age":"50대","style":"표준어 존댓말","text":"혹시 얼그레이 있으면 뜨거운 걸로 부탁해요"}
+{"split":"test","store":"coffee","intent":"주문","age":"20대","style":"경상도 반말","text":"오늘은 커피 말고 청포도 에이드 마실란다"}
+{"split":"test","store":"coffee","intent":"주문","age":"30대","style":"표준어 존댓말","text":"회의 때 마시게 콜드브루 넷이랑 오렌지 주스 둘 전부 큰 사이즈로 준비해 주세요"}
+{"split":"test","store":"coffee","intent":"확인","age":"70대","style":"표준어 존댓말","text":"카페인이 없는 쪽이 디카페인이랬죠?"}
+{"split":"test","store":"coffee","intent":"수량","age":"10대","style":"표준어 반말","text":"와플 딱 두 개만 담아"}
+{"split":"test","store":"coffee","intent":"수량","age":"40대","style":"충청도 존댓말","text":"아 맞다 한 분 더 오신댜 다섯 잔으로 바꿔 주세유"}
+{"split":"test","store":"coffee","intent":"옵션","age":"60대","style":"전라도 존댓말","text":"찬 건 속이 시려서 그러는디 얼음 없이도 돼요?"}
+{"split":"test","store":"coffee","intent":"옵션","age":"20대","style":"표준어 존댓말","text":"방금 고른 헤이즐넛만 샷 추가요"}
+{"split":"test","store":"burger","intent":"주문","age":"40대","style":"표준어 존댓말","text":"크리스피 치킨버거 먹을게요 음료는 사이다로 해서 세트 주세요"}
+{"split":"test","store":"burger","intent":"주문","age":"어린이","style":"표준어 반말","text":"엄마는 소프트콘 나는 초코콘"}
+{"split":"test","store":"burger","intent":"주문","age":"60대","style":"경상도 존댓말","text":"저 맨 끝에 토마토 비프버거라 카는 거 하나 주실랍니까?"}
+{"split":"test","store":"burger","intent":"확인","age":"30대","style":"표준어 존댓말","text":"방금 고른 음료가 설탕 안 든 콜라 맞나요?"}
+{"split":"test","store":"burger","intent":"수량","age":"70대","style":"표준어 존댓말","text":"그중에 세트로 먹을 사람은 저 혼자예요"}
+{"split":"test","store":"burger","intent":"수량","age":"20대","style":"표준어 존댓말","text":"치즈 스틱 한 개로는 모자라겠다 세 개로 늘려 주세요"}
+{"split":"test","store":"burger","intent":"옵션","age":"50대","style":"충청도 존댓말","text":"제 건 양파랑 피클 둘 다 안 들어가게 좀 해 주실래유?"}
+{"split":"test","store":"burger","intent":"옵션","age":"10대","style":"표준어 반말","text":"어어 세트 큰 걸로 갈래"}
+{"split":"test","store":"korean","intent":"주문","age":"30대","style":"표준어 반말","text":"점심은 가볍게 칼국수로 할래"}
+{"split":"test","store":"korean","intent":"주문","age":"60대","style":"전라도 존댓말","text":"우리 둘이 비빔밥 묵을라요 김치만두도 곁들여서 한 접시 내줘요"}
+{"split":"test","store":"korean","intent":"주문","age":"10대","style":"표준어 존댓말","text":"친구가 불고기덮밥으로 시켜 달래요"}
+{"split":"test","store":"korean","intent":"확인","age":"50대","style":"표준어 존댓말","text":"제가 분명히 순두부라고 했는데 왜 된장찌개가 떠요?"}
+{"split":"test","store":"korean","intent":"수량","age":"40대","style":"경상도 존댓말","text":"냄비는 하나면 되고예 둘이 먹을 만큼만 주이소"}
+{"split":"test","store":"korean","intent":"수량","age":"어린이","style":"표준어 반말","text":"내 동생 것도 세면 다섯이야"}
+{"split":"test","store":"korean","intent":"옵션","age":"70대","style":"표준어 존댓말","text":"청양고추 먹으면 속이 쓰리니 제일 덜 매운 걸로 줘요"}
+{"split":"test","store":"korean","intent":"옵션","age":"20대","style":"표준어 존댓말","text":"밥은 빼려고 했는데 그냥 인원수대로 세 공기 추가할게요"}

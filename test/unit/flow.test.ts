@@ -297,7 +297,7 @@ describe('말로 주문', () => {
     k.act('start', 'DINE_IN')
     await k.cart.add([AME])
     expect(k.s.cart.itemCount).toBe(1)
-    bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'cohere-2.0', nlu: null})
+    bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'tinyasr-ko', nlu: null})
     heard.get('online')!()
     await settle()
     expect(bridge.count('voice.prepare')).toBe(asked + 1)

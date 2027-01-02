@@ -5,14 +5,19 @@ import {codeOf} from '../api'
 import type {HealthAnswer, VoiceContext, VoiceOps, VoiceResult, VoiceThen} from '../api/schema'
 import type {BridgeEvents} from '../bridge/messages'
 import type {Kiosk} from '../state/kiosk'
-import {canTalk, type Screen} from '../state/state'
+import {asking, canTalk, type Screen} from '../state/state'
 
 const SILENCE_MS = 800
 const MOST_MS = 15_000
 /** 말이 끝나고 이만큼 지나면 기다리지 않는다. 늦게 온 답은 버린다 */
 const ANSWER_MS = 4000
+/** 앞의 말을 푸느라 이보다 오래 기다린 말은 하지 않는다. 한참 뒤에 엉뚱하게 담기지 않게 한다 */
+const LATE_MS = 10_000
 /** 알리는 창을 닫는 말. “아니요”처럼 그만두는 말(voice-hints.json)로도 닫는다 */
 const SEEN = ['알겠어요', '알겠습니다', '알았어요', '그대로 둘게요', '닫아 주세요']
+const THANKS = /^(?:네|예|응|아|어|음|아이고)*(?:고맙|고마워|감사)(?:습니다|합니다|해요|요)?$/
+/** 직원을 부른 창에서 부르지 말라는 말 */
+const NO_STAFF = /(?:직원|사람|부르|안).{0,6}(?:괜찮|됐|필요없|말|안불러|부르지)|^(?:아니에요|아니예요|아니요?|아뇨|아)*(?:이제)?(?:됐어요?|됐습니다|괜찮아요?|괜찮습니다|취소요?|취소해(?:줘요?|주세요))$/
 /** 이만큼 아무 말이 없으면 그만 듣는다 */
 const QUIET_MS = 30_000
 const SCREEN: Partial<Record<Screen, VoiceContext['screen']>> = {idle: 'IDLE', kinds: 'KINDS', menu: 'MENU', option: 'OPTION', more: 'MORE', review: 'REVIEW', pay: 'PAY', fail: 'PAY', cash: 'CASH', done: 'DONE'}
@@ -22,8 +27,10 @@ type Heard = Pick<BridgeEvents['voice.heard'], 'utteranceId' | 'text' | 'similar
 export class Talk {
   on = false
   models: HealthAnswer['voice'] | null = null
-  private latest = ''
   private working = false
+  /** 말한 차례대로 하나씩 푼다. 그만 들으면 turn 이 바뀌어, 줄 서 있던 말은 하지 않는다 */
+  private line: Promise<void> = Promise.resolve()
+  private turn = 0
   private readonly done = new Set<string>()
   /** 함께 말한 나머지. 앞의 일이 끝난 뒤 차례로 보인다 */
   private rest: VoiceThen = []
@@ -52,7 +59,7 @@ export class Talk {
   stop(): void {
     clearTimeout(this.quiet)
     clearTimeout(this.fade)
-    this.latest = ''
+    this.turn++
     this.rest = []
     if (!this.on) return
     this.on = false
@@ -67,7 +74,10 @@ export class Talk {
   }
   state({state}: BridgeEvents['voice.state']): void {
     // 첫 화면에는 시간을 재는 것이 없다. 지나가는 사람의 말로 계속 켜져 있지 않게 한다
-    if (state === 'HEARING' && this.k.s.screen !== 'idle') this.awake()
+    if (state === 'HEARING' && this.k.s.screen !== 'idle') {
+      this.awake()
+      if (this.on) this.k.clock.heard()
+    }
     if (!this.on || this.working) return
     // 새로 말하기 시작했거나, 사람 말이 아니어서 아무것도 오지 않고 끝났으면 보이던 글을 지운다
     this.k.set({hearing: state, ...(state === 'HEARING' || (state === 'LISTENING' && this.k.s.hearing !== 'LISTENING') ? {live: ''} : {})})
@@ -85,23 +95,28 @@ export class Talk {
     if (text) this.fade = setTimeout(() => this.k.set({live: ''}), voiceLine.heardMs)
   }
 
-  async heard({utteranceId, text, similar}: Heard): Promise<void> {
-    const {k} = this, {visit} = k
-    if (!this.on || this.done.has(utteranceId)) return
-    this.done.add(utteranceId)
+  heard(said: Heard): Promise<void> {
+    const {k, turn} = this, {visit} = k, at = Date.now()
+    if (!this.on || this.done.has(said.utteranceId)) return Promise.resolve()
+    this.done.add(said.utteranceId)
+    if (!said.text) return Promise.resolve()
+    const fresh = () => visit === k.visit && turn === this.turn
+    return this.line = this.line.then(() => (fresh() && Date.now() - at < LATE_MS ? this.take(said, fresh) : undefined)).catch(() => {})
+  }
+  private async take({utteranceId, text, similar}: Heard, fresh: () => boolean): Promise<void> {
+    const {k} = this
     if (!text) return
-    if (this.seen(text)) {
-      k.act('close', undefined, 'VOICE')
+    const act = this.seen(text)
+    if (act) {
+      k.act(act, undefined, 'VOICE')
       return this.show(text)
     }
-    const fresh = () => visit === k.visit && this.latest === utteranceId
-    this.latest = utteranceId
     this.working = true
     clearTimeout(this.fade)
     k.set({live: text, hearing: 'WRITING'})
     try {
       const r = await this.within(this.resolve({utteranceId, text, similar}))
-      // 그 사이에 손님이 직접 바꿨거나 새로 말했으면 따르지 않는다
+      // 그 사이에 손님이 직접 바꿨으면 따르지 않는다
       if (fresh() && r.expectedRevision === k.s.cart.revision) {
         if (r.next === 'RETRY') k.say(r.speak)
         else {
@@ -114,20 +129,18 @@ export class Talk {
     } catch (e) {
       if (fresh()) this.failed(e)
     } finally {
-      if (fresh()) {
-        this.latest = ''
-        if (this.on) this.show(text)
-      }
+      if (fresh() && this.on && this.k.s.live === text) this.show(text)
       this.working = false
       if (this.on) k.set({hearing: 'LISTENING'})
     }
   }
-  /** 창의 ‘알겠어요’, ‘네’를 말로 누른 것인가 */
-  private seen(text: string): boolean {
-    const d = this.k.s.dialog, {yes, no} = hints.short, is = (words: string[]) => words.some(w => plain(w) === plain(text))
-    if (d?.k === 'msg') return !!d.time && is(yes)
+  /** 창의 ‘알겠어요’, ‘네’, ‘부르기 취소’를 말로 누른 것인가 */
+  private seen(text: string): 'close' | 'uncall' | null {
+    const d = this.k.s.dialog, {yes, no} = hints.short, is = (words: string[]) => words.some(w => plain(w) === plain(text)), thanks = THANKS.test(plain(text))
+    if (d?.k === 'msg' && d.help) return NO_STAFF.test(plain(text)) ? 'uncall' : is([...SEEN, ...yes]) || thanks ? 'close' : null
+    if (d?.k === 'msg') return d.time && is(yes) ? 'close' : null
     // 담거나 직원을 부르겠느냐는 단추가 함께 있으면 “네”가 무엇에 한 대답인지 알 수 없다
-    return d?.k === 'info' && (is([...SEEN, ...no]) || (!d.staff && !d.add && !d.items.length && !d.lines.length && is(yes)))
+    return d?.k === 'info' && (is([...SEEN, ...no]) || thanks || (!d.staff && !d.add && !d.items.length && !d.lines.length && is(yes))) ? 'close' : null
   }
   private within<T>(job: Promise<T>): Promise<T> {
     return Promise.race([job, new Promise<never>((_, no) => setTimeout(() => no(new Error('VOICE_TIMEOUT')), ANSWER_MS))])
@@ -135,12 +148,15 @@ export class Talk {
   private async resolve({utteranceId, text, similar}: Heard): Promise<VoiceResult> {
     const {k, models} = this, session = await k.open()
     if (!session) throw new Error('세션 없음')
-    const {s} = k, d = s.dialog, device = models?.nlu === 'DEVICE', told = d?.k === 'info' ? d.question : null
+    const {s} = k, {draft} = s, device = models?.nlu === 'DEVICE', told = s.dialog?.k === 'info' ? s.dialog.question : null
+    // 값을 알려 주는 창이나 직원을 부른 창이 위에 떠 있어도, 아래에서 묻던 것에 답할 수 있다
+    const d = asking(s.dialog)
     const about = {
       screen: SCREEN[s.screen] ?? 'MENU',
-      focus: s.draft && {itemId: s.draft.itemId, options: s.draft.options},
-      pending: d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : told ? {questionId: told, groupId: null, optionIds: []} : null,
-      lastChange: s.cart.lastChange,
+      focus: draft && !draft.lineId ? {itemId: draft.itemId, options: draft.options} : null,
+      pending: told ? {questionId: told, groupId: null, optionIds: []} : d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : null,
+      // 담은 메뉴를 고치는 화면이면 “큰 컵으로 바꿔 주세요”는 그 줄을 두고 한 말이다
+      lastChange: draft?.lineId && s.cart.lastChange ? {...s.cart.lastChange, lineId: draft.lineId, addedQuantity: 0} : s.cart.lastChange,
     }
     // 알림에 이어서 하는 말은 서버가 앞의 말을 기억해 먼저 푼다. 해석기에는 묻는 것이 없다고 알린다
     const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, pending: told ? null : about.pending, cart: s.cart}})).ops as VoiceOps) : null
@@ -205,25 +221,41 @@ export class Talk {
         return this.side(r, r.heardText)
     }
   }
+  private askAgain(d: NonNullable<ReturnType<typeof asking>>): void {
+    this.k.set({dialog: d})
+    this.k.say(d.q.speak)
+  }
   /** 담은 메뉴를 바꾸지 않는 것들 */
   private side(r: VoiceThen[number] | Extract<VoiceResult, {next: 'TELL' | 'POINT' | 'OPEN_PAYMENT' | 'STAFF' | 'RETRY'}>, heard: string): void {
-    const {k} = this
+    const {k} = this, ask = asking(k.s.dialog)
     switch (r.next) {
       case 'TELL':
       case 'RETRY': {
+        const topic = 'topic' in r ? r.topic : null
+        // 고르던 메뉴가 있는데 “메뉴를 골라 주세요”라고 하면 헷갈린다. 묻던 것을 다시 묻는다
+        if (topic === 'EMPTY_CART' && ask) return this.askAgain(ask)
+        // 그만두겠다는 말은 창을 닫는 것으로, 모르는 말은 아래 한 줄로 답한다. 새 창을 띄우지 않는다
+        if (topic === 'KEPT') k.set({dialog: null, heard: ''})
+        if (topic === 'KEPT' || topic === 'OTHER') {
+          this.show(topic === 'KEPT' ? r.title ?? r.speak : r.speak)
+          break
+        }
         const tell = r.next === 'TELL' && 'utteranceId' in r ? r : null
         k.set({heard, toast: null, dialog: {
           k: 'info', title: r.title ?? r.speak, text: r.text ?? '', items: tell?.items ?? [], add: tell?.addable ?? null,
-          staff: 'staffSuggested' in r && !!r.staffSuggested, asked: heard, back: null,
+          staff: 'staffSuggested' in r && !!r.staffSuggested, asked: heard, back: ask,
           question: tell?.questionId ?? null, lines: tell?.lineIds ?? [],
         }})
         break
       }
+      // 묻던 것이 남았으면 그 창을 둔 채 다시 묻는다. 고르던 메뉴를 잃지 않게 한다
       case 'POINT':
+        if (ask) return this.askAgain(ask)
         k.set({dialog: null, heard: '', point: r.target === 'PAY_BUTTON' ? '여기를 누르세요' : null})
         if (r.target !== 'PAY_BUTTON') k.flash({title: r.speak})
         break
       case 'OPEN_PAYMENT':
+        if (ask) return this.askAgain(ask)
         k.set({dialog: null, heard: ''})
         return k.act({REVIEW: 'review', PAY: 'pay', CARD: 'card', CASH: 'cash'}[r.screen ?? 'PAY'], undefined, 'VOICE')
       case 'STAFF':

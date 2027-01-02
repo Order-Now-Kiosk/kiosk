@@ -74,7 +74,7 @@ export function listener(ear: Ear) {
   let following = false
   let calm = steady()
   /** 말이 멈춘 사이에 미리 받아 적은 것. 그대로 끝나면 이것을 쓴다 */
-  let early: {length: number; text: Promise<string>} | null = null
+  let early: {length: number; lessonId: number; text: Promise<string>} | null = null
 
   const write = async (sound: Float32Array) => {
     const from = performance.now(), text = await writer.write(sound).catch(() => '')
@@ -101,10 +101,10 @@ export function listener(ear: Ear) {
       next = sound
       return void follow()
     }
-    const mine = speech
+    const mine = speech, {lessonId} = writer
     next = null
-    early = {length: sound.length, text: write(sound)}
-    void early.text.then(text => mine === speech && text && ear.partial(text))
+    early = {length: sound.length, lessonId, text: write(sound)}
+    void early.text.then(text => mine === speech && lessonId === writer.lessonId && text && ear.partial(text))
   }
 
   async function cut(turn: typeof now, message: FromEar) {
@@ -119,7 +119,10 @@ export function listener(ear: Ear) {
     if (message.type === 'noise') return ear.hearing('LISTENING')
     const from = performance.now()
     ear.hearing('WRITING')
-    const text = await (ready?.length === message.sound.length ? ready.text : write(message.sound))
+    // 미리 적은 뒤나 적는 중에 메뉴판이 바뀌면 같은 소리를 새 판으로 다시 듣는다.
+    const {lessonId} = writer
+    let text = await (ready?.length === message.sound.length && ready.lessonId === lessonId ? ready.text : write(message.sound))
+    if (now === turn && lessonId !== writer.lessonId) text = await write(message.sound)
     if (now !== turn) return
     if (text) ear.heard(text, Math.round(performance.now() - from))
     else ear.hearing('LISTENING')
