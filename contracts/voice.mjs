@@ -74,8 +74,8 @@ const picked=(ops,p)=>p?.kind==='WHICH_ITEM'?ops.filter(o=>['ADD','CHANGE'].incl
 /* 하려던 일을 하지 못하고 멈췄는가 */
 const halted=r=>r.next==='RETRY'||r.next==='TELL'&&['NOT_IN_CART','TOO_MANY','NO_SUCH_OPTION','WHICH'].includes(r.topic);
 /** 떠 있는 물음에 대답했는가. 서버는 그때 그 물음을 지나간 것으로 적는다. r 은 decide 의 결과다.
-    대답은 했는데 함께 말한 일 때문에 멈췄으면 아직 떠 있다. “차갑게 주시고 쿠키는 빼 주세요”에서 쿠키가 없어도 고르던 커피를 버리지 않는다 */
-export const answered=(ops,p,r)=>!!p&&(ops.some(o=>o.op==='ANSWER')||picked(ops,p).length>0)&&!(r&&(told(p)?r.next==='RETRY':halted(r)));
+    “다 취소해 주세요”로 창이 닫혀도(KEPT) 지나간 것이다. 대답은 했는데 함께 말한 일 때문에 멈췄으면 아직 떠 있다. “차갑게 주시고 쿠키는 빼 주세요”에서 쿠키가 없어도 고르던 커피를 버리지 않는다 */
+export const answered=(ops,p,r)=>!!p&&(ops.some(o=>o.op==='ANSWER')||picked(ops,p).length>0||!told(p)&&r?.topic==='KEPT')&&!(r&&(told(p)?r.next==='RETRY':halted(r)));
 /** 글이 낱말 모음들로 차례대로, 남김없이 나뉘는가. 모음은 [낱말, '*' 몇 번이든 | '?' 없어도 됨 | '1' 꼭 한 번].
     갈 수 있는 자리를 모두 들고 앞에서부터 한 번만 훑는다. 낱말이 서로 겹쳐도(‘그거’와 ‘그’, ‘거’) 긴 말에서 느려지지 않는다 */
 const reach=(s,from,[word,how])=>{const out=new Set(how==='1'?[]:from),todo=[...from];while(todo.length){const p=todo.pop();for(let e=p+1;e<=s.length&&e<=p+16;e++)if(!out.has(e)&&word.test(s.slice(p,e))){out.add(e);if(how==='*')todo.push(e)}}return out};
@@ -345,8 +345,8 @@ const PROOF={
  FULFILLMENT:/포장|가져|가지고|갖고|싸|들고|테이크|투고|매장|여기서|먹고|먹을|홀에/,
  REMOVE:/빼|뺄|뺀|뺐|삭제|제외|제거|덜|줄이|없|지우|지워|지울|취소|말고|말구|말아|말자|하지마|시키지|무르|물러|물려|물릴|치우|치워|내려|안|됐|싫|그만|남기|남겨|대신|아니|아냐|줄여|만(?:주|할|해|요|으로)/,
  GUIDE:/어디|어떻게|어떡|어째|뭐|뭘|눌러|누르|안돼|안되|몰라|모르/};
-/** 부르지 말라는 말. “직원은 괜찮아요” */
-const NO_STAFF=/(?:직원|사람|사장님?|점원)(?:분)?(?:은|는|을|를|도|까지)?(?:안|괜찮|됐|필요없|말고|부르지|불러(?:지|도))/;
+/** 부르지 말라는 말. “직원은 괜찮아요”, “직원 안 불러도 돼요”. “직원 불러도 돼요?”, “직원 안 계세요?”는 불러 달라는 말이다 */
+const NO_STAFF=/(?:직원|사람|사장님?|점원)(?:분)?(?:은|는|을|를|도|까지)?(?:굳이|꼭|따로|지금|이제|아직|그냥)*(?:안(?!(?:계|보[이여]|나[오와]|[오와있])(?![가-힣]{0,2}도(?!와)))|괜찮|됐|필요없|말고|부르지|부를필요)/;
 /* new_N 은 목록에서 N 번째로 담는 것이다 */
 const newOf=o=>/^new_/.test(o.lineId||'')?+o.lineId.slice(4):0;
 /* “하나는”처럼 v 개를 따로 말한 횟수. “두 잔 다”는 나눈 것이 아니다 */
@@ -505,6 +505,8 @@ export function decide(ops,ctx){
  const {seed,pending,screen='MENU'}=ctx,before=clone(ctx.cart||[]),last=ctx.lastChange,item=id=>seed.items.find(i=>i.itemId===id),group=id=>seed.groups.find(g=>g.groupId===id);
  const retry=(reason,more={})=>({next:'RETRY',reason,cart:before,...more}),tell=(more)=>({next:'TELL',cart:before,...more});
  if(!ops.length&&!ctx.keep)return retry('NOT_UNDERSTOOD');
+ /* 묻던 메뉴를 그만두고 창을 닫는다. 함께 물어본 것(then)에는 그래도 답한다. “아메리카노 하나 주고 화장실 어디예요?” 담은 것이 없으면 결제로는 가지 않는다 */
+ const spare=then=>(then||[]).filter(t=>t.next!=='OPEN_PAYMENT'||before.length).map(t=>t.target==='PAY_BUTTON'&&!before.length?{...t,target:'MENU'}:t),drop=then=>{const l=spare(then);return tell({topic:'KEPT',...(l.length?{then:l}:{})})};
  const cart=clone(before),fresh=[],steps=[],follow=[];let ask=null,stop=null,undo=false;
  /* 이름을 말하지 않고 방금 담은 줄을 고치는가. 그때는 방금 담은 만큼만 고친다 */
  const recent=(l,o)=>last?.lineId===l.lineId&&last.addedQuantity>0&&!itemNames(item(l.itemId)).some(n=>plain(o.said).includes(n));
@@ -538,7 +540,7 @@ export function decide(ops,ctx){
   /* 묻는 메뉴를 다시 시켰다. 개수와 선택을 고친다. ‘더’, ‘또’, ‘추가’를 붙였을 때만 더한다 */
   if(same&&!/더|또|추가/.test(t))return rest.some(newOf)||moved(same.quantity)?retry('NOT_UNDERSTOOD'):go(chain(all.map(o=>o===it?{...one(null,same),which:it.which}:o),rest.filter(o=>o!==same)));
   /* 다른 것을 더 시켰다. 함께 들고 다시 묻는다. 말고, 아니로 고쳐 말했으면 묻던 것만 버린다. 모두 취소하거나 물어보기만 한 말은 아래에서 본다 */
-  if(rest.some(o=>o.op==='CLEAR')&&!before.length)return tell({topic:'KEPT'});
+  if(rest.some(o=>o.op==='CLEAR')&&!before.length){const asks=all.filter(o=>['ASK','GUIDE','STAFF'].includes(o.op)),r=asks.length?decide(asks,{...ctx,text:'',pending:null,keep:null}):null,{cart:_,then=[],...one}=r||{};return drop([...(pending.keep?.then||[]),...(r?[one,...then]:[])])}
   if(!rest.some(o=>['CLEAR','UNDO'].includes(o.op))&&rest.some(o=>['ADD','CHANGE','MORE','REMOVE','RESTORE','KEEP','FULFILLMENT'].includes(o.op))){const out=/말고|대신|아니(?!면)|그냥|됐고|취소/.test(t)&&!/도(?:\d|[가-힣]{1,6}(?:주|줘|요)|$)/.test(t),r=go(chain(out?putAt(all,k,[]):all,rest),{text:out?ctx.text:''});return r.topic==='WHICH_ITEM'?{...r,kept:true}:r}}
  /* 두 메뉴가 함께 쓰는 이름으로 시켰다. 함께 말한 것을 모두 들고 어느 것인지 묻는다 */
  const twin=ops.find(o=>o.which&&o.op!=='ASK');if(twin){if(ops.some(o=>o.op==='ANSWER'))return retry('NOT_UNDERSTOOD');
@@ -550,7 +552,7 @@ export function decide(ops,ctx){
   const tries=twin.which.map(itemId=>()=>decide(putAt(list,ops.indexOf(twin),[{...twin,which:null,itemId}]),{seed,cart:before,screen,text:'',hints:ctx.hints,keep}));let first=null;
   if(tries.every(f=>{const r=f();first??=r;return halted(r)}))return first;
   return tell({topic:'WHICH_ITEM',items:twin.which,word:twin.name,ops:list,...(keep?{keep}:{})})}
- if(open&&ops.some(o=>o.op==='CLEAR')&&!before.length)return tell({topic:'KEPT'});
+ if(open&&ops.some(o=>o.op==='CLEAR')&&!before.length)return drop(pending.then);
  if(open&&doing.length&&!ops.some(o=>['CLEAR','UNDO'].includes(o.op))){
   const t=plain(ctx.text),called=id=>itemNames(item(id)).some(n=>t.includes(n)),adds=doing.filter(o=>o.op==='ADD'),line=asked(pending),others=pending.held.filter(l=>l!==line);
   const more=/더|또|추가/.test(t),also=more||adds.some(o=>o.itemId&&itemNames(item(o.itemId)).some(n=>t.includes(n+'도'))),only=adds.some(o=>o.itemId&&itemNames(item(o.itemId)).some(n=>t.includes(n+'만')))&&/말고|아니|그냥|됐고|취소/.test(t);
@@ -566,8 +568,8 @@ export function decide(ops,ctx){
    if(!a.lineIds)return retry('NOT_UNDERSTOOD');if(!a.lineIds.length)return tell({topic:'NOT_IN_CART',name:a.name||null});if(a.sure===false)return tell({topic:'WHICH',items:before.filter(l=>a.lineIds.includes(l.lineId)).map(l=>l.itemId),lineIds:a.lineIds,op:pending.op});
    return decide(pending.op.op==='REMOVE'&&!a.quantity&&a.lineIds.length===before.length?[{op:'CLEAR'}]:a.lineIds.map(lineId=>({...pending.op,lineId,...(pending.op.op==='REMOVE'?{name:null,count:a.quantity??pending.op.count??null}:{})})),{...ctx,pending:null})}
   /* 묻던 메뉴를 그만둔다. 함께 말한 다른 메뉴까지 버리지 않는다. 남은 것이 없으면 창만 닫는다 */
-  if(a.accepted===false&&!told(pending)&&pending.held?.length){const more=ops.filter(o=>o.op!=='ANSWER'),left=more.some(o=>['CLEAR','UNDO'].includes(o.op))||/(?:싹|몽땅|전부|모두|다)(?:를|을)?(?:취소|빼|뺄|안|그만|필요없|지워|됐)/.test(plain(ctx.text||''))?{held:[],steps:[],then:[]}:without(a.index!=null?pending.held[a.index]:asked(pending));
-   return more.length||left.held.length||left.steps.length?decide(more,{...ctx,pending:null,keep:left}):tell({topic:'KEPT'})}
+  if(a.accepted===false&&!told(pending)&&pending.held?.length){const more=ops.filter(o=>o.op!=='ANSWER'),left=more.some(o=>['CLEAR','UNDO'].includes(o.op))||/(?:싹|몽땅|전부|모두|다)(?:를|을)?(?:취소|빼|뺄|안|그만|필요없|지워|됐)/.test(plain(ctx.text||''))?{held:[],steps:[],then:spare(pending.then)}:without(a.index!=null?pending.held[a.index]:asked(pending));
+   return more.length||left.held.length||left.steps.length?decide(more,{...ctx,pending:null,keep:left}):drop(pending.then)}
   const held=clone(pending.held||[]),now=held[a.index??(held.length?pending.held.indexOf(asked(pending)):0)];
   /* 물음이 떠 있는데 메뉴나 개수를 고쳐 말했다. 이미 고른 것은 새 메뉴에도 있으면 그대로 둔다 */
   if(a.itemId){const ids=item(a.itemId).groupIds;for(const s of pending.steps||[])if(s.for===now.itemId)s.for=a.itemId;now.itemId=a.itemId;now.options=Object.fromEntries(Object.entries(now.options).filter(([g])=>ids.includes(g)))}if(a.quantity)now.quantity=a.quantity;

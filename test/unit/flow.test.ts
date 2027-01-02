@@ -413,9 +413,9 @@ describe('말로 주문', () => {
     })
   })
   it('메뉴와 함께 물어본 것은, 메뉴를 안 담겠다고 해도 바로 이어서 답한다. 나중에 다른 창을 닫을 때 뜨지 않는다', async () => {
-    const {k, server} = await openShop(), ANSWER = 'POST /v1/voice/questions/:id/answer', kept = {topic: 'KEPT', title: '네, 그대로 둘게요'}
+    const {k, server} = await openShop(), ANSWER = 'POST /v1/voice/questions/:id/answer'
     const ask = {questionId: `qst_${ulid()}`, itemId: 'ame', easyName: '아메리카노', groupId: 'temp', question: '차갑게 드릴까요?', options: []}
-    const toilet = {next: 'TELL', topic: 'PLACE', title: '화장실', text: '직원에게 물어봐 주세요.', speak: '화장실은 직원에게 물어봐 주세요.', staffSuggested: true}
+    const toilet = {next: 'TELL', topic: 'PLACE', title: '화장실', text: '직원에게 물어봐 주세요.', speak: '화장실은 직원에게 물어봐 주세요.', staffSuggested: true}, kept = {topic: 'KEPT', title: '네, 그대로 둘게요', then: [toilet]}
     const reply = async (text: string, body: object) => {
       const h = heard(text)
       server.next.set(RESOLVE, async () => ({status: 200, body: {...tell(h.utteranceId, k.s.cart.revision, body), heardText: text}}))
@@ -442,6 +442,13 @@ describe('말로 주문', () => {
       k.act('close')
       expect(k.s.dialog).toBeNull()
     }
+    // 담은 것이 없으면 서버가 결제를 뺀다. 기억해 둔 것으로 결제 화면에 가지 않는다
+    await reply('아메리카노 하나 주고 결제할게요', {next: 'ASK', ...ask, then: [{next: 'OPEN_PAYMENT', screen: 'REVIEW', speak: ''}]})
+    await reply('안 담을래요', {topic: 'KEPT', title: '네, 그대로 둘게요'})
+    expect([k.s.dialog, k.s.screen]).toEqual([null, 'menu'])
+    await reply('와플 얼마예요?', {topic: 'PRICE', title: '크림 와플 값이에요', items: ['waf']})
+    k.act('close')
+    expect([k.s.dialog, k.s.screen]).toEqual([null, 'menu'])
     // 눌러서 한 답을 서버가 받지 못했으면 묻던 것과 함께 지운다
     await reply('아메리카노 하나 주고 화장실 어디예요?', {next: 'ASK', ...ask, then: [toilet]})
     server.next.set(ANSWER, async () => ({status: 404, body: {code: 'NOT_FOUND', message: ''}}))

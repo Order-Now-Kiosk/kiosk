@@ -562,7 +562,7 @@ export type VoiceContext = {
   nlu: string | null
 }
 
-/** 함께 말한 나머지. “라떼 하나 주고 화장실 어디예요?”면 담은 뒤에 이것을 차례로 보인다. 되묻는 중이면 답을 다 들은 뒤에 보인다 */
+/** 함께 말한 나머지. “라떼 하나 주고 화장실 어디예요?”면 담은 뒤에 이것을 차례로 보인다. 되묻는 중이면 답을 다 들은 뒤에 보인다. 묻던 메뉴를 그만둔 TELL(KEPT)에도 붙는다 */
 export type VoiceThen = Array<{
   next: "TELL" | "POINT" | "OPEN_PAYMENT" | "STAFF" | "RETRY"
   speak: string
@@ -663,7 +663,7 @@ export type VoiceResult = {
   then?: VoiceThen
 } | {
   next: "TELL"
-  /** 무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다. WHICH 는 담은 줄 가운데, WHICH_ITEM 은 이름을 함께 쓰는 메뉴 가운데 어느 것인지 묻는다 */
+  /** 무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫고 then 이 있으면 이어서 보이고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다. WHICH 는 담은 줄 가운데, WHICH_ITEM 은 이름을 함께 쓰는 메뉴 가운데 어느 것인지 묻는다 */
   topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "WHICH_ITEM" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
   utteranceId: string
   /** 화면에 보여 줄, 들은 말 */

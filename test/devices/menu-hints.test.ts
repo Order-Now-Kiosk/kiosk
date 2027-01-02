@@ -25,10 +25,10 @@ describe('매장 메뉴판으로 만드는 받아쓰기 힌트', () => {
     expect(lesson(shop()).near.words.some(w => w.kind === 'menu' || w.kind === 'option')).toBe(false)
   })
 
-  it('가게에서 겹치는 별칭은 엉뚱한 메뉴의 교정 후보로 쓰지 않는다', () => {
-    const {near} = lesson(shop(item('딸기 케이크', ['케이크']), item('초코 케이크', ['케 이크'])))
-    expect(near.known).toContain('케이크')
-    expect(near.words.filter(w => w.kind === 'menu').map(w => w.text)).not.toContain('케이크')
+  it('두 메뉴가 함께 쓰는 이름도 잘못 들으면 되찾는다. 어느 메뉴인지는 서버가 묻는다', () => {
+    const {near} = lesson(shop(item('딸기 타르트', ['타르트']), item('레몬 타르트', ['타르트'])))
+    const found = new Near(near.words, near.known, TINY).candidates('타르투 두 개 주세요').menus
+    expect(found.map(m => m.menu)).toEqual(['타르트'])
   })
 
   it('매장명이 아닌 메뉴판에서 이름을 고르고 줄바꿈·자모 분리를 정리한다', () => {

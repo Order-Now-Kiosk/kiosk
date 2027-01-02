@@ -108,6 +108,12 @@ describe('말로 주문', () => {
       await k.tap('close')
       await k.k.locator('.dlg').waitFor({state: 'detached'})
     }
+    // 담은 것이 없으면 결제로 가지 않는다
+    await k.hear('아메리카노 하나 주고 결제할게요')
+    await k.tap('askno')
+    await k.k.locator('.dlg').waitFor({state: 'detached'})
+    await k.sees('네, 그대로 둘게요')
+    expect(await k.has('item', 'ame')).toBe(true)
     await k.holds(0, 0)
     await k.close()
   })
@@ -447,20 +453,12 @@ describe('AC-05v: 주문하는 동안 메뉴판이 바뀌었을 때', () => {
 })
 
 describe('AC-05y: 두 메뉴가 같은 이름을 쓸 때', () => {
-  /** 생크림 케이크의 다른 이름 ‘케이크’를 초코 케이크에도 붙여 두고 한다 */
+  /** 커피집의 생크림 케이크와 초코 케이크는 모두 ‘케이크’라고도 부른다 */
   async function cakes(level: 1 | 4, run: (k: Kiosk) => Promise<void>, ready: (k: Kiosk) => Promise<void> = async k => k.tap('mic')): Promise<void> {
-    const k = await Kiosk.open(), share = async (on: boolean) => {
-      await edit(k, {cakec: ({aliases}) => ({aliases: [...aliases.filter(n => n !== '케이크'), ...(on ? ['케이크'] : [])]})})
-      await k.load()
-    }
-    await share(true)
-    try {
-      await k.start(level)
-      await ready(k)
-      await run(k)
-    } finally {
-      await share(false)
-    }
+    const k = await Kiosk.open()
+    await k.start(level)
+    await ready(k)
+    await run(k)
     await k.close()
   }
   const none = (k: Kiosk) => expect.poll(() => k.k.locator('.dlg').count()).toBe(0)

@@ -205,6 +205,8 @@ export class Talk {
     const {k} = this
     k.source = 'VOICE'
     if ('then' in r && r.then) this.rest = [...r.then]
+    // 묻던 메뉴를 그만뒀으면 남은 것도 서버가 정한다. 담은 것이 없으면 결제는 빠진다
+    else if (r.next === 'TELL' && r.topic === 'KEPT') this.rest = []
     switch (r.next) {
       case 'ADD':
         if (await k.cart.add(r.lines.map(l => l.selection), {actionId: r.actionId, spoken: true})) this.next()

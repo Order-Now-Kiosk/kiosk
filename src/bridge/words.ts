@@ -1,6 +1,6 @@
 // 받아 적은 글을 메뉴판에 맞춰 바로잡고(voice.mjs), 짧은 말의 뜻을 규칙으로 푼다.
 import hints from '../../contracts/voice-hints.json' with {type: 'json'}
-import {fixNames, hintList, plain, quickOps} from '../../contracts/voice.mjs'
+import {fixNames, hintList, quickOps} from '../../contracts/voice.mjs'
 import type {Kind, Word} from '../devices/near'
 import {josa, toward} from '../state/words.ts'
 
@@ -59,24 +59,21 @@ export function nearWords(catalog: Record<string, unknown>): {words: Word[]; kno
   const {alternatives} = catalog as unknown as Menu
   const all = (kind: Kind, texts: string[]) => texts.map((text): Word => ({text, kind}))
   const options = groups.flatMap(g => g.options.flatMap(o => [o.name.replace(/\s*\(.*/, ''), o.easyName]))
-  // 서로 다른 메뉴가 공유하는 별칭은 들은 그대로 두되 둘 중 하나로 유도하지 않는다.
-  const menus = items.map(i => [i.name, i.easyName, ...i.aliases].map(clean))
-  const owners = new Map<string, number>()
-  for (const names of menus) for (const name of new Set(names.map(plain))) owners.set(name, (owners.get(name) ?? 0) + 1)
-  const shared = (s: string) => owners.get(plain(s))! > 1
+  // 두 메뉴가 함께 쓰는 이름도 되찾는다. 글만 바로잡는 것이고, 어느 메뉴인지는 서버가 묻는다.
+  const menus = items.flatMap(i => [i.name, i.easyName, ...i.aliases].map(clean))
   const units = [...new Set(['개', '잔', '컵', '인분', ...items.map(i => i.unit)])]
   // 결제·취소·직원 호출은 발음이 비슷하다는 이유로 새로 만들면 안 된다.
   const say = hints.say.filter(t => !/취소|결제|직원/.test(t))
   return {
     words: [
-      ...all('menu', menus.flat().filter(n => !shared(n))),
+      ...all('menu', menus),
       // 한 글자(톨, 핫)는 아무 말에나 비슷하므로 조사를 붙인다.
       ...all('option', options.map(t => (t.length > 1 ? t : toward(t)))),
       ...all('count', COUNTS.flatMap(n => units.map(u => `${n} ${u}`))),
       ...all('say', [...say, '얼마', '몇 개', '하나만', '한 잔이요']),
     ],
     known: [
-      ...menus.flat().filter(shared), ...hints.phrases, '교체', '결제 안', '결제하지', '사이드', '하나씩', '대신에', '아까 거', ...hints.say, ...hints.filler, ...hints.cancel, ...Object.values(hints.numbers).flat(), ...Object.values(hints.short).flat(), ...alternatives.flatMap(a => a.names),
+      ...hints.phrases, '교체', '결제 안', '결제하지', '사이드', '하나씩', '대신에', '아까 거', ...hints.say, ...hints.filler, ...hints.cancel, ...Object.values(hints.numbers).flat(), ...Object.values(hints.short).flat(), ...alternatives.flatMap(a => a.names),
       // '두 명이요'의 '명이'를 잘라 '두 병이요'로 바꿔 보지 않는다.
       ...COUNTS.flatMap(n => ['사람', '명', '분'].flatMap(u => ['', '이요', '이에요', '입니다'].map(end => `${n} ${u}${end}`))),
     ],
