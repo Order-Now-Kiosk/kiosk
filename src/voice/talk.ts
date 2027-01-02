@@ -5,7 +5,9 @@ import {codeOf} from '../api'
 import type {HealthAnswer, VoiceContext, VoiceOps, VoiceResult, VoiceThen} from '../api/schema'
 import type {BridgeEvents} from '../bridge/messages'
 import type {Kiosk} from '../state/kiosk'
+import {priceText} from '../screens/Grid'
 import {asking, canTalk, type Screen} from '../state/state'
+import {won} from '../state/words'
 
 const SILENCE_MS = 800
 const MOST_MS = 15_000
@@ -150,16 +152,17 @@ export class Talk {
     if (!session) throw new Error('세션 없음')
     const {s} = k, {draft} = s, device = models?.nlu === 'DEVICE', told = s.dialog?.k === 'info' ? s.dialog.question : null
     // 값을 알려 주는 창이나 직원을 부른 창이 위에 떠 있어도, 아래에서 묻던 것에 답할 수 있다
-    const d = asking(s.dialog)
+    const d = asking(s.dialog), other = told ?? (d?.k === 'which' ? d.q.questionId : null)
+    // 해석기가 아는 물음은 선택지를 묻는 것과 권하는 것뿐이다. 알림과 ‘어떤 메뉴로 드릴까요?’에 하는 말은 서버가 앞의 말을 기억해 먼저 푼다
+    const asked = d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : null
     const about = {
       screen: SCREEN[s.screen] ?? 'MENU',
       focus: draft && !draft.lineId ? {itemId: draft.itemId, options: draft.options} : null,
-      pending: told ? {questionId: told, groupId: null, optionIds: []} : d?.k === 'ask' ? {questionId: d.q.questionId, groupId: d.q.groupId, optionIds: d.q.options.map(o => o.optionId)} : d?.k === 'alt' ? {questionId: d.q.questionId, groupId: null, optionIds: []} : null,
+      pending: other ? {questionId: other, groupId: null, optionIds: []} : asked,
       // 담은 메뉴를 고치는 화면이면 “큰 컵으로 바꿔 주세요”는 그 줄을 두고 한 말이다
       lastChange: draft?.lineId && s.cart.lastChange ? {...s.cart.lastChange, lineId: draft.lineId, addedQuantity: 0} : s.cart.lastChange,
     }
-    // 알림에 이어서 하는 말은 서버가 앞의 말을 기억해 먼저 푼다. 해석기에는 묻는 것이 없다고 알린다
-    const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, pending: told ? null : about.pending, cart: s.cart}})).ops as VoiceOps) : null
+    const ops = device ? ((await k.bridge.send('voice.interpret', {utteranceId, text: text!, context: {...about, pending: asked, cart: s.cart}})).ops as VoiceOps) : null
     return k.api.resolveVoice({
       sessionId: session.sessionId, cartId: s.cart.cartId, expectedRevision: s.cart.revision, utteranceId, catalogVersion: k.menu.catalog.catalogVersion,
       ...about, text: text!, similar: similar ?? null, ops, stt: models?.stt ?? null, nlu: device ? (models.modelVersion ?? 'DEVICE') : null,
@@ -176,7 +179,7 @@ export class Talk {
 
   /** 되물은 것에 눌러서 답했다. 말로 답한 것과 같은 결과가 나온다 */
   async answer(body: {optionId?: string; accepted?: boolean}): Promise<void> {
-    const {k} = this, d = k.s.dialog, {visit} = k, question = d?.k === 'ask' || d?.k === 'alt' ? d.q.questionId : d?.k === 'info' ? d.question : null
+    const {k} = this, d = k.s.dialog, {visit} = k, question = !d ? null : 'q' in d ? d.q.questionId : d.k === 'info' ? d.question : null
     if (this.working || !question) return
     this.working = true
     try {
@@ -217,6 +220,12 @@ export class Talk {
       case 'OFFER':
         k.set({dialog: r.next === 'ASK' ? {k: 'ask', q: r} : {k: 'alt', q: r}, heard: r.heardText, toast: null})
         return k.say(r.speak)
+      case 'TELL': {
+        const {questionId, items} = r
+        if (r.topic !== 'WHICH_ITEM' || !questionId || !items?.length) return this.side(r, r.heardText)
+        k.set({dialog: {k: 'which', q: {...r, questionId, items}}, heard: r.heardText, toast: null})
+        return k.say(r.speak)
+      }
       default:
         return this.side(r, r.heardText)
     }
@@ -261,6 +270,8 @@ export class Talk {
       case 'STAFF':
         return k.act('staff', 'askedText' in r ? r.askedText : undefined, 'VOICE')
     }
-    k.say(r.speak)
+    // 묻던 것이 아래에 있으면 메뉴를 눌러 고를 수 없어 읽어 주지 않는다. 이름과 값을 여기서 말한다
+    const shown = ask && r.next === 'TELL' && 'items' in r && r.items && r.items.length > 1 ? r.items.flatMap(id => k.menu.item(id) ?? []).filter(i => !r.speak.includes(won(i.priceWon))) : []
+    k.say([r.speak, ...shown.map(i => `${i.easyName} ${priceText(i.priceWon, k.menu.varies(i), 4)}.`)].join(' '))
   }
 }

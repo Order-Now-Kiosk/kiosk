@@ -24,3 +24,8 @@
 .idle .dlg .ear{border-top:4px solid #2f45ff;border-radius:0}.idle.hc .dlg .ear{border-color:#ffe04a}
 /* 묻는 창에서 함께 들고 있는 다른 메뉴. 메뉴 이름 바로 아래에 붙인다 */
 .dlg p.also{margin-top:-22px;color:var(--ink)}
+/* 묻던 것이 아래에 있을 때 보여 주기만 하는 메뉴. 단추로 보이지 않게 바탕을 뺀다 */
+.ex.pk3>div{display:grid;justify-items:center;align-content:start;gap:12px;text-align:center;padding:12px 8px;font-size:44px;font-weight:700;line-height:1.2}
+/* “어떤 메뉴로 드릴까요?” 메뉴가 많아 창에 다 안 들어가면 이 자리만 올리고 내린다 */
+.k .dlg .opts{flex:0 1 auto;padding:0}.dlg .below{border-radius:20px}
+.ex.pk3.pair{grid-template-columns:1fr 1fr;gap:24px}.ex.pk3.pair>*{font-size:52px;padding:32px 20px}.ex.pk3.pair .art{height:260px}.ex.pk3.pair .price{font-size:50px}

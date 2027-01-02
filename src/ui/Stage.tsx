@@ -70,7 +70,7 @@ export function Stage({view, onAct}: {view: View; onAct: (a: string, v?: string)
   const tap = (a: string, v?: string) => {
     if (!guard.current.take(performance.now(), a, v, s.level)) return
     if (a === 'below') {
-      const o = root.current!.querySelector('.opts')
+      const o = root.current!.querySelector('.dlg .opts') ?? root.current!.querySelector('.opts')
       return o?.scrollBy({top: o.clientHeight * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'})
     }
     onAct(a, v)

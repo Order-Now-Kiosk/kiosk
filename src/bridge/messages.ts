@@ -157,7 +157,7 @@ export interface BridgeCommands {
       ok: true
     }
   }
-  /** 켜졌을 때, 메뉴판이나 모델의 판이 바뀌었을 때 */
+  /** 켜졌을 때, 매장이 바뀌었을 때(판 번호가 같아도), 메뉴판이나 모델의 판이 바뀌었을 때, 꺼 둔 말로 주문을 다시 켰을 때. 메뉴판은 손님이 없을 때 바꾼다 */
   "voice.prepare": {
     payload: {
       catalogVersion: number

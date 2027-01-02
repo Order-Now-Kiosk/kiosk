@@ -1,19 +1,13 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest'
 import {Kiosk, launch, quit, won, type Level} from './kiosk'
-import {owner} from './owner'
+import {edit, owner} from './owner'
 import {phone} from './phone'
 
 beforeAll(launch)
 afterAll(quit)
 
 /** 메뉴 하나를 몇 개까지 담을지 바꾸고 메뉴판을 공개한다 */
-async function limit(k: Kiosk, itemId: string, maxQuantity: number): Promise<void> {
-  const ok = await owner(k), store = '/v1/stores/coffee'
-  const draft = await ok('GET', `${store}/catalog-draft`) as {publishedVersion: number; items: Array<{revision: number; value: {itemId: string}}>}
-  const {revision, value} = draft.items.find(i => i.value.itemId === itemId)!
-  await ok('PUT', `${store}/items/${itemId}`, {...value, maxQuantity}, revision)
-  await ok('POST', `${store}/catalog/publish`, {expectedCatalogVersion: draft.publishedVersion})
-}
+const limit = (k: Kiosk, itemId: string, maxQuantity: number) => edit(k, {[itemId]: () => ({maxQuantity})})
 const resting = async (k: Kiosk) => expect(await k.lights()).toContain('카드 단말기 · 쉬는 중')
 
 describe('한 번에 1개까지인 메뉴', () => {

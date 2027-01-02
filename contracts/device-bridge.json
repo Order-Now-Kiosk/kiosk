@@ -819,7 +819,7 @@
     {
       "type": "voice.prepare",
       "dir": "to-bridge",
-      "when": "켜졌을 때, 메뉴판이나 모델의 판이 바뀌었을 때",
+      "when": "켜졌을 때, 매장이 바뀌었을 때(판 번호가 같아도), 메뉴판이나 모델의 판이 바뀌었을 때, 꺼 둔 말로 주문을 다시 켰을 때. 메뉴판은 손님이 없을 때 바꾼다",
       "payload": {
         "type": "object",
         "additionalProperties": false,
@@ -906,7 +906,7 @@
           "nlu": "ax-voice-3"
         }
       },
-      "note": "voice-hints.json 과 메뉴판으로 힌트 목록을 만들고, 3초짜리 시험 녹음을 받아 적어 본다. 1.5초를 넘기면 TOO_SLOW 다."
+      "note": "voice-hints.json 과 메뉴판으로 힌트 목록을 만들고, 3초짜리 시험 녹음을 받아 적어 본다. 1.5초를 넘기면 TOO_SLOW 다. 켜지는 동안 새 메뉴판이 오면 마지막 판을 익힌 뒤에 READY 다. 못 익히면 ERROR 이고, 앞 판으로 듣지 않는다."
     },
     {
       "type": "voice.start",
@@ -1071,7 +1071,7 @@
           "ms": 14
         }
       },
-      "note": "화면은 받은 ops 를 고치지 않고 resolveVoice 에 싣는다. TELL 알림이 떠 있을 때의 pending 은 null 로 넘긴다. pending 이 null 이면 해석기는 ANSWER 를 내지 않는다. 알림에 이어서 하는 말은 서버가 voice.mjs 의 followOps 로 먼저 푼다. resolveVoice 에는 알림의 questionId 를 pending 에 넣는다."
+      "note": "화면은 받은 ops 를 고치지 않고 resolveVoice 에 싣는다. TELL 알림이 떠 있으면 그 아래에서 묻던 것을 넘기고, 없으면 null 로 넘긴다. ‘어떤 메뉴로 드릴까요?’(WHICH_ITEM)를 묻는 중에도 null 이다. pending 이 null 이면 해석기는 ANSWER 를 내지 않는다. 알림에 이어서 하는 말은 서버가 voice.mjs 의 followOps 로 먼저 푼다. resolveVoice 에는 알림의 questionId 를 pending 에 넣는다."
     },
     {
       "type": "app.alive",

@@ -868,7 +868,7 @@ export class Kiosk {
   }
   /** 한 번 부르면 직원이 끝낼 때까지 같은 요청이다. 물어보던 창은 닫지 않고 돌아온다 */
   private callStaff(said: string): void {
-    const {s} = this, d = s.dialog, asked = said || (d?.k === 'info' && d.staff ? d.asked : d?.k === 'ask' || d?.k === 'alt' ? s.heard : '')
+    const {s} = this, d = s.dialog, asked = said || (d?.k === 'info' && d.staff ? d.asked : d && 'q' in d ? s.heard : '')
     const title = s.help === 'new' ? '이미 직원을 불렀어요' : s.help === 'coming' ? '직원이 가고 있어요' : '직원을 불렀어요'
     const back = d?.k === 'msg' && d.help ? d.back ?? null : d?.k === 'cash' ? d : asking(d), already = !!s.help
     this.set({

@@ -13,3 +13,26 @@ export async function owner(k: Kiosk): Promise<(method: string, path: string, bo
   headers['authorization'] = `Bearer ${tokens.accessToken}`
   return ok
 }
+
+interface Item {
+  itemId: string
+  aliases: string[]
+}
+interface Draft {
+  publishedVersion: number
+  categories: {revision: number; value: Array<{categoryId: string; itemIds: string[]}>}
+  items: Array<{revision: number; value: Item}>
+}
+
+/** 점주가 메뉴를 고쳐 메뉴판을 내보낸다. 편집본에 없던 메뉴는 모든 칸을 적어 주고, 놓을 음식 종류는 shelf 에 적는다 */
+export async function edit(k: Kiosk, changes: Record<string, (now: Item) => object>, shelf?: string): Promise<void> {
+  const ok = await owner(k), store = `/v1/stores/${k.storeId}`
+  const {publishedVersion, categories, items} = await ok('GET', `${store}/catalog-draft`) as Draft
+  for (const [itemId, change] of Object.entries(changes)) {
+    const {revision, value} = items.find(i => i.value.itemId === itemId) ?? {revision: 0, value: {itemId, aliases: []}}
+    await ok('PUT', `${store}/items/${itemId}`, {...value, ...change(value)}, revision)
+  }
+  const added = Object.keys(changes).filter(id => !categories.value.some(c => c.itemIds.includes(id)))
+  if (shelf && added.length) await ok('PUT', `${store}/categories`, {categories: categories.value.map(c => (c.categoryId === shelf ? {...c, itemIds: [...c.itemIds, ...added]} : c))}, categories.revision)
+  await ok('POST', `${store}/catalog/publish`, {expectedCatalogVersion: publishedVersion})
+}

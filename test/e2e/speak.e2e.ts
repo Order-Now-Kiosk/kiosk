@@ -1,6 +1,7 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest'
 import {fileURLToPath} from 'node:url'
 import {Kiosk, launch, quit, won, type StoreId} from './kiosk'
+import {edit} from './owner'
 
 beforeAll(launch)
 afterAll(quit)
@@ -387,6 +388,152 @@ describe('말로 주문', () => {
     }
     await k.close()
   })
+})
+
+describe('AC-05v: 주문하는 동안 메뉴판이 바뀌었을 때', () => {
+  it('그 손님은 보던 메뉴판 그대로 마치고, 다음 손님은 새 메뉴를 바로 말로 담는다', async () => {
+    const k = await talking('korean')
+    const punch = {itemId: 'punch', name: '수정과', easyName: '수정과', aliases: [], priceWon: 3500, unit: '그릇', serving: null, note: null, tag: null, hideQuantity: false, maxQuantity: 20, photoId: null, photoWhen: [], groupIds: [], facts: {hot: 0, rice: null, coffee: null}}
+    /** 식혜를 그만 팔고 수정과를 판다 */
+    const swap = (on: boolean) => edit(k, {punch: () => ({...punch, active: on}), sik: () => ({active: !on})}, 'drk')
+    await k.hear('비빔밥 하나 주세요')
+    await k.holds(1, 9500)
+    try {
+      await swap(true)
+      await k.tap('cat', 5)
+      await k.sees('식혜')
+      await k.not('수정과')
+      await k.hear('수정과 한 그릇 주세요')
+      await k.hear('비빔밥 하나 더요')
+      await k.holds(2, 19000)
+      await k.toPay()
+      await k.insert()
+      await k.sees('이제 카드를 빼 주세요')
+      await k.remove()
+      await k.paper()
+      await k.tap('reset')
+      await k.start(1)
+      await k.tap('cat', 5)
+      await k.sees(`수정과 ${won(3500)}`)
+      await k.not('식혜')
+      await k.tap('mic')
+      await k.hear('수정과 한 그릇 주세요')
+      await k.holds(1, 3500)
+      await k.hear('식혜 한 그릇 주세요')
+      await k.hear('비빔밥 하나 주세요')
+      await k.holds(2, 13000)
+    } finally {
+      await swap(false)
+    }
+    await k.close()
+  })
+})
+
+describe('AC-05y: 두 메뉴가 같은 이름을 쓸 때', () => {
+  /** 생크림 케이크의 다른 이름 ‘케이크’를 초코 케이크에도 붙여 두고 한다 */
+  async function cakes(level: 1 | 4, run: (k: Kiosk) => Promise<void>, ready: (k: Kiosk) => Promise<void> = async k => k.tap('mic')): Promise<void> {
+    const k = await Kiosk.open(), share = async (on: boolean) => {
+      await edit(k, {cakec: ({aliases}) => ({aliases: [...aliases.filter(n => n !== '케이크'), ...(on ? ['케이크'] : [])]})})
+      await k.load()
+    }
+    await share(true)
+    try {
+      await k.start(level)
+      await ready(k)
+      await run(k)
+    } finally {
+      await share(false)
+    }
+    await k.close()
+  }
+  const none = (k: Kiosk) => expect.poll(() => k.k.locator('.dlg').count()).toBe(0)
+  it('하나를 골라 담지 않고 사진, 이름, 값을 보이며 묻는다. 말로 답해도 눌러서 답해도 말한 개수대로 담긴다', () => cakes(1, async k => {
+    await k.hear('케이크 두 조각이요')
+    await k.sees('어떤 메뉴로 드릴까요?', '‘케이크’라고 부르는 메뉴가 두 가지예요', '딸기 생크림 케이크 6,000원', '초코 케이크 6,000원', '안 담을래요')
+    expect(await k.k.locator('.dlg [data-a="askans"] img').count()).toBe(2)
+    await k.holds(0, 0)
+    await k.hear('초코요')
+    await k.holds(2, 12000)
+    await k.hear('케이크 하나 주세요')
+    await k.tap('askans', 'cakeb')
+    await k.holds(3, 18000)
+    await k.hear('케이크 하나 주세요')
+    await k.sees('어떤 메뉴로 드릴까요?')
+    await k.hear('초코 하나 딸기 두 개 주세요')
+    await k.holds(6, 36000)
+  }))
+  it('‘안 담을래요’를 누르거나 말하면 묻던 것만 그만둔다', () => cakes(1, async k => {
+    await k.hear('케이크 하나 주세요')
+    await k.tap('askno')
+    await none(k)
+    await k.holds(0, 0)
+    await k.hear('케이크 하나 주세요')
+    await k.sees('어떤 메뉴로 드릴까요?')
+    await k.hear('안 담을래요')
+    await none(k)
+    await k.holds(0, 0)
+    await k.hear('쿠키 하나하고 케이크 하나 주세요')
+    await k.tap('askno')
+    await k.holds(1, 2500)
+  }))
+  it('함께 시킨 것을 창에 적어 두고, 값을 묻거나 추천을 묻거나 결제하자고 해도 물음을 잃지 않는다', () => cakes(1, async k => {
+    await k.hear('케이크 하나 주세요')
+    await k.sees('어떤 메뉴로 드릴까요?')
+    await k.not('함께 담을게요')
+    await k.hear('쿠키도 하나 주세요')
+    await k.sees('초코 쿠키도 함께 담을게요')
+    await k.hear('추천해 주세요')
+    await k.sees('많이 드시는 메뉴는', '담고 싶은 메뉴는 이름을 말씀해 주세요')
+    expect([await k.has('infopick'), await k.k.locator('.dlg .pk3 img').count()]).toEqual([false, 3])
+    await k.tap('close')
+    await k.sees('초코 쿠키도 함께 담을게요')
+    await k.hear('결제할게요')
+    await k.sees('어떤 메뉴로 드릴까요?')
+    await k.holds(0, 0)
+    await k.hear('초코 케이크로 할게요')
+    await k.holds(2, 8500)
+  }))
+  it('다 팔린 메뉴는 누를 수 없고, 모두 팔렸으면 묻지 않는다', () => cakes(1, async k => {
+    try {
+      await k.dummy('PUT', 'stock/coffee/item:cakeb', {soldOut: true})
+      await k.hear('케이크 하나 주세요')
+      await k.sees('딸기 생크림 케이크 다 팔렸어요')
+      expect([await k.button('askans', 'cakeb').isDisabled(), await k.button('askans', 'cakec').isDisabled()]).toEqual([true, false])
+      await k.tap('askno')
+      await none(k)
+      await k.dummy('PUT', 'stock/coffee/item:cakec', {soldOut: true})
+      await k.hear('케이크 하나 주세요')
+      await k.sees('오늘 다 팔렸어요')
+      await k.not('어떤 메뉴로 드릴까요?')
+      await k.holds(0, 0)
+    } finally {
+      for (const id of ['cakeb', 'cakec']) await k.dummy('PUT', `stock/coffee/item:${id}`, {soldOut: false})
+    }
+  }))
+  it('이어폰을 꽂으면 물음과 메뉴를 읽어 주고, 키패드로 고른다', () => cakes(4, async k => {
+    const last = async () => (await k.heardAloud()).at(-1) ?? '', hears = (...texts: string[]) => Promise.all(texts.map(t => expect.poll(last, {timeout: 15_000}).toContain(t)))
+    await k.hear('케이크 하나 주세요')
+    await hears('어떤 메뉴로 드릴까요? 딸기 생크림 케이크, 초코 케이크가 있어요.', '딸기 생크림 케이크, 6,000원. 3개 중 1번째.')
+    await k.press('다음')
+    await hears('초코 케이크, 6,000원. 3개 중 2번째.')
+    await k.press('다음')
+    await hears('안 담을래요. 3개 중 3번째.')
+    // 눌러서 고를 수 없는 메뉴는 이름과 값까지 읽는다
+    await k.hear('추천해 주세요')
+    await hears('아메리카노 3,500원부터. 우유 커피 4,500원부터. 딸기 우유 4,800원부터.', '알겠어요')
+    await k.press('앞 화면')
+    await hears('어떤 메뉴로 드릴까요? ‘케이크’라고 부르는 메뉴가 두 가지예요.')
+    await k.press('앞 화면')
+    await none(k)
+    await k.hear('케이크 하나 주세요')
+    await hears('딸기 생크림 케이크, 6,000원. 3개 중 1번째.')
+    await k.press('고르기')
+    await k.sees('6,000원')
+    await none(k)
+  }, async k => {
+    await k.press('이어폰 꽂기')
+    await k.tap('mic')
+  }))
 })
 
 describe('소리로 주문', () => {

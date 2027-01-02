@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {ulid} from '../../src/bridge/ulid'
 import type {VoiceResult} from '../../src/api/schema'
+import type {Dialog} from '../../src/state/state'
 import {FakeBridge} from '../fakes/devices'
 import {FakeServer} from '../fakes/server'
 import {fakeClock, openShop, pass, settle, toPay} from '../fakes/kiosk'
@@ -323,6 +324,88 @@ describe('말로 주문', () => {
     const {body} = server.sent(RESOLVE).at(-1)!, told = bridge.sent.filter(m => m.type === 'voice.interpret').at(-1)!
     expect(body).toMatchObject({pending: {questionId: question, groupId: null, optionIds: []}})
     expect(told.payload).toMatchObject({context: {pending: null}})
+  })
+  it('물음 위에 뜬 알림에 하는 말은 그 알림의 번호와 함께 보내고, 해석기에는 그 아래에서 묻던 것을 알린다', async () => {
+    const server = new FakeServer(), bridge = new FakeBridge(), asked = `qst_${ulid()}`, notice = `qst_${ulid()}`
+    server.models = {stt: 'DEVICE', nlu: 'DEVICE', modelVersion: 'm1', modelUrl: null, modelSha256: null}
+    bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'tiny', nlu: 'm1'})
+    bridge.on['voice.interpret'] = () => ({ops: []})
+    const {k} = await openShop({server, bridge})
+    k.act('start', 'DINE_IN')
+    await settle()
+    k.act('mic')
+    const ask = {k: 'ask', q: {questionId: asked, groupId: 'temp', options: [{optionId: 'ice'}, {optionId: 'hot'}]}} as unknown as Dialog
+    k.set({dialog: {k: 'info', title: '어떤 메뉴를 뺄까요?', text: '', items: [], add: null, staff: false, asked: '', back: ask, question: notice, lines: []}})
+    await k.talk.heard(heard('쿠키요'))
+    expect(server.sent(RESOLVE).at(-1)!.body).toMatchObject({pending: {questionId: notice, groupId: null, optionIds: []}})
+    expect(bridge.sent.filter(m => m.type === 'voice.interpret').at(-1)!.payload).toMatchObject({context: {pending: {questionId: asked, groupId: 'temp', optionIds: ['ice', 'hot']}}})
+  })
+  describe('‘어떤 메뉴로 드릴까요?’', () => {
+    const question = `qst_${ulid()}`, ANSWER = 'POST /v1/voice/questions/:id/answer'
+    /** “케이크 하나 주세요”라고 해서 두 케이크 가운데 어느 것인지 묻고 있다 */
+    async function which() {
+      const server = new FakeServer(), bridge = new FakeBridge()
+      server.models = {stt: 'DEVICE', nlu: 'DEVICE', modelVersion: 'm1', modelUrl: null, modelSha256: null}
+      bridge.on['voice.prepare'] = () => ({state: 'READY', selfTestMs: 400, stt: 'tiny', nlu: 'm1'})
+      bridge.on['voice.interpret'] = () => ({ops: []})
+      const shop = await openShop({server, bridge}), {k} = shop, say = async (text: string, more?: object) => {
+        const h = heard(text)
+        if (more) server.next.set(RESOLVE, async () => ({status: 200, body: {...tell(h.utteranceId, k.s.cart.revision, more), heardText: text}}))
+        await k.talk.heard(h)
+      }
+      k.act('start', 'DINE_IN')
+      await settle()
+      k.act('mic')
+      await say('케이크 하나 주세요', {topic: 'WHICH_ITEM', title: '어떤 메뉴로 드릴까요?', items: ['cakeb', 'cakec'], questionId: question})
+      expect(k.s.dialog).toMatchObject({k: 'which', q: {questionId: question, items: ['cakeb', 'cakec']}})
+      expect(k.s.heard).toBe('케이크 하나 주세요')
+      return {...shop, say}
+    }
+    it('대답할 때까지 남는다. 이어서 한 말은 그 번호와 함께 보내고, 해석기에는 묻는 것이 없다고 알린다', async () => {
+      const {k, server, bridge, say} = await which()
+      for (const text of ['네 고맙습니다', '알겠어요', '초코요']) {
+        const before = server.count(RESOLVE)
+        await say(text)
+        expect([text, k.s.dialog?.k, server.count(RESOLVE) - before]).toEqual([text, 'which', 1])
+      }
+      expect(server.sent(RESOLVE).at(-1)!.body).toMatchObject({text: '초코요', pending: {questionId: question, groupId: null, optionIds: []}})
+      expect(bridge.sent.filter(m => m.type === 'voice.interpret').at(-1)!.payload).toMatchObject({context: {pending: null}})
+    })
+    it('위에 뜬 알림이나 직원을 부른 창을 닫으면 다시 보이고, 결제하자고 해도 남는다', async () => {
+      const {k, server, say} = await which()
+      await say('와플 얼마예요?', {topic: 'PRICE', title: '크림 와플 값이에요', items: ['waf']})
+      expect(k.s.dialog).toMatchObject({k: 'info', back: {k: 'which'}})
+      await say('초코요')
+      expect(server.sent(RESOLVE).at(-1)!.body).toMatchObject({pending: {questionId: question}})
+      k.act('close')
+      expect(k.s.dialog?.k).toBe('which')
+      k.act('staff')
+      await settle()
+      expect(k.s.dialog).toMatchObject({k: 'msg', help: true, back: {k: 'which'}})
+      k.act('close')
+      expect(k.s.dialog?.k).toBe('which')
+      await say('결제할게요', {next: 'OPEN_PAYMENT', screen: 'PAY'})
+      expect([k.s.dialog?.k, k.s.screen]).toEqual(['which', 'menu'])
+    })
+    it('메뉴를 누르면 그 메뉴를, ‘안 담을래요’를 누르면 아니라고 보낸다', async () => {
+      const {k, server} = await which(), {lastChange} = k.s.cart
+      server.next.set(ANSWER, async () => ({status: 200, body: tell(`utt_${ulid()}`, k.s.cart.revision, {topic: 'KEPT', title: '네, 그대로 둘게요'})}))
+      k.act('askans', 'cakec')
+      await settle()
+      expect(server.sent(ANSWER).at(-1)!.body).toEqual({optionId: 'cakec'})
+      const again = await which()
+      again.server.next.set(ANSWER, async () => ({status: 200, body: tell(`utt_${ulid()}`, again.k.s.cart.revision, {topic: 'KEPT', title: '네, 그대로 둘게요'})}))
+      again.k.act('askno')
+      await settle()
+      expect(again.server.sent(ANSWER).at(-1)!.body).toEqual({accepted: false})
+      expect([again.k.s.dialog, again.k.s.cart.itemCount, again.k.s.cart.lastChange]).toEqual([null, 0, lastChange])
+    })
+    it('묻는 동안 휴대폰을 대도 고르던 손님의 주문을 바꾸지 않는다', async () => {
+      const {k, server, bridge} = await which()
+      bridge.emit('qr.scanned', {text: 'ON1/coffee/AAAAAAAAAAAAAAAAAAAAAA'})
+      await settle()
+      expect([server.count('POST /v1/handoff-codes/claim'), k.s.dialog?.k, k.s.toast?.title]).toEqual([0, 'which', '지금 고르던 주문이 있어요'])
+    })
   })
   it('“네”와 “알겠어요”는 서버에 묻지 않고 알림을 닫는다. 직원을 부르겠느냐는 창에서는 “네”로 닫지 않는다', async () => {
     const {k, server} = await openShop()

@@ -91,11 +91,11 @@ export type Item = {
   name: string
   /** 쉬운 이름. 같으면 하나만 보인다 */
   easyName: string
-  /** 말로 주문할 때 알아듣는 다른 이름 */
+  /** 말로 주문할 때 알아듣는 다른 이름. 두 메뉴가 같은 이름을 쓰면 어느 것인지 묻는다 */
   aliases: Array<string>
   /** 가장 싼 선택의 값 */
   priceWon: number
-  /** 잔, 개, 그릇, 냄비 */
+  /** 잔, 개, 그릇, 냄비. 말로 주문도 이 말로 센 수를 알아듣는다(“두 꼬치 주세요”) */
   unit: string
   /** 1인분 · 공깃밥 포함, 8조각 */
   serving: string | null
@@ -130,6 +130,7 @@ export type Item = {
     rice: "IN_DISH" | "BOWL_INCLUDED" | "SEPARATE" | null
     coffee: boolean | null
   }
+  /** false 면 그만 판 메뉴다. 메뉴판에 보이지 않고 담을 수 없다. 지난 주문이 가리키므로 지우지는 않는다. 말로 시켜도 없는 메뉴와 같다 */
   active: boolean
 }
 
@@ -566,7 +567,7 @@ export type VoiceThen = Array<{
   next: "TELL" | "POINT" | "OPEN_PAYMENT" | "STAFF" | "RETRY"
   speak: string
   /** TELL 일 때 무엇을 알리는지 */
-  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
+  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "WHICH_ITEM" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
   title?: string
   text?: string
   staffSuggested?: boolean
@@ -662,8 +663,8 @@ export type VoiceResult = {
   then?: VoiceThen
 } | {
   next: "TELL"
-  /** 무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다 */
-  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
+  /** 무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다. WHICH 는 담은 줄 가운데, WHICH_ITEM 은 이름을 함께 쓰는 메뉴 가운데 어느 것인지 묻는다 */
+  topic?: "PRICE" | "TOTAL" | "SIZE" | "SPICY" | "RICE" | "COFFEE" | "SET" | "AVAILABLE" | "RECOMMEND" | "PAY_METHOD" | "PICKUP" | "INGREDIENT" | "PLACE" | "OTHER" | "KEPT" | "NOT_IN_CART" | "WHICH" | "WHICH_ITEM" | "TOO_MANY" | "NO_SUCH_OPTION" | "EMPTY_CART" | "SOLD_OUT"
   utteranceId: string
   /** 화면에 보여 줄, 들은 말 */
   heardText: string
@@ -672,8 +673,10 @@ export type VoiceResult = {
   speak: string
   title: string
   text: string
-  /** 같이 보여 줄 상품 */
+  /** 같이 보여 줄 상품. WHICH_ITEM 이면 고를 수 있는 메뉴다. 이때 questionId 가 있으면 눌러서도 고른다. 누르면 answerVoiceQuestion 에 optionId 로 보낸다. questionId 가 없으면(“케이크 얼마예요?”) 이름과 값만 보인다 */
   items?: Array<string>
+  /** WHICH_ITEM 이고 questionId 가 있을 때만. 묻는 메뉴 말고 함께 들고 있는 메뉴의 쉬운 이름. 이름이 겹쳐 아직 어느 것인지 모르는 메뉴는 손님이 부른 이름. 창에 ‘초코 쿠키도 함께 담을게요’로 보인다 */
+  also?: Array<string>
   addable?: Selection | null
   /** 이 알림에 이어서 말할 수 있으면 있다. 알림이 떠 있는 동안 하는 말의 pending 에 groupId null, optionIds [] 과 함께 넣는다. “그거 하나 주세요”, “콜라요”를 알아듣는 데 쓴다 */
   questionId?: string

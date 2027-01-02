@@ -2,7 +2,6 @@
 import hints from '../../contracts/voice-hints.json' with {type: 'json'}
 import {fixNames, hintList, plain, quickOps} from '../../contracts/voice.mjs'
 import type {Kind, Word} from '../devices/near'
-import {phrases} from './phrases.ts'
 import {josa, toward} from '../state/words.ts'
 
 interface Menu {
@@ -50,7 +49,7 @@ export function hintWords(catalog: Record<string, unknown>): {words: string[]} {
     [n + '요', n + ' 하나', n + ' 한 ' + i.unit, n + ' 두 ' + i.unit, n + ' 얼마', n + ' 주세요']))
   // 앞 메뉴의 별칭이 많아도 뒤 메뉴의 정식 이름이 먼저 들어간다.
   const names = items.map(i => i.name)
-  const words = [...names, ...hintList({items, groups}, hints), ...options, ...counts, ...short, ...phrases]
+  const words = [...names, ...hintList({items, groups}, hints), ...options, ...counts, ...short, ...hints.phrases]
   return {words: [...new Set(words.map(clean).filter(Boolean))].slice(0, MAX_HINTS)}
 }
 
@@ -77,7 +76,7 @@ export function nearWords(catalog: Record<string, unknown>): {words: Word[]; kno
       ...all('say', [...say, '얼마', '몇 개', '하나만', '한 잔이요']),
     ],
     known: [
-      ...menus.flat().filter(shared), ...phrases, '교체', '결제 안', '결제하지', '사이드', '하나씩', '대신에', '아까 거', ...hints.say, ...hints.filler, ...hints.cancel, ...Object.values(hints.numbers).flat(), ...Object.values(hints.short).flat(), ...alternatives.flatMap(a => a.names),
+      ...menus.flat().filter(shared), ...hints.phrases, '교체', '결제 안', '결제하지', '사이드', '하나씩', '대신에', '아까 거', ...hints.say, ...hints.filler, ...hints.cancel, ...Object.values(hints.numbers).flat(), ...Object.values(hints.short).flat(), ...alternatives.flatMap(a => a.names),
       // '두 명이요'의 '명이'를 잘라 '두 병이요'로 바꿔 보지 않는다.
       ...COUNTS.flatMap(n => ['사람', '명', '분'].flatMap(u => ['', '이요', '이에요', '입니다'].map(end => `${n} ${u}${end}`))),
     ],

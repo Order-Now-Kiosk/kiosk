@@ -338,9 +338,9 @@ paths:
       tags: ["말로 주문"]
       operationId: answerVoiceQuestion
       summary: 되물은 것에 눌러서 답하기
-      description: "ASK 는 optionId, OFFER 는 accepted 를 보낸다. ASK 에서 그 메뉴를 안 담으려면 accepted:false. “어떤 메뉴를 뺄까요?”(TELL 의 lineIds)에서 줄을 누르면 optionId 에 그 lineId 를 보낸다. 값을 알려 준 알림은 누르는 답이 없고, ‘담기’는 addable 을 그대로 담는다. 물음은 한 번에 하나이고, 장바구니가 바뀌었거나 이미 답했으면 RETRY(STALE_QUESTION)."
+      description: "ASK 는 optionId, OFFER 는 accepted 를 보낸다. ASK 에서 그 메뉴를 안 담으려면 accepted:false. “어떤 메뉴를 뺄까요?”(TELL 의 lineIds)에서 줄을 누르면 optionId 에 그 lineId 를, “어떤 메뉴로 드릴까요?”(topic WHICH_ITEM 의 items)에서 메뉴를 누르면 그 itemId 를 보낸다. 값을 알려 준 알림은 누르는 답이 없고, ‘담기’는 addable 을 그대로 담는다. 물음은 한 번에 하나이고, 장바구니가 바뀌었거나 이미 답했으면 RETRY(STALE_QUESTION)."
       x-roles: ["DEVICE_KIOSK"]
-      x-req: ["AC-05c", "AC-06a", "AC-06b"]
+      x-req: ["AC-05c", "AC-05y", "AC-06a", "AC-06b"]
       x-errors: ["NOT_FOUND", "SESSION_EXPIRED", "KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
       parameters:
         - name: questionId
@@ -3543,7 +3543,7 @@ paths:
       tags: ["편집기"]
       operationId: importItems
       summary: CSV 로 메뉴 가져오기
-      description: 첫 줄은 칸 이름. dryRun 이면 저장하지 않고 고칠 줄만 알려 준다.
+      description: "첫 줄은 칸 이름. 여럿을 넣는 칸(aliases, groupIds)은 | 로 나눈다. 첫 줄에 없는 칸은 고치지 않는다. dryRun 이면 저장하지 않고 고칠 줄만 알려 준다."
       x-roles: ["MANAGER"]
       x-req: ["PR-15", "AC-15c"]
       x-errors: ["KEY_REUSED", "UNAUTHENTICATED", "FORBIDDEN", "INVALID_REQUEST"]
@@ -3557,7 +3557,7 @@ paths:
         content:
           text/csv:
             schema: {"type": "string"}
-            example: "itemId,name,easyName,priceWon,unit,category,groupIds\nlatte,카페라떼,우유 커피,4500,잔,latte,temp|size|milk|ice|extra\n"
+            example: "itemId,name,easyName,aliases,priceWon,unit,category,groupIds\nlatte,카페라떼,우유 커피,라떼|라테,4500,잔,latte,temp|size|milk|ice|extra\n"
       responses:
         "200":
           description: 결과
@@ -3884,9 +3884,9 @@ components:
         itemId: {"type": "string"}
         name: {"type": "string", "description": "메뉴판 이름"}
         easyName: {"type": "string", "description": "쉬운 이름. 같으면 하나만 보인다"}
-        aliases: {"type": "array", "items": {"type": "string"}, "description": "말로 주문할 때 알아듣는 다른 이름"}
+        aliases: {"type": "array", "items": {"type": "string"}, "description": "말로 주문할 때 알아듣는 다른 이름. 두 메뉴가 같은 이름을 쓰면 어느 것인지 묻는다"}
         priceWon: {"type": "integer", "description": "가장 싼 선택의 값", "minimum": 0}
-        unit: {"type": "string", "description": "잔, 개, 그릇, 냄비"}
+        unit: {"type": "string", "description": "잔, 개, 그릇, 냄비. 말로 주문도 이 말로 센 수를 알아듣는다(“두 꼬치 주세요”)"}
         serving: {"type": ["string", "null"], "description": "1인분 · 공깃밥 포함, 8조각"}
         note: {"type": ["string", "null"], "description": "쓴 커피, 매워요"}
         tag: {"type": ["string", "null"], "description": "신메뉴, 겨울 한정"}
@@ -3928,7 +3928,7 @@ components:
               maximum: 2
             rice: {"oneOf": [{"type": "string", "enum": ["IN_DISH", "BOWL_INCLUDED", "SEPARATE"]}, {"type": "null"}]}
             coffee: {"type": ["boolean", "null"]}
-        active: {"type": "boolean"}
+        active: {"type": "boolean", "description": "false 면 그만 판 메뉴다. 메뉴판에 보이지 않고 담을 수 없다. 지난 주문이 가리키므로 지우지는 않는다. 말로 시켜도 없는 메뉴와 같다"}
     Category:
       type: object
       additionalProperties: false
@@ -4319,7 +4319,7 @@ components:
         properties:
           next: {"type": "string", "enum": ["TELL", "POINT", "OPEN_PAYMENT", "STAFF", "RETRY"]}
           speak: {"type": "string"}
-          topic: {"type": "string", "description": "TELL 일 때 무엇을 알리는지", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
+          topic: {"type": "string", "description": "TELL 일 때 무엇을 알리는지", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "WHICH_ITEM", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
           title: {"type": "string"}
           text: {"type": "string"}
           staffSuggested: {"type": "boolean"}
@@ -4427,14 +4427,15 @@ components:
           required: ["next", "utteranceId", "heardText", "expectedRevision", "speak", "title", "text", "staffSuggested"]
           properties:
             next: {"const": "TELL"}
-            topic: {"type": "string", "description": "무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
+            topic: {"type": "string", "description": "무엇을 알리는지. KEPT(그만두겠다는 말)는 창을 닫기만 하고, OTHER(모르는 것을 물음)는 새 창 없이 speak 를 아래 한 줄에 잠깐 보인다. WHICH 는 담은 줄 가운데, WHICH_ITEM 은 이름을 함께 쓰는 메뉴 가운데 어느 것인지 묻는다", "enum": ["PRICE", "TOTAL", "SIZE", "SPICY", "RICE", "COFFEE", "SET", "AVAILABLE", "RECOMMEND", "PAY_METHOD", "PICKUP", "INGREDIENT", "PLACE", "OTHER", "KEPT", "NOT_IN_CART", "WHICH", "WHICH_ITEM", "TOO_MANY", "NO_SUCH_OPTION", "EMPTY_CART", "SOLD_OUT"]}
             utteranceId: {"type": "string", "pattern": "^utt_[0-9A-HJKMNP-TV-Z]{26}$"}
             heardText: {"type": "string", "description": "화면에 보여 줄, 들은 말"}
             expectedRevision: {"type": "integer"}
             speak: {"type": "string", "description": "소리로 읽을 말"}
             title: {"type": "string"}
             text: {"type": "string"}
-            items: {"type": "array", "items": {"type": "string"}, "description": "같이 보여 줄 상품"}
+            items: {"type": "array", "items": {"type": "string"}, "description": "같이 보여 줄 상품. WHICH_ITEM 이면 고를 수 있는 메뉴다. 이때 questionId 가 있으면 눌러서도 고른다. 누르면 answerVoiceQuestion 에 optionId 로 보낸다. questionId 가 없으면(“케이크 얼마예요?”) 이름과 값만 보인다"}
+            also: {"type": "array", "description": "WHICH_ITEM 이고 questionId 가 있을 때만. 묻는 메뉴 말고 함께 들고 있는 메뉴의 쉬운 이름. 이름이 겹쳐 아직 어느 것인지 모르는 메뉴는 손님이 부른 이름. 창에 ‘초코 쿠키도 함께 담을게요’로 보인다", "items": {"type": "string"}, "minItems": 1, "maxItems": 20}
             addable: {"oneOf": [{"$ref": "#/components/schemas/Selection"}, {"type": "null"}]}
             questionId: {"type": "string", "pattern": "^qst_[0-9A-HJKMNP-TV-Z]{26}$", "description": "이 알림에 이어서 말할 수 있으면 있다. 알림이 떠 있는 동안 하는 말의 pending 에 groupId null, optionIds [] 과 함께 넣는다. “그거 하나 주세요”, “콜라요”를 알아듣는 데 쓴다"}
             lineIds: {"type": "array", "items": {"type": "string", "pattern": "^lin_[0-9A-HJKMNP-TV-Z]{26}$"}, "description": "“어떤 메뉴를 뺄까요?”일 때 고를 수 있는 담은 줄. 같은 메뉴가 두 줄일 수 있으니 고른 것과 개수까지 보인다. 누르면 answerVoiceQuestion 에 optionId 로 보낸다"}

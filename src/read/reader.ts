@@ -112,6 +112,7 @@ export class Reader {
     if (d) switch (d.k) {
       case 'ask': return `${dot(d.q.question)} ${dot(d.q.easyName)}`
       case 'alt': return `${dot(d.q.title)} ${dot(d.q.difference)} ${dot(`${d.q.line.label} ${won(d.q.line.lineAmountWon)}`)}`
+      case 'which': return `${dot(d.q.title)} ${dot(d.q.text)}`
       case 'levels': return '보기 편한 글자 크기를 고르세요.'
       case 'dine': return '어디서 드세요?'
       case 'cash': return `현금은 직원이 받아요. ${money}을 준비하고 여기서 기다려 주세요.`
@@ -219,7 +220,7 @@ export class Reader {
   private back(): void {
     const {k} = this, {s} = k, d = s.dialog
     this.keep = {}
-    if (d) return k.act(d.k === 'ask' ? 'askno' : d.k === 'alt' ? 'altno' : 'close', undefined, 'KEYPAD')
+    if (d) return k.act(d.k === 'ask' || d.k === 'which' ? 'askno' : d.k === 'alt' ? 'altno' : 'close', undefined, 'KEYPAD')
     if (s.screen === 'more') return k.act('kinds', undefined, 'KEYPAD')
     const b = this.root?.querySelector<HTMLElement>('.top3 .back')
     if (!b) return this.speak(this.title())

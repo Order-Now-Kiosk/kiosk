@@ -7,6 +7,8 @@ export type Screen = 'idle' | 'kinds' | 'menu' | 'option' | 'more' | 'review' | 
 export type Fulfillment = 'DINE_IN' | 'TAKEOUT'
 export type VoiceAsk = Extract<VoiceResult, {next: 'ASK'}>
 export type VoiceOffer = Extract<VoiceResult, {next: 'OFFER'}>
+/** “어떤 메뉴로 드릴까요?” 알림(TELL)으로 오지만, 대답할 때까지 남는 물음이다 */
+export type VoiceWhich = Extract<VoiceResult, {next: 'TELL'}> & {questionId: string; items: string[]}
 
 export interface Draft {
   itemId: string
@@ -29,6 +31,7 @@ export interface Act {
 export type Dialog =
   | {k: 'ask'; q: VoiceAsk}
   | {k: 'alt'; q: VoiceOffer}
+  | {k: 'which'; q: VoiceWhich}
   | {k: 'info'; title: string; text: string; items: string[]; add: {itemId: string; options: Options; quantity: number} | null; staff: boolean; asked: string; back: Dialog | null
     /** 이어서 하는 말을 알아듣는 데 쓰는 번호. 없으면 그냥 알림이다 */
     question: string | null
@@ -41,7 +44,7 @@ export type Dialog =
   | {k: 'msg'; title: string; text: string; no: string; onNo?: Act; yes?: string; onYes?: Act; soft?: boolean; time?: boolean; help?: boolean; tap?: boolean; about?: 'card' | 'terminal'; back?: Dialog | null}
 
 /** 아직 답하지 않은 물음. 값을 알려 주는 창이나 직원을 부른 창이 그 위에 떠 있어도 찾는다 */
-export const asking = (d: Dialog | null): Extract<Dialog, {k: 'ask' | 'alt'}> | null => !d ? null : d.k === 'ask' || d.k === 'alt' ? d : 'back' in d ? asking(d.back ?? null) : null
+export const asking = (d: Dialog | null): Extract<Dialog, {q: unknown}> | null => !d ? null : 'q' in d ? d : 'back' in d ? asking(d.back ?? null) : null
 
 export interface Toast {
   item?: {itemId: string; options: Options}

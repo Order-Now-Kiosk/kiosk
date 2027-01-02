@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import {priceText} from '../screens/Grid'
 import {amount, type Dialog as D, type Level} from '../state/state'
 import {howMany, josa, won} from '../state/words'
+import {Choosing} from './Choosing'
 import {Ear} from './Ear'
 import {Art, Btn, Icon} from './parts'
 import {T} from './Text'
@@ -18,12 +19,15 @@ function LevelPicture({i, cols, rows}: {i: number; cols: number; rows: number}) 
   </svg>
 }
 
+/** 묻는 메뉴 말고 함께 들고 있는 것. 잃지 않았다고 알린다 */
+const Also = ({names}: {names: string[] | undefined}) => names?.length ? <p className="also"><T>{`${names.length > 2 ? `${names[0]} 등 ${names.length}가지` : names.join(', ')}도 함께 담을게요`}</T></p> : null
+
 function Body({d}: {d: D}): ReactNode {
   const {s, menu} = useView(), heard = s.heard && <div className="heard"><T>{s.heard}</T></div>
   switch (d.k) {
     case 'ask': return <>
       {heard}<h2><T>{d.q.question.replace(/, /, ',\n')}</T></h2><p><T>{d.q.easyName}</T></p>
-      {d.q.also && <p className="also"><T>{`${d.q.also.length > 2 ? `${d.q.also[0]} 등 ${d.q.also.length}가지` : d.q.also.join(', ')}도 함께 담을게요`}</T></p>}
+      <Also names={d.q.also} />
       <div className={`bs ${d.q.options.length === 2 ? 'h' : ''}`}>{d.q.options.map(o => <Btn key={o.optionId} a="askans" v={o.optionId} className="ghost" disabled={o.soldOut}>
         <T>{o.easyName}</T>{o.soldOut ? <small className="under"><T>다 팔렸어요</T></small> : o.priceDeltaWon > 0 && <small className="under">{'+' + won(o.priceDeltaWon)}</small>}
       </Btn>)}</div>
@@ -37,12 +41,30 @@ function Body({d}: {d: D}): ReactNode {
         <div className="bs h"><Btn a="altno" className="ghost">아니요</Btn><Btn a="altyes" next className="cta">네, 담아 주세요</Btn></div>
       </>
     }
+    case 'which': {
+      const items = d.q.items.flatMap(id => menu.item(id) ?? [])
+      return <>
+        {heard}<h2><T>{d.q.title}</T></h2><p><T>{d.q.text}</T></p>
+        <Also names={d.q.also} />
+        <Choosing><div className={`ex pk3 ${items.length === 2 || items.length === 4 ? 'pair' : ''}`}>{items.map(i => {
+          const sold = menu.soldOut(s.sold, i)
+          return <Btn key={i.itemId} a="askans" v={i.itemId} className={sold ? 'so' : undefined} disabled={sold}>
+            <Art item={i} /><b><T>{i.easyName}</T></b>{sold ? <small><T>다 팔렸어요</T></small> : <span className="price"><T>{priceText(i.priceWon, menu.varies(i), 4)}</T></span>}
+          </Btn>
+        })}</div></Choosing>
+        <Btn a="askno" className="skip">안 담을래요</Btn>
+      </>
+    }
     case 'info': {
       const items = d.items.flatMap(id => menu.item(id) ?? []), add = d.add && !d.staff && !d.back ? menu.item(d.add.itemId) : undefined, lines = d.lines.flatMap(id => s.cart.lines.find(l => l.lineId === id) ?? []), pick = !lines.length && items.length > 1
       return <>
         {heard}<h2><T>{d.title}</T></h2>{d.text && <p><T>{d.text}</T></p>}
-        {pick && <div className="ex pk3">{items.slice(0, 6).map(i => <Btn key={i.itemId} a="infopick" v={i.itemId}><Art item={i} /><b><T>{i.easyName}</T></b><span className="price">{priceText(i.priceWon, menu.varies(i), 4)}</span></Btn>)}</div>}
-        {lines.length > 0 && <div className="ex pk3">{lines.slice(-6).map(l => {
+        {pick && <div className={`ex pk3 ${items.length === 2 ? 'pair' : ''}`}>{items.slice(0, 6).map(i => {
+          const shown = <><Art item={i} /><b><T>{i.easyName}</T></b><span className="price">{priceText(i.priceWon, menu.varies(i), 4)}</span></>
+          // 묻던 것이 아래에 있으면 보기만 한다. 눌러서 담으면 고르던 메뉴가 없어진다
+          return d.back ? <div key={i.itemId}>{shown}</div> : <Btn key={i.itemId} a="infopick" v={i.itemId}>{shown}</Btn>
+        })}</div>}
+        {lines.length > 0 && <div className={`ex pk3 ${lines.length === 2 ? 'pair' : ''}`}>{lines.slice(-6).map(l => {
           const of = menu.item(l.itemId), how = of && menu.describe(of, l.options)
           return of && <Btn key={l.lineId} a="askans" v={l.lineId}><Art item={of} options={l.options} /><b><T>{of.easyName}</T></b>{how && <small><T>{how}</T></small>}<span className="price">{howMany(l.quantity, of)}</span></Btn>
         })}</div>}
